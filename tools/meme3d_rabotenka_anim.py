@@ -2,7 +2,8 @@
 подпись, выпуск и листы — meme3d_rabotenka_mix.py).
 
     python tools/meme3d_rabotenka_anim.py D:/vvf-offload/memes/rabotenka --preview 1.4,2.2,6,14.5 [--small]
-    python tools/meme3d_rabotenka_anim.py D:/vvf-offload/memes/rabotenka            # ролик + листы + подпись
+    python tools/meme3d_rabotenka_anim.py D:/vvf-offload/memes/rabotenka --checks   # проникновения по кадрам (0 — норма)
+    python tools/meme3d_rabotenka_anim.py D:/vvf-offload/memes/rabotenka            # проверка + ролик + листы + подпись
 
 Принципы (слой spec.animation, node/scene3d/src/anim/): все «на двойках»; юзер поднимается рывками-ступеньками с
 холдами (изинг только в холд), перед подъёмом — крошечный замах вниз; его волосы отстают на 2–4 кадра (захлёст);
@@ -141,8 +142,9 @@ def user(env: list[float]) -> dict:
     # 1.2 — лоб, 2.0 — брови, 2.4 — глаза, 2.9 — весь; между рывками — холды по 2–4 кадра (изинг в холд), перед
     # первым рывком — крошечный замах вниз.
     pose = [{"t": 0, "rise": hair, "lean": 0, "nod": 0, "tilt": 0, "turn": 0, "squash": 1.0}]
-    pose.append({"t": 0.75, "dur": 0.3, "antic": 0.3, "rise": hair + 0.05})
-    steps = [(1.2, hair + 0.085), (1.6, hair + 0.11), (2.0, hair + 0.135), (2.4, hair + 0.17), (E.RISE_DONE, up)]
+    span = up - hair  # доли подъёма — те же, что в одобренной версии v1
+    pose.append({"t": 0.75, "dur": 0.3, "antic": 0.3, "rise": hair + 0.175 * span})
+    steps = [(1.2, hair + 0.3 * span), (1.6, hair + 0.386 * span), (2.0, hair + 0.474 * span), (2.4, hair + 0.596 * span), (E.RISE_DONE, up)]
     for t, r in steps:
         pose.append({"t": t, "rise": r, "hold": 0.08 if t < E.RISE_DONE else 0.2})
     # Нависает: чуть вперёд и вбок (слишком близко), кивки на ударных словах.
@@ -153,7 +155,7 @@ def user(env: list[float]) -> dict:
     # Уходит вниз: тоже ступеньками, медленно.
     pose.append({"t": E.SINK_START, "ease": "step", "rise": up, "lean": 3})
     # Как в оригинале: к 23.6 глаза у края, к 24.0 — лоб, дальше одни волосы, к концу — только их кончики.
-    for t, r in ((23.6, hair + 0.19), (24.0, hair + 0.11), (24.5, hair + 0.055), (25.0, hair + 0.025), (E.SINK_END, hair)):
+    for t, r in ((23.6, hair + 0.667 * span), (24.0, hair + 0.386 * span), (24.5, hair + 0.193 * span), (25.0, hair + 0.088 * span), (E.SINK_END, hair)):
         pose.append({"t": t, "rise": r, "hold": 0.06})
     pose.sort(key=lambda k: k["t"])
     face = [
@@ -180,7 +182,7 @@ def user(env: list[float]) -> dict:
 
 def camera() -> dict:
     """Статичный кадр, как в оригинале: чуть выше стола, стол краем внизу, наверху доска, шкафчики, полотенца."""
-    p, g = [0.0, 0.92, 1.38], [0.0, 0.99, -0.3]
+    p, g = [0.0, 0.83, 1.38], [0.0, 1.03, -0.3]
     return {"fov": 36, "clamp": False, "keys": [{"t": 0, "position": p, "target": g, "fov": 36, "dof": 0.06},
                                                  {"t": DUR, "position": p, "target": g, "fov": 36, "dof": 0.06}]}
 
@@ -205,6 +207,7 @@ def main() -> int:
     ap.add_argument("out_dir")
     ap.add_argument("--preview", help="кадры PNG сцены: секунды через запятую")
     ap.add_argument("--small", action="store_true")
+    ap.add_argument("--checks", action="store_true", help="только проверка проникновений по кадрам (work/contacts.json)")
     ap.add_argument("--gl", default="gpu")
     ap.add_argument("--skip-render", action="store_true")
     ap.add_argument("--no-build", action="store_true")
@@ -223,6 +226,10 @@ def main() -> int:
     if not a.no_build:
         P1._run(["npm", "run", "build:scene3d"], "сборка движка", cwd=ROOT, shell=sys.platform == "win32")
     render = ["node", str(ROOT / "node" / "scene3d" / "render.mjs"), "--spec", str(sp), "--packs", str(P1.PACKS), "--gl", a.gl, "--workers", "1"]
+    if a.checks:
+        res = M.contact_check(render, work)
+        print(json.dumps({k: v for k, v in res.items() if k != "bad"}, ensure_ascii=False, indent=1))
+        return 1 if res["frames_bad"] else 0
     if a.preview:
         prev = work / "preview"
         shutil.rmtree(prev, ignore_errors=True)

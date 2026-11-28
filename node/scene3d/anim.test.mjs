@@ -115,6 +115,24 @@ try {
   HAVE = false;
 }
 
+test("браузер: проверка проникновений (checks.contacts) — герой в столе находится, рядом со столом — нет", { skip: !HAVE && "нет браузера/бандла" }, async () => {
+  const opts = { bundle: BUNDLE, packs: join(HERE, "..", "..", "vendor", "packs"), gl: process.env.SCENE3D_GL || "swiftshader", post: "full", chrome: process.env.SCENE3D_CHROMIUM || "" };
+  const spec = { width: 108, height: 192, fps: 30, duration: 2,
+    objects: [{ id: "table", primitive: "kitchen_table", params: { size: [1, 0.5] }, position: [0, 0.3, 0] }],
+    camera: { keys: [{ t: 0, position: [0, 0.6, 1.5], target: [0, 0.3, 0], fov: 40 }] },
+    characters: [{ id: "hero", style: "critter", width: 0.3, position: [0, 0.2, 0], pose: [{ t: 0 }, { t: 1, ease: "step" }],
+      move: [{ t: 0, position: [0, 0.2, 0] }, { t: 1, ease: "step", position: [0, 0.2, -0.6] }] }],
+    checks: { contacts: { chars: ["hero"], targets: ["table"] } } };
+  const scene = await openScene(opts, spec);
+  try {
+    const inT = (await scene.inspect(0.5)).contacts.hero;
+    assert.ok(inT.points > 0 && inT.hits.some((h) => h.includes("table")), "корпус в столешнице");
+    assert.equal((await scene.inspect(1.5)).contacts.hero.points, 0, "за столом — без проникновений");
+  } finally {
+    await scene.close();
+  }
+});
+
 test("браузер: смазы, удар, пряди — кадр зависит только от t; на двойках внутри ступени кадр стоит", { skip: !HAVE && "нет браузера/бандла" }, async () => {
   const opts = { bundle: BUNDLE, packs: join(HERE, "..", "..", "vendor", "packs"), gl: process.env.SCENE3D_GL || "swiftshader", post: "full", chrome: process.env.SCENE3D_CHROMIUM || "" };
   const pose = [{ t: 0, lean: 0, turn: 0 }, { t: 0.5, dur: 0.1, hold: 0.3, turn: 50, lean: 12 }, { t: 1.2, dur: 0.1, turn: 0, lean: 0 }];

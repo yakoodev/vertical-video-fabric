@@ -63,17 +63,26 @@ def lines(who: str | None = None) -> list[dict]:
 
 
 # --------------------------------------------------------------------------- раскладка (м)
+# Владелец 29.11: «хули он из стола вылезает», «Кодекс и Клод проваливаются в стол» — теперь все трое ЗА дальним краем
+# стола (z < BACK), стол между ними и камерой; юзер встаёт из-за края между героями. Ни один меш героя не заходит в
+# стол и в мебель (проверка по кадрам — mix.contact_check, spec.checks.contacts).
 T = 0.75  # столешница
-TABLE_Z, TABLE_D = 0.13, 0.98  # центр и глубина стола (передний край z = 0.62 — близко к камере: внизу кадра узкой полосой)
-FRONT = TABLE_Z + TABLE_D / 2
-W_CLAUDE, W_KODEX, W_USER = 0.62, 0.55, 0.3
-CLAUDE = [-0.56, 0.617, -0.18]
-CLAUDE_YAW = 9
-KODEX = [0.57, 0.644, -0.18]
-KODEX_YAW = -10
-USER = [0.0, 0.0, 0.37]
-USER_RISE_HAIR, USER_RISE_UP = 0.255, 0.54  # кончики волос над столом / весь (подбородок у края)
-WALL_Z = -0.78
+BACK, FRONT = 0.06, 0.62  # дальний и ближний край стола (ближний — у камеры, внизу кадра узкой полосой)
+TABLE_Z, TABLE_D = (BACK + FRONT) / 2, FRONT - BACK
+W_CLAUDE, W_KODEX, W_USER = 0.74, 0.66, 0.42
+# Герои глубже юзера (он нависает ближе к камере, как в оригинале) — по z их меши с ним не пересекаются; стена
+# отодвинута за них.
+CLAUDE = [-0.7, 0.6, -0.68]
+CLAUDE_YAW = 4
+KODEX = [0.7, 0.631, -0.68]
+KODEX_YAW = -6
+# Юзер за дальним краем: перед лица (нос, кивок 7°, наклон 3°) ≈ 0.24 м от центра, запас 0.04 м.
+USER = [0.0, 0.0, BACK - 0.29]
+# Высоты подъёма (м) от ширины головы (meme_user: шея+плечи 0.69w, голова 0.9w, волосы ~0.05w): кончики волос над краем
+# стола / весь (рот на 0.06 выше столешницы); плечи при этом ниже низа корпусов героев (0.71).
+USER_RISE_HAIR = round(T + 0.008 - 1.65 * W_USER, 3)
+USER_RISE_UP = round(T + 0.06 - (0.69 + 0.25 * 0.9) * W_USER, 3)
+WALL_Z = -1.0
 
 
 def set_objects() -> list[dict]:
@@ -87,17 +96,17 @@ def set_objects() -> list[dict]:
          "position": [-0.98, 0, z + 0.03]},
         {"id": "door", "primitive": "box", "params": {"size": [0.5, 2.2, 0.02], "color": "#4d2a40"}, "position": [-1.28, 0, z + 0.0]},
         {"id": "board", "primitive": "cork_board", "params": {"size": [0.62, 0.44]}, "position": [-0.6, 1.2, z + 0.02]},
-        {"id": "counter", "primitive": "rounded_box", "params": {"size": [1.5, 0.94, 0.42], "color": "#d9c4a4", "radius": 0.01},
-         "position": [-0.1, 0, z + 0.23]},
-        {"id": "counter_top", "primitive": "rounded_box", "params": {"size": [1.54, 0.03, 0.46], "color": "#ece3d2", "radius": 0.008},
-         "position": [-0.1, 0.94, z + 0.24]},
-        {"id": "microwave", "primitive": "microwave", "params": {"size": [0.46, 0.27, 0.34]}, "position": [-0.36, 0.97, z + 0.22]},
+        {"id": "counter", "primitive": "rounded_box", "params": {"size": [0.8, 0.94, 0.1], "color": "#d9c4a4", "radius": 0.01},
+         "position": [-0.66, 0, z + 0.06]},
+        {"id": "counter_top", "primitive": "rounded_box", "params": {"size": [0.84, 0.03, 0.12], "color": "#ece3d2", "radius": 0.008},
+         "position": [-0.66, 0.94, z + 0.06]},
+        {"id": "microwave", "primitive": "microwave", "params": {"size": [0.46, 0.27, 0.09]}, "position": [-0.6, 0.97, z + 0.055]},
         {"id": "cabinets", "primitive": "wall_cabinet", "params": {"size": [0.66, 0.34, 0.3], "doors": 2, "color": "#cfae84"},
          "position": [0.06, 1.38, z + 0.15]},
         {"id": "towels", "primitive": "paper_towel", "params": {"width": 0.44, "radius": 0.07, "sheet": 0.16}, "position": [0.7, 1.55, z]},
         {"id": "table", "primitive": "kitchen_table", "params": {"size": [2.6, TABLE_D], "thick": 0.05, "color": "#c8ebe9", "edge": "#e8fbfa"},
          "position": [0, T, TABLE_Z]},
-        # Сиденья за столом (видны краем за героями).
+        # Сиденья за столом (видны краем за героями); вещи, сквозь которые герои не должны проходить, — CONTACT_TARGETS.
         {"id": "stool_l", "primitive": "rounded_box", "params": {"size": [0.42, 0.06, 0.36], "color": "#8a5a44", "radius": 0.02},
          "position": [CLAUDE[0], 0.52, CLAUDE[2] - 0.05]},
         {"id": "stool_r", "primitive": "rounded_box", "params": {"size": [0.4, 0.06, 0.34], "color": "#8a5a44", "radius": 0.02},
@@ -122,3 +131,8 @@ def environment() -> dict:
         "post": {"ao": 0, "bloom": {"strength": 0.1, "radius": 0.3, "threshold": 1.1}, "vignette": 0.12, "grain": 0.02, "ca": 0.0, "dof": True,
                  "grade": {"saturation": 1.08, "contrast": 1.03}},
     }
+
+
+# Меши героев не должны заходить ни в эти вещи, ни друг в друга (mix.contact_check).
+CONTACT_TARGETS = ["table", "counter", "counter_top", "microwave", "cabinets", "stool_l", "stool_r", "wall", "board", "towels"]
+CONTACT_CHARS = ["claude", "kodex", "user"]

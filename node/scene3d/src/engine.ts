@@ -34,6 +34,7 @@ import { MEME_PROPS } from "./meme_props.ts";
 import { sceneTimes } from "./psx.ts";
 import { AnimLayer, type AnimationSpec } from "./anim/index.ts";
 import { createMemeUser, type MemeUserSpec } from "./meme_user.ts";
+import { meshContacts } from "./contacts.ts";
 import { preloadEmoji } from "./meme_painters_rp.ts";
 import { deskLamp, helperBot, keyboard, monitor, plant, thoughtBubble, windowFrame } from "./deskprops.ts";
 
@@ -163,6 +164,8 @@ export interface SceneSpec {
   models?: { seed?: number | string; off?: boolean; attribution?: boolean };
   /** Принципы анимации (anim/index.ts): на двойках, холды, прыжки, захлёст, смазы, удары, камера по событиям. */
   animation?: AnimationSpec;
+  /** Проверки для inspect: contacts — меши героев chars против вещей/героев targets (contacts.ts). */
+  checks?: { contacts?: { chars?: string[]; targets: string[] } };
 }
 
 type Loaded = { scene: THREE.Group; animations: THREE.AnimationClip[] };
@@ -1030,6 +1033,18 @@ class Engine {
       out.characters[id] = { min: b.min.toArray().map(r3), max: b.max.toArray().map(r3), hand_r: c.boneWorld("hand_r").toArray().map(r3), hand_l: c.boneWorld("hand_l").toArray().map(r3), head: c.boneWorld("Head").toArray().map(r3),
         headCenter: headCenter(c).toArray().map(r3), headR: r3(c.head.r), shown: c.root.visible, sight: c.root.visible ? this.sightline(c) : null,
         pen: c.root.visible ? this.penetration(c) : [] };
+    }
+    // Проверка мешей «герой сквозь вещь/героя» (contacts.ts): spec.checks.contacts {chars, targets — id вещей или героев}.
+    const cc = this.spec.checks?.contacts;
+    if (cc) {
+      const targetOf = (id: string) => this.objects.find((o) => o.spec.id === id)?.node || this.characters[id]?.root;
+      out.contacts = {};
+      for (const id of cc.chars?.length ? cc.chars : Object.keys(this.characters)) {
+        const c = this.characters[id];
+        if (!c) continue;
+        const tg = cc.targets.filter((x) => x !== id).map((x) => [x, targetOf(x)]).filter((x) => x[1]) as [string, THREE.Object3D][];
+        out.contacts[id] = meshContacts(c.root, tg);
+      }
     }
     return out;
   }
