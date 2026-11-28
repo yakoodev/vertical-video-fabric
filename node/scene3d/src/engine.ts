@@ -1090,10 +1090,11 @@ class Engine {
       const targetOf = (id: string) => this.objects.find((o) => o.spec.id === id)?.node || this.characters[id]?.root;
       out.contacts = {};
       for (const id of cc.chars?.length ? cc.chars : Object.keys(this.characters)) {
-        const c = this.characters[id];
-        if (!c) continue;
+        // Проверяемый — герой или вещь (моти-юзер мем-серий — вещь mochi_user).
+        const root = this.characters[id]?.root || this.objects.find((o) => o.spec.id === id)?.node;
+        if (!root) continue;
         const tg = cc.targets.filter((x) => x !== id).map((x) => [x, targetOf(x)]).filter((x) => x[1]) as [string, THREE.Object3D][];
-        out.contacts[id] = meshContacts(c.root, tg);
+        out.contacts[id] = meshContacts(root, tg);
       }
     }
     return out;
