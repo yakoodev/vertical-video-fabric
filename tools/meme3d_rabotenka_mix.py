@@ -114,30 +114,10 @@ def caption_txt(out_dir: Path) -> Path:
 
 
 def contact_check(render: list[str], work: Path) -> dict:
-    """Каждый кадр: меши героев (claude, kodex, user) против стола, мебели и друг друга (spec.checks.contacts, движок
-    contacts.ts). Кадры с проникновением — в work/contacts.json; frames_bad должно быть 0."""
-    sp = Path(render[render.index("--spec") + 1])
-    spec = json.loads(sp.read_text("utf-8"))
-    spec["checks"] = {"contacts": {"chars": E.CONTACT_CHARS, "targets": E.CONTACT_TARGETS + E.CONTACT_CHARS}}
-    chk = work / "scene_checks.json"
-    chk.write_text(json.dumps(spec, ensure_ascii=False), "utf-8")
-    cmd = list(render)
-    cmd[cmd.index("--spec") + 1] = str(chk)
-    n = int(round(DUR * FPS))
-    bad, worst = [], {}
-    for a in range(0, n, 200):  # кусками: строка команды не длиннее ~2 тыс. символов
-        ts = [i / FPS for i in range(a, min(n, a + 200))]
-        r = P1._run([*cmd, "--inspect-list", ",".join(f"{t:.7f}" for t in ts)], "проверка проникновений")
-        for s in json.loads(r.stdout.strip().splitlines()[-1])["inspect"]:
-            for cid, c in (s.get("contacts") or {}).items():
-                if c["points"]:
-                    bad.append({"t": round(s["t"], 3), "char": cid, **c})
-                    if c["depth"] > worst.get(cid, {}).get("depth", -1):
-                        worst[cid] = {"t": round(s["t"], 3), **c}
-    res = {"frames": n, "frames_bad": len({b["t"] for b in bad}), "worst": worst, "bad": bad[:200]}
-    (work / "contacts.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), "utf-8")
-    return res
+    """Каждый кадр: меши героев (claude, kodex, user) против стола, мебели и друг друга (tools/meme3d_contacts.py)."""
+    import meme3d_contacts as C
 
+    return C.check(render, work, E.CONTACT_CHARS, E.CONTACT_TARGETS + E.CONTACT_CHARS, DUR, FPS)
 
 def release(render: list[str], work: Path, out_dir: Path, skip_render: bool = False) -> int:
     report: dict = {}

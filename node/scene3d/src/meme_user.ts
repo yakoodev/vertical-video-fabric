@@ -28,6 +28,8 @@ export interface MemeUserSpec {
   autoBlink?: boolean;
   voice?: { fps?: number; start?: number; values?: number[]; gain?: number };
   teeth?: { t0: number; t1: number }[];
+  /** Туловище под плечами (м вниз от низа плеч; по умолчанию нет — голова с плечами, как в «работёнке»). */
+  torso?: number;
   seed?: number;
   look?: { skin?: string; hair?: string; hairTip?: string; temples?: string; suit?: string; shirt?: string };
 }
@@ -256,6 +258,11 @@ export function createMemeUser(spec: MemeUserSpec): Character {
   const suit = rbox(w * 1.7, shoulderH, w * 0.75, w * 0.18, mat(look.suit || "#2d3048", "user:suit"));
   suit.position.y = shoulderH / 2;
   turn.add(suit);
+  if (spec.torso) {
+    const body = rbox(w * 1.5, spec.torso, w * 0.7, w * 0.16, mat(look.suit || "#2d3048", "user:suit"));
+    body.position.y = -spec.torso / 2 + w * 0.04;
+    turn.add(body);
+  }
   const collar = rbox(w * 0.62, w * 0.16, w * 0.62, w * 0.06, mat(look.shirt || "#f3f1ec", "user:shirt"));
   collar.position.set(0, shoulderH + w * 0.02, w * 0.02);
   turn.add(collar);
