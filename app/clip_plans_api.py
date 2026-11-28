@@ -454,6 +454,9 @@ def build_clip_plans_router(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except SpecError as exc:
             raise HTTPException(status_code=422, detail={"problems": exc.problems}) from exc
+        from app.voice_edit_tx import mark_redone_by_history
+
+        mark_redone_by_history(get_store(), clip_plan_id, label)  # вернули шаг «Голос #N» — команда N снова в силе
         return {
             "spec": fresh,
             "changes": changes,

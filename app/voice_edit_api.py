@@ -50,11 +50,18 @@ def _context(raw: Any) -> dict:
     return out
 
 
+def _brief(command: dict) -> dict:
+    """Команда для журнала: без снимка клипа до неё (он большой), только какие клипы она поменяла."""
+    out = {k: v for k, v in command.items() if k != "before"}
+    out["changed_clips"] = [int(k) for k in (command.get("before") or {})]
+    return out
+
+
 def clip_view(store: Any, clip_id: int) -> dict:
     store.get_clip_plan(int(clip_id), include_segments=False)
     return {
         "clip_id": int(clip_id),
-        "commands": VS.list_commands(store, clip_id, 20),
+        "commands": [_brief(c) for c in VS.list_commands(store, clip_id, 20)],
         "markers": VS.list_markers(store, clip_id),
         "confirmations": VS.pending_confirmations(store, clip_id),
         "cursor": EV.cursor(clip_id),
@@ -115,14 +122,14 @@ def build_voice_edit_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIR
         if not heard:
             return {"text": "", "command": None, "note": "ничего не распознано"}
         command = call(VA.submit, int(clip_id), heard, _context(context), brain=brain or None, asr=asr)
-        return {"text": heard, "command": command}
+        return {"text": heard, "command": _brief(command)}
 
     @router.post("/api/voice-edit/text", summary="Команда текстом (без микрофона): то же, что голосом")
     def api_text(_auth: auth_dep, payload: dict = Body(...)) -> dict:
         command = call(VA.submit, int(payload.get("clip_id") or 0), str(payload.get("text") or ""),
                        _context(payload.get("context") or {}), brain=str(payload.get("brain") or "") or None,
                        asr="text")
-        return {"text": command["text"], "command": command}
+        return {"text": command["text"], "command": _brief(command)}
 
     @router.get("/api/voice-edit/clips/{clip_id}", summary="Журнал команд, метки, карточки и каретка агента клипа")
     def api_clip(clip_id: int, _auth: auth_dep) -> dict:
@@ -130,11 +137,11 @@ def build_voice_edit_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIR
 
     @router.get("/api/voice-edit/commands/{command_id}", summary="Одна голосовая команда")
     def api_get_command(command_id: int, _auth: auth_dep) -> dict:
-        return call(VS.get_command, command_id)
+        return _brief(call(VS.get_command, command_id))
 
     @router.post("/api/voice-edit/commands/{command_id}/undo", summary="Отменить голосовую команду целиком")
     def api_undo(command_id: int, _auth: auth_dep) -> dict:
-        return call(TX.undo_command, command_id, reason="Отменено кнопкой")
+        return _brief(call(TX.undo_command, command_id, reason="Отменено кнопкой"))
 
     @router.post("/api/voice-edit/clips/{clip_id}/markers", summary="Поставить метку (общую для юзера и агента)")
     def api_add_marker(clip_id: int, _auth: auth_dep, payload: dict = Body(...)) -> dict:

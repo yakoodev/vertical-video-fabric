@@ -9,7 +9,7 @@ import { EditorCenter } from "@/pages/workspace/editor/EditorCenter";
 import { EditorTimeline } from "@/pages/workspace/editor/EditorTimeline";
 import { EditorInspector } from "@/pages/workspace/editor/EditorInspector";
 import { useVoiceEdit } from "@/pages/workspace/editor/voice/useVoiceEdit";
-import { VoicePanel } from "@/pages/workspace/editor/voice/VoicePanel";
+import { VoiceLog } from "@/pages/workspace/editor/voice/VoicePanel";
 
 /** Шапка редактора: назад к клипу или черновикам, название, шаг назад, ИИ-монтаж. */
 export function EditorViewBar({ session }: { session: DraftsEditorSession }) {
@@ -106,7 +106,7 @@ export function EditorScreen({ session }: { session: DraftsEditorSession }) {
 
       <EditorTimeline session={session} voice={voice} />
 
-      <VoicePanel voice={voice} playhead={session.clipTimeExact} />
+      <VoiceLog voice={voice} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { formatDuration } from "@/components/ui";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
 import { type VoiceEdit } from "@/pages/workspace/editor/voice/useVoiceEdit";
 import { VoiceTimelineOverlay } from "@/pages/workspace/editor/voice/VoiceTimelineOverlay";
+import { VoiceBar } from "@/pages/workspace/editor/voice/VoicePanel";
 
 /** Низ редактора: заголовок клипа и таймлайн. */
 export function EditorTimeline({ session, voice }: { session: DraftsEditorSession; voice?: VoiceEdit }) {
@@ -22,6 +23,7 @@ export function EditorTimeline({ session, voice }: { session: DraftsEditorSessio
           <span className="muted mono">
             {activePlan ? `${formatDuration(planDur(activePlan))} · ${activePlan.segments.length} сегм.` : ""}
           </span>
+          {voice ? <VoiceBar voice={voice} playhead={session.clipTimeExact} /> : null}
           {activePlan ? (
             <button
               className={`mo-act${activePlan.favorite ? " fav" : ""}`}

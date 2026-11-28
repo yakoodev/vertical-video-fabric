@@ -88,6 +88,12 @@ def test_command_is_one_transaction_undone_by_voice(tmp_path, monkeypatch):
     assert VS.get_command(store, command["id"])["status"] == "undone"
     again = client.post("/api/voice-edit/text", json={"clip_id": plan["id"], "text": "отмени"}).json()
     assert "нечего" in again["command"]["reply"]
+    # «Отмени» — тот же шаг назад монтажки: Ctrl+Shift+Z возвращает команду, а не Ctrl+Z.
+    assert store.count_clip_plan_history(plan["id"]) == history_before
+    redo = client.post(f"/api/clip-plans/{plan['id']}/redo").json()
+    assert redo["label"].startswith(f"Голос #{command['id']}:")
+    assert len(_layers(store, plan["id"])) == 2
+    assert VS.get_command(store, command["id"])["status"] == "done"
 
 
 def test_ctrl_z_reverts_whole_command(tmp_path, monkeypatch):

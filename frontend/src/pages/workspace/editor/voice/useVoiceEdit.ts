@@ -66,7 +66,7 @@ export function useVoiceEdit(session: DraftsEditorSession) {
   const [phase, setPhase] = useState<VoicePhase>("idle");
   const [heard, setHeard] = useState("");
   const [cursor, setCursor] = useState<AgentCursor | null>(null);
-  const [logOpen, setLogOpen] = useState(true);
+  const [logOpen, setLogOpen] = useState(false);
   const [error, setError] = useState("");
   const recRef = useRef<Rec | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -118,7 +118,10 @@ export function useVoiceEdit(session: DraftsEditorSession) {
         refreshView();
       } else if (ev.type === "command") {
         refreshView();
-        if (ev.status === "running" || ev.status === "pending" || ev.status === "taken") setPhase("working");
+        if (ev.status === "running" || ev.status === "pending" || ev.status === "taken") {
+          setPhase("working");
+          setLogOpen(true); // агент взялся за команду — журнал сам открывается, видно, что он делает
+        }
         else {
           setPhase("idle");
           if (ev.reply) toast.push(`🎙 ${ev.reply}`, ev.status === "failed" ? "error" : "info", `voice-${ev.command_id}`);
@@ -162,7 +165,7 @@ export function useVoiceEdit(session: DraftsEditorSession) {
       const r = await voiceEditApi.sendText(clipId, text.trim(), context());
       // Ответ «готово» мог уже прийти потоком событий: тогда фаза уже idle, «работает» не возвращаем.
       setPhase((p) => (r.command && p === "sending" && !["done", "failed", "undone"].includes(r.command.status) ? "working" : p === "sending" ? "idle" : p));
-      if (r.command.reply && r.command.status === "done") toast.push(`🎙 ${r.command.reply}`, "info");
+      if (r.command.reply && r.command.status === "done") toast.push(`🎙 ${r.command.reply}`, "info", `voice-${r.command.id}`);
       refreshView();
     } catch (e) {
       setPhase("idle");
@@ -185,7 +188,7 @@ export function useVoiceEdit(session: DraftsEditorSession) {
       }
       // Ответ «готово» мог уже прийти потоком событий: тогда фаза уже idle, «работает» не возвращаем.
       setPhase((p) => (r.command && p === "sending" && !["done", "failed", "undone"].includes(r.command.status) ? "working" : p === "sending" ? "idle" : p));
-      if (r.command.reply && r.command.status === "done") toast.push(`🎙 ${r.command.reply}`, "info");
+      if (r.command.reply && r.command.status === "done") toast.push(`🎙 ${r.command.reply}`, "info", `voice-${r.command.id}`);
       refreshView();
     } catch (e) {
       setPhase("idle");

@@ -388,18 +388,27 @@ def finish(store: Any, command_id: int, *, ok: bool, reply: str = "", error: str
 
 def undo_command(store: Any, command_id: int, *, reason: str = "") -> dict:
     """Откатить команду целиком: клипы — к состоянию до неё, метки агента этой команды — убрать.
-    Перед откатом — снимок текущего состояния: если после команды правили руками, Ctrl+Z их вернёт."""
-    from app.clip_history import restore, snapshot
+
+    Снимок команды («Голос #N») сверху истории — это ровно шаг назад монтажки (``clip_history.undo``): отмена голосом и
+    Ctrl+Z ведут себя одинаково, а Ctrl+Shift+Z вернёт команду. После команды клип правили ещё — возвращаем состояние
+    до неё, а текущее кладём в историю: Ctrl+Z вернёт и те правки."""
+    from app.clip_history import restore, snapshot, undo as history_undo
 
     command = VS.get_command(store, command_id)
     if command["status"] == "undone":
         raise ValueError(f"команда #{command_id} уже отменена")
     if command["status"] in VS.ACTIVE:
         raise ValueError(f"команда #{command_id} ещё выполняется")
+    prefix = f"Голос #{command_id}:"
     for clip_key, state in (command.get("before") or {}).items():
         clip_id = int(clip_key)
-        snapshot(store, clip_id, f"перед отменой голосовой #{command_id}")
-        restore(store, clip_id, state)
+        top = store.db.query_one(
+            "SELECT label FROM clip_plan_history WHERE clip_plan_id = ? ORDER BY id DESC LIMIT 1", (clip_id,))
+        if top and str(top["label"] or "").startswith(prefix):
+            history_undo(store, clip_id)
+        else:
+            snapshot(store, clip_id, f"перед отменой голосовой #{command_id}")
+            restore(store, clip_id, state)
         EV.publish(clip_id, "changed", command_id=command_id, tool="undo")
     removed = VS.delete_command_markers(store, command_id)
     steps = list(command.get("steps") or []) + [{"label": reason or "Отменено целиком", "ok": True, "kind": "undo"}]
@@ -427,6 +436,22 @@ def mark_undone_by_history(store: Any, clip_id: int, label: str) -> None:
     VS.update_command(store, command["id"], status="undone", steps=steps)
     EV.publish(clip_id, "markers", command_id=command["id"])
     EV.publish(clip_id, "command", command_id=command["id"], status="undone", text=command["text"])
+
+
+def mark_redone_by_history(store: Any, clip_id: int, label: str) -> None:
+    """Ctrl+Shift+Z вернул шаг «Голос #N: …» — команда N снова в силе (её метки агента не возвращаются)."""
+    match = re.match(r"Голос #(\d+):", str(label or ""))
+    if not match:
+        return
+    try:
+        command = VS.get_command(store, int(match.group(1)))
+    except KeyError:
+        return
+    if command["status"] != "undone" or int(command["clip_plan_id"]) != int(clip_id):
+        return
+    steps = list(command.get("steps") or []) + [{"label": "Возвращено (шаг вперёд)", "ok": True, "kind": "redo"}]
+    VS.update_command(store, command["id"], status="done", steps=steps)
+    EV.publish(clip_id, "command", command_id=command["id"], status="done", text=command["text"])
 
 
 def decide(store: Any, confirmation_id: int, approve: bool) -> dict:

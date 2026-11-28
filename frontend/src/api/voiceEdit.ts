@@ -43,6 +43,7 @@ export interface VoiceCommand {
   reply: string;
   error: string;
   steps: VoiceStep[];
+  changed_clips: number[];
   created_at: string;
 }
 
