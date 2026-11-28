@@ -37,14 +37,22 @@ import { createMemeUser, type MemeUserSpec } from "./meme_user.ts";
 import { meshContacts } from "./contacts.ts";
 import { preloadEmoji } from "./meme_painters_rp.ts";
 import { deskLamp, helperBot, keyboard, monitor, plant, thoughtBubble, windowFrame } from "./deskprops.ts";
+// CC0-ассеты Poly Haven / ambientCG (tools/cc0_assets.py): HDRI, PBR-карты, glTF-модели по ссылкам «cc0:источник/id».
+import { isCc0Ref, materialSpec } from "./cc0.ts";
+import { Cc0Assets } from "./cc0_three.ts";
+import { objectMaterials, plainMaterials, prepareCc0Model, roomMaterials, setupHdri, surfaceMesh } from "./cc0_scene.ts";
 
 const ASSET_BASE = "http://scene3d.local/packs/";
 const D2R = Math.PI / 180;
 
 interface ObjectSpec {
   id: string;
-  /** Пак: «пак/файл.glb»; библиотека вещей (models3d.ts): «категория» (засеянный вариант) или «категория/slug». */
+  /** Пак: «пак/файл.glb»; библиотека вещей (models3d.ts): «категория» (засеянный вариант) или «категория/slug»;
+   *  CC0 (cc0.ts): «cc0:polyhaven/<id>» — glTF Poly Haven (нет файла — fallback/primitive объекта). */
   model?: string;
+  /** CC0-модель под toon: сила карты нормалей (по умолчанию 0.35) и детальность цвета карт 0..1 (1 — как есть). */
+  normalToon?: number;
+  detail?: number;
   /** Библиотека: нужны модели с этими тегами (растение ["desk"] на стол, ["floor"] на пол). */
   modelTags?: string[];
   /** Библиотека: свой засев выбора варианта (иначе — models.seed сцены и id объекта). */
@@ -64,7 +72,8 @@ interface ObjectSpec {
   /** Вписать модель в габарит [ширина, высота, глубина] (м) — неравномерно, как вещь раскладки. */
   fit?: number[];
   parent?: string;
-  materials?: Record<string, string | { color?: string; roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number }>;
+  /** Перекраска по имени материала (или "*"); значение «cc0:ambientcg/<id>» / {ref, tile, …} — PBR-карты (cc0.ts). */
+  materials?: Record<string, string | { color?: string; roughness?: number; metalness?: number; emissive?: string; emissiveIntensity?: number; ref?: string }>;
   keys?: Key[];
   path?: Key[];
   facing?: Key[];
@@ -146,7 +155,9 @@ export interface SceneSpec {
     /** Фазы окружения по времени (другая локация после склейки): с t — свой фон, туман, экспозиция, цветокоррекция. */
     phases?: EnvPhase[];
     /** Мультяшный «нарисованный» вид (toon.ts): имя пресета (ink|sketch|comic), true или {preset, …поправки}. */
-    toon?: string | boolean | ToonSpec };
+    toon?: string | boolean | ToonSpec;
+    /** HDRI (cc0_three.ts): «cc0:polyhaven/<id>» или {ref, intensity, background, backgroundIntensity, rotation, light, res}. */
+    hdri?: string | Record<string, any> };
   room?: RoomSpec;
   lights?: LightSpec[];
   objects?: ObjectSpec[];
@@ -204,8 +215,18 @@ class Engine {
   toon: Toon | null = null;
   /** Слой принципов анимации (spec.animation; без него — пустой, время героев как есть). */
   anim: AnimLayer = new AnimLayer(undefined);
+  /** CC0-ассеты (манифесты, текстуры, материалы, HDRI) — кэш на сцену. */
+  cc0 = new Cc0Assets();
 
   load(ref: string): Promise<Loaded> {
+    if (isCc0Ref(ref)) {
+      // CC0-модель (Poly Haven glTF): адрес файла — из манифеста ассета, вложения (bin, текстуры) — рядом.
+      if (!this.gltfCache.has(ref)) {
+        this.gltfCache.set(ref, this.cc0.modelUrl(ref).then((url) => this.loader.loadAsync(url))
+          .then((g: any) => ({ scene: g.scene, animations: g.animations || [] })));
+      }
+      return this.gltfCache.get(ref)!;
+    }
     const lib = typeof ref === "string" && ref.startsWith("lib:");
     if (lib ? !/^lib:[a-z0-9_]+\/[a-z0-9_]+\.glb$/.test(ref) : !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(ref)) return Promise.reject(new Error(`плохая ссылка на модель: ${ref}`));
     if (!this.gltfCache.has(ref)) {
@@ -257,10 +278,17 @@ class Engine {
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = env.envIntensity ?? 0.15;
     pmrem.dispose();
+    if (env.hdri) {
+      // HDRI вместо процедурной «комнаты»: отражения и рассеянный свет, по просьбе — фон; в toon — ещё заливка цветом HDRI.
+      const fill = await setupHdri(this.scene, this.renderer, env.hdri, this.cc0, this.warnings,
+        { toon: !!env.toon, envIntensity: env.envIntensity });
+      if (fill) this.addLight(fill, this.scene);
+    }
 
     if (spec.room) {
       this.room = buildRoom(spec.room);
       this.scene.add(this.room.group);
+      if (spec.room.materials) await roomMaterials(this.room, spec.room.materials, this.cc0, this.warnings);
     }
     for (const l of spec.lights || []) this.addLight(l, this.scene);
     const fill = spec.camera?.fill;
@@ -485,6 +513,16 @@ class Engine {
       if (!libHit) return this.addFallback(o);
       this.modelChoice[o.id] = libHit.entry.id;
     }
+    let cc0Hit: Loaded | null = null;
+    if (o.model && isCc0Ref(o.model)) {
+      try {
+        cc0Hit = await this.load(o.model);
+        this.modelChoice[o.id] = o.model;
+      } catch (e) {
+        this.warnings.push(`объект ${o.id}: ${(e as Error).message} — ${o.fallback?.length || o.primitive ? "замена" : "пусто"}`);
+        return this.addFallback(o);
+      }
+    }
     const node = new THREE.Group();
     node.name = `obj:${o.id}`;
     let inner: THREE.Object3D;
@@ -506,6 +544,7 @@ class Engine {
           if (libHit && c.userData.outlineScale === undefined && libHit.entry.outline !== undefined) c.userData.outlineScale = libHit.entry.outline;
         }
       });
+      if (cc0Hit) prepareCc0Model(src, { normalToon: o.normalToon, detail: o.detail });
       inner = new THREE.Group();
       inner.add(src);
       if ((o.anchor || "bottom-center") === "bottom-center") {
@@ -526,8 +565,13 @@ class Engine {
         : primitive(kind, p);
       inner = new THREE.Group();
       inner.add(prop.object);
-      if (p.surface) {
-        // PBR-поверхность: UV в метрах с учётом масштаба объекта.
+      const cc0Surf = materialSpec(p.surface);
+      const cc0Mat = cc0Surf ? await this.cc0.material(cc0Surf).catch((e: Error) => {
+        this.warnings.push(`объект ${o.id}: ${e.message} — без поверхности`);
+        return null;
+      }) : null;
+      if (p.surface && (!cc0Surf || cc0Mat)) {
+        // PBR-поверхность: UV в метрах с учётом масштаба объекта (процедурная surfaces.ts или CC0-карты).
         const sf: SurfaceSpec = typeof p.surface === "string" ? { kind: p.surface } : p.surface;
         const s0 = o.scale ?? 1;
         const sc = Array.isArray(s0) ? s0 : [s0, s0, s0];
@@ -537,7 +581,8 @@ class Engine {
           g.scale(sc[0], sc[1], sc[2]);
           c.geometry = g;
           c.updateWorldMatrix(true, false);
-          applySurface(c, sf);
+          if (cc0Mat) surfaceMesh(c, cc0Mat);
+          else applySurface(c, sf);
           c.geometry.scale(1 / sc[0], 1 / sc[1], 1 / sc[2]);
         });
       }
@@ -549,16 +594,20 @@ class Engine {
       const box = new THREE.Box3().setFromObject(inner.children[0]);
       const size = box.getSize(new THREE.Vector3());
       sc = [o.fit[0] / Math.max(1e-4, size.x), o.fit[1] / Math.max(1e-4, size.y), o.fit[2] / Math.max(1e-4, size.z)];
-    } else if (o.fitMax && libHit) {
-      // Равномерно: вещь библиотеки встаёт в место процедурной, не искажаясь (габарит — из манифеста).
-      const k = Math.min(...o.fitMax.map((v, i) => (v > 0 ? v / Math.max(1e-4, libHit!.entry.size[i]) : Infinity)));
+    } else if (o.fitMax && (libHit || cc0Hit)) {
+      // Равномерно: вещь библиотеки встаёт в место процедурной, не искажаясь (габарит — из манифеста; у CC0 — по модели).
+      const size = libHit ? libHit.entry.size : new THREE.Box3().setFromObject(inner.children[0]).getSize(new THREE.Vector3()).toArray();
+      const k = Math.min(...o.fitMax.map((v, i) => (v > 0 ? v / Math.max(1e-4, size[i]) : Infinity)));
       if (Number.isFinite(k)) sc = sc.map((v) => v * k);
     }
     const scaled = new THREE.Group();
     scaled.scale.set(sc[0], sc[1], sc[2]);
     scaled.add(inner.children[0]);
     inner.add(scaled);
-    if (o.materials) applyMaterials(inner, o.materials);
+    if (o.materials) {
+      applyMaterials(inner, plainMaterials(o.materials));
+      await objectMaterials(inner, o.materials, this.cc0, this.warnings, o.id);
+    }
     node.add(inner);
     let light: THREE.Light | undefined;
     if (o.light) light = this.addLight(o.light, node);
@@ -591,7 +640,8 @@ class Engine {
     const base = { background: env.background, fog: env.fog || undefined, exposure: env.exposure, grade: env.post?.grade,
       vignette: env.post?.vignette, bloom: env.post?.bloom ? env.post.bloom.strength : undefined };
     const cur = { ...base, ...(ph || {}) };
-    (this.scene.background as THREE.Color).set(cur.background || "#151821");
+    // Фон-HDRI (environment.hdri.background) — текстура, не цвет: фазы его не перекрашивают.
+    if ((this.scene.background as THREE.Color)?.isColor) (this.scene.background as THREE.Color).set(cur.background || "#151821");
     if (this.scene.fog instanceof THREE.Fog && cur.fog) {
       this.scene.fog.color.set(cur.fog.color || cur.background || "#151821");
       this.scene.fog.near = cur.fog.near ?? 7;

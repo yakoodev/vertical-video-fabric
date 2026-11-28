@@ -162,3 +162,42 @@ poly.pizza (поле `Licence` страницы) 2026-11-12. Свои клави
 | `window/wood_cross` | Окно деревянное с крестовиной | 1.12×1.20×0.10 | 124 | [poly.pizza](https://poly.pizza/m/dwBpM-aSA_t) | Justin Randall | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 
 > 12.11: по решению владельца ролики берут только модели без обязательной атрибуции (CC0 и свои). Модели CC BY в библиотеке остаются, но движок и справка агента их пропускают; включить можно только явно (`allowAttribution`) вместе со строкой автора в описании.
+
+<a id="cc0"></a>
+## CC0: Poly Haven и ambientCG
+
+HDRI, PBR-текстуры и модели glTF с [Poly Haven](https://polyhaven.com) и [ambientCG](https://ambientcg.com) — у обоих
+сайтов всё CC0 (без атрибуции, коммерция можно; одобрено владельцем 29.11).
+
+| | Путь |
+|---|---|
+| Файлы | `DATA_DIR/runtime/cc0/<polyhaven\|ambientcg>/<id>/` + `manifest.json` ассета (источник, страница, CC0, автор, разрешение, файлы); у владельца `D:\vvf-data\runtime\cc0`, в контейнере `/data/runtime/cc0` (тот же bind-mount runtime, в образ не входят) |
+| Список | `DATA_DIR/runtime/cc0/index.json`; агенту — `list_3d_presets category=cc0` |
+| Загрузка | `python tools/cc0_assets.py` (партия `BATCH1`, `--list`, `--only id,…`, `--add polyhaven:model:<id>`, `--dry-run`); разрешения 1k (HDRI 1k+2k), бюджет `--budget-mb 1500`. CDN обоих сайтов у провайдера режется до ~1 КБ/с (API — нет) — качать через `--proxy` / `CC0_PROXY_URL` |
+| Движок | `node/scene3d/src/cc0.ts` (ссылки), `cc0_three.ts` (загрузка), `cc0_scene.ts` (сцена); `render.mjs --cc0 DIR` (по умолчанию `SCENE3D_CC0_DIR` или `DATA_DIR/runtime/cc0`; локально без DATA_DIR — передавать `--cc0`) |
+| Проверка | `app/cc0_assets.py` в `validate_spec`: плохая ссылка или не тот вид — ошибка, не скачан — предупреждение |
+| Демо | `python tools/cc0_demo.py D:/vvf-offload/memes/cc0_demo` (кухня в toon-туши) |
+
+```jsonc
+"environment": {"toon": "ink",
+  "hdri": "cc0:polyhaven/kiara_interior"            // или {ref, intensity: 0.6, background: true | 0..1 (размытие),
+},                                                   //      backgroundIntensity, rotation (°), light (заливка), res: "1k"|"2k"}
+"room": {"materials": {"floor": "cc0:ambientcg/WoodFloor051",          // floor | walls | wall_back|front|left|right | ceiling
+                       "wall_left": {"ref": "cc0:ambientcg/Bricks075A", "tile": 2, "color": "#f3e2c8", "bump": 1,
+                                     "normalToon": 0.35, "detail": 0.6, "rotation": 90}}},
+"objects": [
+  {"id": "chair", "model": "cc0:polyhaven/WoodenChair_01", "fitMax": [0, 0.95, 0], "detail": 0.6,
+   "primitive": "box", "params": {"size": [0.45, 0.9, 0.45]}},          // замена, если файла нет
+  {"id": "counter", "primitive": "box", "params": {"size": [0.6, 0.86, 1.9], "surface": "cc0:ambientcg/Wood092"}},
+  {"id": "desk", "model": "kenney-furniture/desk.glb", "materials": {"*": {"ref": "cc0:ambientcg/Metal032", "uv": "box"}}}
+]
+```
+
+- **HDRI** заменяет процедурную «комнату» окружения: отражения и рассеянный свет PBR-материалов. Фон — только при
+  `background` (иначе фон — `environment.background`). Toon-материалы окружение не видят, поэтому в toon-сцене HDRI
+  ещё добавляет hemisphere-заливку цветом своего верха и низа (`light`, по умолчанию 0.6; без toon — 0): цветные тени ступеней.
+- **Текстуры** — UV в метрах (box mapping, как `surfaces.ts`), тайл по умолчанию — физический размер из манифеста
+  (ambientCG `dimensionX/Y`), иначе 1 м. В toon: цвет карты — в cel-материал, нормали — с силой `normalToon` (0.35),
+  `detail` < 1 сводит фото-шум к среднему тону — фото меньше спорит с рисованным видом. `uv: "model"` — UV самой модели.
+- **Модели** Poly Haven — в метрах, «вверх» +y; ставятся по центру низа, `fitMax`/`fit` вписывают. Под toon нормали
+  карт слабее (`normalToon`), `detail` — как у текстур, листья с альфой — без обводки. Нет файла — `fallback`/`primitive`.

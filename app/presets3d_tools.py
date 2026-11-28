@@ -20,6 +20,11 @@ def h_list_3d_presets(_ctx: ToolContext, args: dict) -> dict:
         from app import models3d
 
         return {"models": models3d.list_models(None, str(args.get("q") or "").strip() or None)}
+    if category == "cc0":
+        # CC0-ассеты Poly Haven / ambientCG (HDRI, PBR-текстуры, модели glTF): файлы runtime/cc0, ссылки «cc0:…».
+        from app import cc0_assets
+
+        return {"cc0": cc0_assets.list_assets(None, str(args.get("q") or "").strip() or None)}
     if category and category not in presets3d.CATEGORIES:
         raise ToolError(f"нет категории «{category}»", [f"есть: {', '.join(presets3d.CATEGORIES)}"])
     query = str(args.get("q") or "").strip() or None
@@ -91,10 +96,11 @@ def tools() -> list[Tool]:
             "крыша, лес…), emotion/gesture — игра персонажа, transition — переходы; model — библиотека 3D-моделей вещей "
             "(objects[].model: \"keyboard\" — засеянный вариант, \"keyboard/mech_tkl_dark\" — точно эта). Без аргументов — "
             "список и шпаргалка плана; category или q — с параметрами. / List ready-made 3D presets (Russian descriptions).",
-            _obj({"category": {"type": "string", "enum": [*presets3d.CATEGORIES, "model"],
+            _obj({"category": {"type": "string", "enum": [*presets3d.CATEGORIES, "model", "cc0"],
                                "description": "look, light, camera, fx, mood, room, emotion, gesture, transition; "
                                               "model — библиотека 3D-моделей вещей (клавиатуры, мониторы, столы, кресла, "
-                                              "кружки, лампы, растения, книги, диваны…) для поля objects[].model"},
+                                              "кружки, лампы, растения, книги, диваны…) для поля objects[].model; "
+                                              "cc0 — HDRI, PBR-текстуры и модели Poly Haven/ambientCG (ссылки «cc0:…»)"},
                   "q": {"type": "string", "description": "поиск по имени, названию, описанию, тегам"}}),
             h_list_3d_presets, scope="global",
             label=lambda a: f"Смотрю 3D-пресеты {a.get('category') or a.get('q') or ''}".strip(),
