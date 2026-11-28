@@ -510,6 +510,10 @@ app.include_router(build_assets3d_router(AuthDep, lambda: store))
 from app.home_api import build_home_router  # noqa: E402
 
 app.include_router(build_home_router(AuthDep, lambda: store))
+# 🎙 Голосовой монтаж в монтажке: команда голосом → правки клипа, общие метки, каретка агента (docs/specs/voice-editing.md).
+from app.voice_edit_api import build_voice_edit_router  # noqa: E402
+
+app.include_router(build_voice_edit_router(AuthDep, lambda: store))
 
 # In dev the SPA is served by the Vite dev server (:5173) which proxies here, so
 # `frontend/dist` may not exist — guarded accordingly.

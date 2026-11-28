@@ -206,7 +206,9 @@ _CRITICAL_RE = re.compile(r"ПЛАТН|платн|confirm|₽|\bНЕ\b|НЕЛЬ�
 def mcp_tool_list(store: Any = None) -> list[dict]:
     """Инструменты включённых модулей (app/modules.py); выключенные в tools/list не попадают. Все до одного, со
     схемами целиком; длинные описания укорочены (``short_description``) — полностью их даёт describe_tool."""
-    out = []
+    from app import voice_edit_mcp
+
+    out = list(voice_edit_mcp.tool_list())  # голосовой монтаж «Claude по подписке» (очередь команд монтажки)
     for tool in agent_tools.list_tools(include_discovery=True, store=store):
         schema = json.loads(json.dumps(tool.parameters))
         if tool.scope == "clip":
@@ -239,8 +241,13 @@ def mcp_tool_list(store: Any = None) -> list[dict]:
 def mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | None = None) -> dict:
     """Вызов инструмента → MCP CallToolResult (text + image). ``project_hint`` — проект работы клиента
     (``/mcp?project_id=N``): списки и новые холсты — в нём."""
+    from app import voice_edit_mcp
     from app.clip_history import snapshot
 
+    if name in voice_edit_mcp.NAMES:
+        payload = voice_edit_mcp.call(store, name, dict(arguments or {}))
+        return {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, default=str)}],
+                "structuredContent": payload, "isError": payload.get("ok") is False}
     try:
         tool = agent_tools.get_tool(name)
     except KeyError:
@@ -260,7 +267,9 @@ def mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | No
         on_first_change=(lambda: snapshot(store, clip_id, f"агент: {tool.title.lower()}")) if clip_id else None,
         project_hint=project_hint,
     )
-    result, ok = agent_tools.run_tool(ctx, name, args, validate=True)
+    routed = voice_edit_mcp.route_clip_call(store, name, clip_id, args) if clip_id else None
+    # Claude Code ведёт голосовую команду этого клипа — вызов идёт её транзакцией (одна отмена, каретка, события).
+    result, ok = routed if routed is not None else agent_tools.run_tool(ctx, name, args, validate=True)
     if isinstance(result, agent_tools.ImageResult):
         data, mime = editor_agent._shrink_frame(result)
         import base64
