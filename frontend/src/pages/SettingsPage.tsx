@@ -10,6 +10,8 @@ import { BrandsSettings } from "@/pages/settings/BrandsSettings";
 import { TelegramSettings } from "@/pages/settings/TelegramSettings";
 import { ModulesSettings } from "@/pages/settings/ModulesSettings";
 import { UsageSettings } from "@/pages/settings/UsageSettings";
+import { HotkeysSettings } from "@/pages/settings/HotkeysSettings";
+import { VoiceEditSettingsPage } from "@/pages/settings/VoiceEditSettings";
 import { useModules } from "@/hooks/useModules";
 import { SECTIONS, visibleTabs } from "@/lib/tabs";
 
@@ -44,6 +46,8 @@ export function SettingsPage() {
             <Route path="prompts" element={<PromptsSettings />} />
             <Route path="defaults" element={<DefaultsSettings />} />
             <Route path="modules" element={<ModulesSettings />} />
+            <Route path="hotkeys" element={<HotkeysSettings />} />
+            <Route path="voice" element={<VoiceEditSettingsPage />} />
             <Route path="usage" element={<UsageSettings />} />
             <Route path="backup" element={<BackupSettings />} />
             <Route path="proxy" element={<ProxySettings />} />

@@ -141,7 +141,10 @@ export function ClipTimeline({
   audioEdit,
   onAudioEditChange,
   canvas,
+  overlay,
 }: {
+  /** Поверх дорожек (как плейхед): метки и каретка агента голосового монтажа. */
+  overlay?: (pps: number, duration: number) => React.ReactNode;
   pieces: AiSegment[];
   inserts: MontageInsert[];
   subLines: SubtitleLine[];
@@ -931,6 +934,7 @@ export function ClipTimeline({
             </div>
 
             <div className="ctl-playhead" style={{ left: playhead * pps }} />
+            {overlay?.(pps, duration)}
           </div>
         </div>
       </div>

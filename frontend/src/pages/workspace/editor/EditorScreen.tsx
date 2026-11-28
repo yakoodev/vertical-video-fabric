@@ -8,6 +8,8 @@ import { EditorLibrary } from "@/pages/workspace/editor/EditorLibrary";
 import { EditorCenter } from "@/pages/workspace/editor/EditorCenter";
 import { EditorTimeline } from "@/pages/workspace/editor/EditorTimeline";
 import { EditorInspector } from "@/pages/workspace/editor/EditorInspector";
+import { useVoiceEdit } from "@/pages/workspace/editor/voice/useVoiceEdit";
+import { VoicePanel } from "@/pages/workspace/editor/voice/VoicePanel";
 
 /** Шапка редактора: назад к клипу или черновикам, название, шаг назад, ИИ-монтаж. */
 export function EditorViewBar({ session }: { session: DraftsEditorSession }) {
@@ -92,6 +94,8 @@ export function EditorScreen({ session }: { session: DraftsEditorSession }) {
   const {
     libTab,
   } = session;
+  // 🎙 Голосовой монтаж: держи клавишу и говори — агент правит клип, его каретка и метки видны на таймлайне.
+  const voice = useVoiceEdit(session);
   return (
     <div className={`ed${libTab === "frame" ? " ed--wide-lib" : ""}`}>
       <EditorLibrary session={session} />
@@ -100,7 +104,9 @@ export function EditorScreen({ session }: { session: DraftsEditorSession }) {
 
       <EditorInspector session={session} />
 
-      <EditorTimeline session={session} />
+      <EditorTimeline session={session} voice={voice} />
+
+      <VoicePanel voice={voice} playhead={session.clipTimeExact} />
     </div>
   );
 }

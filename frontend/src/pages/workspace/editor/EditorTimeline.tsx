@@ -3,9 +3,11 @@ import { clipAccent, frameSize } from "@/motion";
 import { ClipTimeline } from "@/pages/workspace/ClipTimeline";
 import { formatDuration } from "@/components/ui";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
+import { type VoiceEdit } from "@/pages/workspace/editor/voice/useVoiceEdit";
+import { VoiceTimelineOverlay } from "@/pages/workspace/editor/voice/VoiceTimelineOverlay";
 
 /** Низ редактора: заголовок клипа и таймлайн. */
-export function EditorTimeline({ session }: { session: DraftsEditorSession }) {
+export function EditorTimeline({ session, voice }: { session: DraftsEditorSession; voice?: VoiceEdit }) {
   const {
     toast, videoRef, subLinesRef, sourceMissing, assetsQuery, planWave, snapBeats, commit,
     setPlanFlag, activePlan, tlSelected, setTlSelected, subLines, setSubLines, setSelectedSeg, inserts, setInserts,
@@ -56,6 +58,7 @@ export function EditorTimeline({ session }: { session: DraftsEditorSession }) {
         <ClipTimeline
           sourceId={source.id}
           noFrames={sourceMissing}
+          overlay={voice ? (pps, dur) => <VoiceTimelineOverlay voice={voice} pps={pps} duration={dur} /> : undefined}
           canvas={isCanvas ? { bg: backdrop, accent: clipAccent(layers), tileAspect: frameSize(aspect).w / frameSize(aspect).h } : null}
           peaks={planWave.data?.peaks}
           pieces={activePlan?.segments ?? []}
