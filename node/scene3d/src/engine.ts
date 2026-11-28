@@ -32,6 +32,8 @@ import { createKodex, type KodexSpec } from "./kodex.ts";
 import { createKodex2, type Kodex2Spec } from "./kodex2.ts";
 import { MEME_PROPS } from "./meme_props.ts";
 import { sceneTimes } from "./psx.ts";
+import { AnimLayer, type AnimationSpec } from "./anim/index.ts";
+import { createMemeUser, type MemeUserSpec } from "./meme_user.ts";
 import { preloadEmoji } from "./meme_painters_rp.ts";
 import { deskLamp, helperBot, keyboard, monitor, plant, thoughtBubble, windowFrame } from "./deskprops.ts";
 
@@ -159,6 +161,8 @@ export interface SceneSpec {
   /** Библиотека вещей: seed — засев выбора вариантов, off — всё из процедурной замены (сравнение «до/после»). */
   /** attribution: true — можно брать модели CC BY (строки атрибуции ролик кладёт в описание). */
   models?: { seed?: number | string; off?: boolean; attribution?: boolean };
+  /** Принципы анимации (anim/index.ts): на двойках, холды, прыжки, захлёст, смазы, удары, камера по событиям. */
+  animation?: AnimationSpec;
 }
 
 type Loaded = { scene: THREE.Group; animations: THREE.AnimationClip[] };
@@ -195,6 +199,8 @@ class Engine {
   dof = 0;
   overlays: Overlays | null = null;
   toon: Toon | null = null;
+  /** Слой принципов анимации (spec.animation; без него — пустой, время героев как есть). */
+  anim: AnimLayer = new AnimLayer(undefined);
 
   load(ref: string): Promise<Loaded> {
     const lib = typeof ref === "string" && ref.startsWith("lib:");
@@ -260,12 +266,15 @@ class Engine {
       this.fill = this.addLight({ type: "point", id: "camera_fill", color: fill.color || "#ffe8d0", intensity: fill.intensity ?? 0.6,
         distance: fill.distance ?? 4, decay: 2, keys: fill.keys }, this.scene) as THREE.PointLight;
     }
-    for (const c of spec.characters || []) {
+    this.anim = new AnimLayer(spec.animation, spec.characters || []);
+    for (const c0 of spec.characters || []) {
+      const c = this.anim.prepare(c0 as any) as typeof c0;
       const ch = c.style === "voxel" ? createVoxelCharacter(c as VoxelCharacterSpec)
         : c.style === "deskbot" ? createDeskbot(c as DeskbotSpec)
         : c.style === "critter" ? createCritter(c as CritterSpec)
         : c.style === "kodex" ? createKodex(c as unknown as KodexSpec)
         : c.style === "kodex2" ? createKodex2(c as unknown as Kodex2Spec)
+        : (c as any).style === "meme_user" ? createMemeUser(c as unknown as MemeUserSpec)
         : await createCharacter(c as CharacterSpec, (r) => this.load(r), (r) => this.loadTexture(r));
       this.characters[c.id] = ch;
       const ck = c as any;
@@ -283,6 +292,8 @@ class Engine {
         else p.inner.add(o.node);
       }
     }
+    // Пряди захлёста, смазы, ударные спрайты, камера по событиям — до toon (пряди получают cel и обводку).
+    this.anim.attach(this.scene, this.characters, spec, this.charKeys);
     const probe = document.createElement("canvas");
     probe.width = 27;
     probe.height = 48;
@@ -601,7 +612,7 @@ class Engine {
       if (pos) ch.root.position.set(pos[0], pos[1], pos[2]);
       if (k.visible) ch.root.visible = sampleKeys<boolean>(k.visible, t, "on", (a, b, kk) => (kk < 1 ? a : b)) !== false;
     }
-    for (const ch of Object.values(this.characters)) ch.update(t);
+    for (const ch of Object.values(this.characters)) ch.update(this.anim.charTime(ch.id, t));
     for (const l of this.lights) {
       let k = 1;
       for (const f of l.spec.flicker || []) {
@@ -629,6 +640,7 @@ class Engine {
     const ordered = this.objects.slice().sort((a, b) => depth(a.spec, this.objects) - depth(b.spec, this.objects));
     for (const o of ordered) this.placeObject(o, t);
     this.placeCamera(tc);
+    this.anim.update(t, this.camera);
     (this as any).presetRt?.update(t0);
   }
 

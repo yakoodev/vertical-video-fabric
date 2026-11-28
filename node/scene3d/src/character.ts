@@ -68,6 +68,8 @@ export interface Character {
   yawAt(t: number): number;
   /** Голова с причёской: центр — на up м выше кости головы (по её оси), радиус r (м). */
   head: { up: number; r: number };
+  /** Узлы для креплений слоя анимации (anim/: пряди захлёста): body, head… */
+  anchors?: Record<string, THREE.Object3D>;
 }
 
 type Loaded = { scene: THREE.Group; animations: THREE.AnimationClip[] };
