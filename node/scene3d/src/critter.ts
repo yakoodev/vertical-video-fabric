@@ -935,6 +935,7 @@ export function createCritter(spec: CritterSpec): Character {
     bones: {},
     height: (CP.legH + CP.bodyH) * S,
     head: { up: 0, r: S * 0.45 },
+    anchors: { body: squash },
     yawAt: (t: number) => baseYaw + num(q(t), "turn", 0),
     boneWorld(name: string, out = new THREE.Vector3()) {
       root.updateMatrixWorld(true);

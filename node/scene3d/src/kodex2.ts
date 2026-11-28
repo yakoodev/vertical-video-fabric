@@ -11,6 +11,7 @@
  * - ``d`` — «узел-цветок» из шести сцепленных скруглённых звеньев и есть тело (тёмный, глаза-бусинки на светлой
  *   шестигранной пластине в центре), на коротких ножках;
  * - ``e`` — маленькое тёмное тело-блок, голова — светлый «узел» со светлыми глазами на тёмной пластине;
+ * - ``h`` — облако-логотип: пухлое облако с градиентом сиреневый → синий, на морде белые «>_» (meme_cloudex.ts);
  * - ``f`` / ``g`` — «как Клод, только круглее и светлее»: тот же зверёк, сильно скруглённый, тёплый кремовый (f) или
  *   холодный светло-серый (g), без гарнитуры.
  *
@@ -30,11 +31,12 @@ import { addGear, type GearSpec } from "./meme_gear.ts";
 import { addDeco, bodyGradient } from "./meme_family.ts";
 import { addCostume, type CostumeSpec } from "./meme_costume.ts";
 import type { BlingHandle } from "./meme_bling.ts";
+import { cloudRig } from "./meme_cloudex.ts";
 
 export interface Kodex2Spec {
   id: string;
   style: "kodex2";
-  variant?: "a" | "b" | "c" | "d" | "e" | "f" | "g";
+  variant?: "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h";
   width?: number;
   position?: number[];
   yaw?: number;
@@ -109,7 +111,7 @@ function labelPlate(text: string, w: number, h: number, bg = "#f6ead8", fg = "#2
 }
 
 /** Лица вариантов: канвас передней грани (прозрачный фон). */
-type FacePaint = (g: CanvasRenderingContext2D, W: number, H: number, expr: string, blink: number, talk: number, look: number[], t: number) => void;
+export type FacePaint = (g: CanvasRenderingContext2D, W: number, H: number, expr: string, blink: number, talk: number, look: number[], t: number) => void;
 
 const paintTerminal: FacePaint = (g, W, H, expr, blink, talk, look, t) => {
   // Экранчик в верхней части морды: тёмный скруглённый прямоугольник, «>_» мятным.
@@ -265,7 +267,7 @@ const paintSlit: FacePaint = (g, W, H, expr, blink, talk, look, t) => {
   g.fill();
 };
 
-interface Rig {
+export interface Rig {
   root: THREE.Group;
   hopG: THREE.Group;
   lean: THREE.Group;
@@ -697,7 +699,8 @@ export function createKodex2(spec: Kodex2Spec): Character {
   const S = spec.width ?? 0.27;
   const badge = spec.badge ?? "Кодекс";
   const rig = variant === "c" ? capsuleRig(S, badge) : variant === "d" ? knotBodyRig(S, badge) : variant === "e" ? knotHeadRig(S, badge)
-    : variant === "f" || variant === "g" ? softRig(variant, S, badge, spec) : blockRig(variant, S, badge);
+    : variant === "f" || variant === "g" ? softRig(variant, S, badge, spec) : variant === "h" ? cloudRig(S, spec)
+    : blockRig(variant, S, badge);
   const { root, hopG, lean, squash, arms } = rig;
   const gear = spec.gear ? addGear(squash, arms, S, rig.dims || CP, spec.gear) : null;
   root.name = `kodex2:${spec.id}`;
@@ -828,6 +831,7 @@ export function createKodex2(spec: Kodex2Spec): Character {
     bones: {},
     height: rig.height,
     head: { up: 0, r: S * 0.45 },
+    anchors: { body: squash },
     yawAt: (t: number) => baseYaw + num(q(t), "turn", 0),
     boneWorld(name: string, out = new THREE.Vector3()) {
       root.updateMatrixWorld(true);

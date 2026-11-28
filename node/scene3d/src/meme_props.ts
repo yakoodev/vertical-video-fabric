@@ -25,6 +25,7 @@ import { RP_PROPS } from "./meme_props_rp.ts";
 import { RAP_PROPS } from "./meme_props_rap.ts";
 import { PROMPT_PROPS } from "./meme_props_prompt.ts";
 import { NIGHT_PROPS } from "./meme_props_night.ts";
+import { KITCHEN_PROPS } from "./meme_props_kitchen.ts";
 
 const std = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0, ...extra });
@@ -567,4 +568,6 @@ export const MEME_PROPS: Record<string, (p: Record<string, any>) => Prop> = {
   ...PROMPT_PROPS,
   // Серия 10 «Сделай за ночь»: стопка документации растёт (meme_props_night.ts).
   ...NIGHT_PROPS,
+  // Мем «работёнка»: офисная кухня (meme_props_kitchen.ts).
+  ...KITCHEN_PROPS,
 };
