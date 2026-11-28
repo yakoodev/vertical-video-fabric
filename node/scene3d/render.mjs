@@ -19,6 +19,8 @@
  *   [--plates DIR — кадры подложки (комната 3D-пресета за VRM-героиней), отдаются как /plates/…]
  *   [--models DIR — библиотека вещей (manifest.json + <категория>/<slug>.glb, docs/3d/models.md), отдаётся как /models3d/…;
  *    по умолчанию SCENE3D_MODELS_DIR или DATA_DIR/runtime/models3d]
+ *   [--cc0 DIR — CC0-ассеты Poly Haven/ambientCG (tools/cc0_assets.py), отдаются как /cc0/…; по умолчанию
+ *    SCENE3D_CC0_DIR или DATA_DIR/runtime/cc0]
  *
  * stdout — одна строка JSON {ok, frames, fps, duration, width, height, segments, black_frames,
  * luma_min, seconds, warnings, presence?, retried} (превью: {ok, previews: [...]}, inspect: {ok, inspect}).
@@ -83,6 +85,7 @@ export function parseArgs(argv) {
     site: out.site ? resolve(out.site) : null,
     plates: out.plates ? resolve(out.plates) : null,
     models: defaultModelsDir(out.models),
+    cc0: defaultCc0Dir(out.cc0),
     bundle: resolve(out.bundle || join(HERE, "dist", "scene3d.js")),
     workers: Math.round(num("workers", Math.max(1, Math.min(4, Math.floor(cpus().length / 4))), 1, 16)),
     fps: out.fps !== undefined ? Math.round(num("fps", 30, 1, 60)) : null,
@@ -105,6 +108,13 @@ export function parseArgs(argv) {
   };
 }
 
+/** Каталог CC0-ассетов: явный, SCENE3D_CC0_DIR, DATA_DIR/runtime/cc0, иначе data/runtime/cc0 репозитория. */
+export function defaultCc0Dir(explicit) {
+  if (explicit) return resolve(explicit);
+  if (process.env.SCENE3D_CC0_DIR) return resolve(process.env.SCENE3D_CC0_DIR);
+  return resolve(process.env.DATA_DIR || join(ROOT, "data"), "runtime", "cc0");
+}
+
 /** Каталог библиотеки вещей: явный, SCENE3D_MODELS_DIR, DATA_DIR/runtime/models3d, иначе data/runtime/models3d репозитория. */
 export function defaultModelsDir(explicit) {
   if (explicit) return resolve(explicit);
@@ -118,8 +128,11 @@ const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json",
   ".glb": "model/gltf-binary", ".vrm": "model/gltf-binary", ".vrma": "model/gltf-binary", ".gltf": "model/gltf+json", ".bin": "application/octet-stream",
   ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".ktx2": "image/ktx2",
-  ".ttf": "font/ttf", ".otf": "font/otf", ".svg": "image/svg+xml",
+  ".hdr": "image/vnd.radiance", ".ttf": "font/ttf", ".otf": "font/otf", ".svg": "image/svg+xml",
 };
+
+/** Что отдаётся из каталога CC0: манифесты, карты, HDRI, glTF с вложениями. */
+const CC0_EXT = new Set([".json", ".jpg", ".jpeg", ".png", ".hdr", ".gltf", ".bin"]);
 
 /** Файл внутри каталога base или null (никаких «..», абсолютных путей и выхода по симлинку за каталог). */
 export function safeJoin(base, rel) {
@@ -175,6 +188,13 @@ export function serve(url, ctx) {
     const file = ctx.models && safeJoin(ctx.models, path.slice("/models3d/".length));
     const ext = file && extname(file).toLowerCase();
     if (!file || !(ext === ".glb" || (ext === ".json" && file.endsWith("manifest.json"))) || !existsSync(file) || !statSync(file).isFile()) return { status: 404 };
+    return { status: 200, body: readFileSync(file), mime: MIME[ext] };
+  }
+  if (path.startsWith("/cc0/")) {
+    // CC0-ассеты (tools/cc0_assets.py): manifest.json, карты, .hdr, .gltf/.bin из --cc0 (нет каталога — 404, сцена берёт замену).
+    const file = ctx.cc0 && safeJoin(ctx.cc0, path.slice("/cc0/".length));
+    const ext = file && extname(file).toLowerCase();
+    if (!file || !CC0_EXT.has(ext) || (ext === ".json" && !file.endsWith("manifest.json")) || !existsSync(file) || !statSync(file).isFile()) return { status: 404 };
     return { status: 200, body: readFileSync(file), mime: MIME[ext] };
   }
   if (path.startsWith("/packs/") || path.startsWith("/assets/")) {
@@ -338,7 +358,7 @@ export async function openScene(opts, spec, log = () => {}) {
     chromeErr = (chromeErr + d.toString()).slice(-3000);
   });
   const cdp = new Cdp(chrome);
-  const ctx = { width, height, bundle: opts.bundle, packs: opts.packs, site: opts.site, plates: opts.plates, models: opts.models ?? defaultModelsDir() };
+  const ctx = { width, height, bundle: opts.bundle, packs: opts.packs, site: opts.site, plates: opts.plates, models: opts.models ?? defaultModelsDir(), cc0: opts.cc0 ?? defaultCc0Dir() };
   const consoleLines = [];
   const close = async () => {
     try {

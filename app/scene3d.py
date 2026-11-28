@@ -67,6 +67,11 @@
 (банка-копилка, монеты по ``drops``), ``tablet`` (планшет с эскизом по окну ``draw``), ``stylus``; поверхности ``pixel`` и
 ``pixel_planks``; ``overlays: [{kind: hud|tag|toast|phone, …}]`` — плоские карточки поверх кадра.
 
+CC0-ассеты Poly Haven / ambientCG (``app/cc0_assets.py``, качает ``tools/cc0_assets.py``): ``environment.hdri:
+"cc0:polyhaven/<id>" | {ref, intensity, background, rotation, light}``, ``room.materials: {floor|walls|wall_back|…|ceiling:
+"cc0:ambientcg/<id>" | {ref, tile, color, bump, detail}}``, ``objects[].materials: {"*": "cc0:…"}``, ``params.surface:
+"cc0:…"``, ``objects[].model: "cc0:polyhaven/<id>"`` (+ ``fitMax``).
+
 Мультяшный «нарисованный» вид (``node/scene3d/src/toon.ts``): ``environment.toon: "ink" | "sketch" | "comic" | true |
 {preset, ramp, outline: {color, width, boil}, rim, spec, boil: {fps, amount}, paper, hatch, halftone, shadows}`` —
 cel-shading лесенкой, обводка тушью (inverted hull, «кипит»), бумага и кипение кадра последним проходом; поправки
@@ -151,6 +156,13 @@ def is_library_ref(ref: Any) -> bool:
     from app.models3d import is_library_ref as check
 
     return check(ref)
+
+
+def cc0_problems(spec: dict, check_files: bool) -> tuple[list[str], list[str]]:
+    """CC0-ссылки сцены (HDRI, текстуры, модели — app/cc0_assets.py): (ошибки, предупреждения)."""
+    from app.cc0_assets import check_spec
+
+    return check_spec(spec, check_files=check_files)
 
 
 def packs_dir() -> Path:
@@ -259,6 +271,10 @@ def validate_spec(spec: Any, *, packs: Path | None = None, check_assets: bool = 
     models: list[str] = []
 
     def model(ref: Any, name: str) -> dict | None:
+        if isinstance(ref, str) and ref.startswith("cc0:"):
+            # CC0-модель Poly Haven (app/cc0_assets.py): проверяет cc0_problems ниже, нет файла — движок ставит замену.
+            models.append(ref)
+            return None
         if is_library_ref(ref) and not ref.startswith("builtin/"):
             # Библиотека вещей (app/models3d.py): нет модели — движок строит запасную (primitive/fallback), не ошибка.
             models.append(ref)
@@ -369,6 +385,11 @@ def validate_spec(spec: Any, *, packs: Path | None = None, check_assets: bool = 
             raise SceneSpecError(f"overlays[{i}].kind: одно из {sorted(OVERLAY_KINDS)}")
         if o["kind"] == "hud" and not o.get("values"):
             raise SceneSpecError(f"overlays[{i}]: у HUD нужны values [{{t, value}}]")
+
+    errors, cc0_warn = cc0_problems(spec, check_assets)
+    if errors:
+        raise SceneSpecError("; ".join(errors))
+    warnings.extend(cc0_warn)
 
     cam = spec.get("camera")
     preset_cam = isinstance(spec.get("presets"), dict) and bool(spec["presets"].get("camera"))
