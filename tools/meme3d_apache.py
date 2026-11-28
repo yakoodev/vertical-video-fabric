@@ -1,8 +1,9 @@
-"""Мем «Апач» по катсцене Yakuza (русский дубляж, 21.4 с): юзер и Клодик пилят «GTA 7» — код летит, монитор горит,
-сборка ползёт к 99 %; на «желании маленького мальчика» — падающая звезда и свечка; на «вертолёт Апач» в окно влетает
-лоу-поли вертолёт «USAGE LIMIT · лимиты кончились»; на «пулемётами и ракетами» — разгон стволов «rate limit»,
-«context window» и ракетные блоки «weekly cap»; на «машине смерти» — очередь по монитору, взрыв, Клодик седеет:
-«resets in 3 days». Звук — оригинал без изменений.
+"""Мем «Апач» v2 по катсцене Yakuza (русский дубляж, 21.4 с): наш юзер (моти в синем худи) и Клодик пилят «GTA 7» —
+код летит, монитор горит, сборка ползёт к 99 %; на «желании маленького мальчика» — падающая звезда и свечка; «вертолёт
+Апач» — это уведомление: на «Апач» снизу с ударом встаёт огромное «Лимиты кончились»; на «оснащён пулемётами и
+ракетами» — его «оружие»: таймер «сброс через» и счётчик 429; эскалация — «Аккаунт заблокирован» с печатью BANNED;
+на «машине смерти» экран гаснет, Клодик седеет, юзер обмякает, обе карточки висят. Владелец 29.11: вертолёт не нужен,
+нужна надпись про лимиты и бан. Звук — оригинал без изменений.
 
 Здесь — разметка оригинала (слова, склейки), декорации, свет; хореография и камера — meme3d_apache_anim.py; подписи,
 выпуск, листы — meme3d_apache_mix.py.
@@ -49,16 +50,16 @@ SHOTS_RAW = [
     (5.2, "user_dream"),  # «чем желание» — юзер мечтательно прикрыл глаза
     (6.133, "window_star"),  # «загаданное маленьким» — оба смотрят в окно: падающая звезда
     (7.6, "claude_wish"),  # «мальчиком» — Клодик сложил ручки, загадывает, свечка
-    (8.7, "window"),  # «Разве что… вертолёт» — в окне поднимается вертолёт, прожектор; на «Апач» — врывается
-    (11.0, "heli_hero"),  # «Вертолёт Апач» — снизу, с завалом: USAGE LIMIT
-    (12.533, "gun_top"),  # «оснащён» — пулемёт сверху: «rate limit», стволы раскручиваются
-    (13.3, "pods"),  # «пулемётами и ракетами» — ракетный блок «weekly cap», ракеты выдвигаются
+    (8.7, "notice_rise"),  # «Разве что… вертолёт Апач» — снизу поднимается огромное «Лимиты кончились»; на «Апач» — удар
+    (11.0, "notice_hero"),  # «Вертолёт Апач» — снизу, с завалом: карточка висит над героями
+    (12.533, "timer"),  # «оснащён» — таймер «сброс через» бешено крутится и встаёт на 72:00:00
+    (13.3, "counter"),  # «пулемётами и ракетами» — счётчик 429 разгоняется
     (14.533, "user_fear"),  # «это выдающееся» — юзер в ужасе
-    (15.2, "gun_front"),  # «достижение» — стволы спереди, смаз-диск, «context window»
+    (15.2, "ban_in"),  # «достижение» — влетает вторая: «Аккаунт заблокирован»
     (16.2, "claude_fear"),  # Клодик в ужасе
-    (16.867, "fire"),  # «оборонной промышленности» — очередь по монитору, трассеры
-    (17.933, "boom"),  # монитор: 429, на 18.37 — взрыв
-    (19.2, "final"),  # «Наикрутейшая машина смерти» — дым, Клодик седой: resets in 3 days
+    (16.867, "stamp"),  # «оборонной промышленности» — печать BANNED
+    (17.933, "crash"),  # монитор: 429, на 18.37 — экран гаснет
+    (19.2, "final"),  # «Наикрутейшая машина смерти» — обе карточки, Клодик седой, юзер в отчаянии
 ]
 
 
@@ -70,36 +71,112 @@ def _shots():
 SHOTS = _shots()
 SH = {n: (a, b) for a, b, n in SHOTS}
 
-# Биты: звезда, разгон стволов, ракеты, очередь, взрыв, «седеет».
+# Биты: звезда, подъём и удар «лимитов», таймер, счётчик, «бан», печать, экран гаснет, «седеет».
 T_STAR = 6.45
-T_HELI_UP, T_BREAK = 8.75, 10.0
-T_GUN, T_PODS = 12.6, 13.86
-FIRE = [[16.9, 17.9]]
-T_CRASH, T_BOOM, T_GREY = 17.0, 18.37, 19.35
+T_RISE, T_HIT = 8.75, 10.06
+T_TIMER, T_COUNTER = 12.6, 13.4
+T_BAN = 15.5
+T_STAMP = 17.2
+T_CRASH, T_BOOM, T_GREY = 17.2, 18.37, 19.35
 
 # --------------------------------------------------------------------------- раскладка (м): мир стола героев
 T = 0.75
 WALL_Z = -0.62
 WIN_X0, WIN_X1, WIN_Y0, WIN_Y1 = 0.0, 1.0, T + 0.12, T + 0.82
 WIN_CX = (WIN_X0 + WIN_X1) / 2
-MONITOR = [-0.1, T, -0.38]
-MONITOR_YAW = 8
-SCREEN_C = [-0.1 + 0.0, T + 0.13 + 0.2, -0.36]  # центр экрана (standH 0.13 + половина высоты с рамкой)
-CLAUDE = [0.3, T, -0.02]
+MONITOR = [0.0, T, -0.4]
+MONITOR_YAW = 0
+SCREEN_C = [0.0, T + 0.33, -0.38]
+# Юзер — наш стандартный моти в синем худи (mochi_user серий 4–12), рядом с Клодиком перед монитором, лицом к зрителю.
+MOCHI = [-0.24, T, 0.04]
+MOCHI_YAW = 20
+MOCHI_SIZE = 0.3
+USER_HOODIE = "#6f86e0"
+CLAUDE = [0.23, T, 0.02]
 CLAUDE_YAW = -20
 W_CLAUDE = 0.27
-USER = [-0.35, 0.68, 0.62]
-USER_YAW = 162
-W_USER = 0.34
-CANDLE = [0.54, T, 0.1]
-HELI_L = 0.9
-HELI_HOVER = [WIN_CX, T + 0.42, -1.1]
-HELI_GUN_TIP = [WIN_CX, T + 0.42 - 0.13 * HELI_L, -1.1 + 0.67 * HELI_L]
+CANDLE = [0.47, T, 0.1]
+# Карточки: «лимиты» поднимается спереди (z 0.42, перед столом) и уходит назад-вверх над героями; «бан» влетает справа.
+LIMIT_W, LIMIT_H = 0.62, 0.4
+LIMIT_UP = [0.0, T + 0.56, 0.14]
+LIMIT_FRONT_Z = 0.42
+BAN_W, BAN_H = 0.54, 0.35
+BAN_AT = [0.1, T + 0.4, 0.32]
+TIMER_W = [LIMIT_UP[0] - LIMIT_W * 0.24, LIMIT_UP[1] - LIMIT_H * 0.19, LIMIT_UP[2] + 0.02]
+COUNTER_W = [LIMIT_UP[0] + LIMIT_W * 0.23, LIMIT_UP[1] - LIMIT_H * 0.19, LIMIT_UP[2] + 0.02]
+
+# Моти: (глаза, настроение, окно показа) — выражение меняется подменой (как в сериях 4–10).
+MOCHI_STATES = [
+    ("happy", "rub", (0.0, 5.2)),  # хайп: потирает ручки
+    ("sleep", "idle", (5.2, 6.133)),  # мечтает
+    ("normal", "idle", (6.133, 7.6)),  # смотрит на звезду
+    ("sleep", "rub", (7.6, 8.7)),  # загадывает желание
+    ("normal", "idle", (8.7, T_HIT)),
+    ("shock", "idle", (T_HIT, T_BAN)),
+    ("shock", "rage", (T_BAN, T_GREY)),  # бан — ручки вверх, трясётся
+    ("shock", "sleep", (T_GREY, DURATION + 1)),  # отчаяние: обмяк
+]
+
+
+def vis(win: tuple[float, float]) -> list[dict]:
+    a, b = win
+    return [{"t": 0, "on": a <= 0}, {"t": a, "on": True}, {"t": b, "on": False}] if a > 0 else [{"t": 0, "on": True}, {"t": b, "on": False}]
+
+
+def mochi_objects() -> list[dict]:
+    return [{"id": f"mochi{i}", "primitive": "mochi_user", "params": {"size": MOCHI_SIZE, "hoodie": USER_HOODIE, "mood": mood, "eyes": eyes,
+                                                                       "laptop": False, "phase": 0.4 + i * 0.3},
+             "position": MOCHI, "rotation": [0, MOCHI_YAW, 0], "visible": vis(win)} for i, (eyes, mood, win) in enumerate(MOCHI_STATES)]
+
+
+def notice_objects() -> list[dict]:
+    """«Лимиты кончились»: поднимается снизу перед столом (замах вниз перед броском), на «Апач» встаёт с ударом, потом
+    отъезжает назад-вверх над героями и висит; «Аккаунт заблокирован» влетает справа с перелётом и печатью BANNED."""
+    lx, ly, lz = LIMIT_UP
+    fz = LIMIT_FRONT_Z
+    limit_keys = [
+        {"t": 0, "position": [lx, T - 0.9, fz], "rotation": [0, 0, 0], "scale": 1.0},
+        {"t": T_RISE, "position": [lx, T - 0.9, fz]},
+        {"t": 9.7, "position": [lx, ly - 0.06, fz], "rotation": [-8, 0, 2], "ease": "outCubic"},
+        {"t": 9.92, "position": [lx, ly - 0.1, fz], "rotation": [-12, 0, 3], "ease": "outQuad"},  # замах вниз
+        {"t": T_HIT, "position": [lx, ly + 0.02, fz], "rotation": [0, 0, 0], "scale": 1.06, "ease": "inQuad"},
+        {"t": T_HIT + 0.15, "position": [lx, ly, fz], "scale": 1.0, "ease": "outBack"},
+        {"t": 10.7, "position": [lx, ly, fz], "ease": "linear"},
+        {"t": 11.0, "position": [lx, ly, lz], "ease": "outCubic"},
+    ]
+    t, i = 11.3, 0
+    while t < DURATION:
+        limit_keys.append({"t": round(t, 3), "position": [lx, ly + (0.008 if i % 2 else -0.006), lz], "rotation": [0, 0, 1 if i % 2 else -1],
+                           "ease": "inOutSine"})
+        t += 0.7
+        i += 1
+    bx, by, bz = BAN_AT
+    ban_keys = [
+        {"t": 0, "position": [bx + 1.6, by + 0.1, bz], "rotation": [0, -20, -25]},
+        {"t": T_BAN - 0.3, "position": [bx + 1.6, by + 0.1, bz], "rotation": [0, -20, -25]},
+        {"t": T_BAN - 0.2, "position": [bx + 1.7, by + 0.12, bz], "rotation": [0, -20, -28], "ease": "outQuad"},  # замах
+        {"t": T_BAN, "position": [bx - 0.03, by, bz], "rotation": [0, 0, -9], "ease": "inQuad"},
+        {"t": T_BAN + 0.18, "position": [bx, by, bz], "rotation": [0, 0, -6], "ease": "outBack"},
+    ]
+    t, i = T_BAN + 0.6, 0
+    while t < DURATION:
+        ban_keys.append({"t": round(t, 3), "position": [bx, by + (0.006 if i % 2 else -0.006), bz], "rotation": [0, 0, -6 + (1 if i % 2 else -1)],
+                         "ease": "inOutSine"})
+        t += 0.8
+        i += 1
+    return [
+        {"id": "limit", "primitive": "notice_card", "position": [lx, T - 0.9, fz], "keys": limit_keys,
+         "params": {"kind": "limit", "width": LIMIT_W, "height": LIMIT_H, "body": "Новые сообщения — через 3 дня. Проект на паузе.",
+                    "timer": {"t0": T_TIMER, "spin": 0.55, "from": "72:00:00"}, "counter": {"t0": T_COUNTER, "ramp": 1.0, "to": 99999}}},
+        {"id": "ban", "primitive": "notice_card", "position": [bx + 1.6, by + 0.1, bz], "keys": ban_keys,
+         "params": {"kind": "ban", "width": BAN_W, "height": BAN_H, "body": "Нарушение: слишком много амбиций на один аккаунт",
+                    "stamp": {"t": T_STAMP, "text": "BANNED"}}},
+    ]
 
 
 def set_objects() -> list[dict]:
-    """Комната ночью: стена с проёмом окна (4 куска), рама, стекло-осколки, город за окном, стол, монитор «GTA 7»,
-    клавиатура, свечка, кружка; вертолёт снаружи."""
+    """Комната ночью: стена с проёмом окна (4 куска), рама и целое стекло, город за окном, стол, монитор «GTA 7»,
+    клавиатура, свечка, кружка; юзер-моти и карточки уведомлений."""
     z = WALL_Z
     wall, low = "#4b5876", "#3e4a66"
     top_h = 2.6 - WIN_Y1
@@ -111,12 +188,11 @@ def set_objects() -> list[dict]:
         {"id": "wall_t", "primitive": "box", "params": {"size": [WIN_X1 - WIN_X0, top_h, 0.05], "color": wall}, "position": [WIN_CX, WIN_Y1, z]},
         {"id": "window", "primitive": "window_open", "params": {"width": WIN_X1 - WIN_X0, "height": WIN_Y1 - WIN_Y0, "frame": 0.035},
          "position": [WIN_CX, WIN_Y0, z + 0.02]},
-        {"id": "glass", "primitive": "glass_shards", "params": {"width": WIN_X1 - WIN_X0 - 0.01, "height": WIN_Y1 - WIN_Y0 - 0.01, "t0": T_BREAK,
-                                                                 "count": 56, "push": 1.4, "floor": T - WIN_Y0 + 0.005},
+        {"id": "glass", "primitive": "glass_shards", "params": {"width": WIN_X1 - WIN_X0 - 0.01, "height": WIN_Y1 - WIN_Y0 - 0.01, "t0": 1e9, "count": 0},
          "position": [WIN_CX, WIN_Y0, z + 0.01]},
         {"id": "city", "primitive": "night_city", "params": {"size": [10, 5.5], "seed": 4}, "position": [WIN_CX, -0.9, -4.2]},
-        {"id": "star", "primitive": "shooting_star", "params": {"t0": T_STAR, "dur": 0.85, "from": [0.7, 2.75, -4.1], "to": [3.4, 1.8, -4.1],
-                                                                "tail": 2.0}, "position": [0, 0, 0]},
+        {"id": "star", "primitive": "shooting_star", "params": {"t0": T_STAR, "dur": 0.85, "from": [0.7, 2.75, -4.1], "to": [3.4, 1.8, -4.1], "tail": 2.0},
+         "position": [0, 0, 0]},
         {"id": "poster", "primitive": "sign_plate", "params": {"width": 0.36, "height": 0.2, "text": "GTA 7", "sub": "COMING SOON", "bg": "#ff6b9a",
                                                               "fg": "#14102a", "tilt": -4}, "position": [-0.5, T + 0.62, z + 0.03]},
         {"id": "desk", "primitive": "rounded_box", "params": {"size": [1.8, 0.06, 0.85], "color": "#a8774f", "radius": 0.02},
@@ -127,41 +203,17 @@ def set_objects() -> list[dict]:
                                                              "panelParams": {"progress": [[0, 12], [2.6, 34], [5.2, 99], [16, 99]],
                                                                              "crash": T_CRASH, "dead": T_BOOM + 0.05}},
          "position": MONITOR, "rotation": [0, MONITOR_YAW, 0]},
-        {"id": "keyboard", "primitive": "keyboard", "params": {"width": 0.4, "depth": 0.13}, "position": [-0.11, T, -0.08], "rotation": [0, 6, 0]},
-        {"id": "candle", "primitive": "candle", "params": {"height": 0.08}, "position": CANDLE, "state": [{"t": 0, "lit": True}, {"t": T_BREAK + 0.05, "lit": False}]},
-        {"id": "mug", "primitive": "mug", "params": {"color": "#3f7f84", "radius": 0.035, "height": 0.08}, "position": [-0.5, T, -0.1]},
+        {"id": "keyboard", "primitive": "keyboard", "params": {"width": 0.36, "depth": 0.12}, "position": [0.0, T, -0.24]},
+        {"id": "candle", "primitive": "candle", "params": {"height": 0.08}, "position": CANDLE,
+         "state": [{"t": 0, "lit": True}, {"t": T_HIT + 0.05, "lit": False}]},
+        {"id": "mug", "primitive": "mug", "params": {"color": "#3f7f84", "radius": 0.035, "height": 0.08}, "position": [-0.52, T, -0.1]},
         {"id": "code", "primitive": "code_burst", "params": {"t0": 0.2, "t1": 5.1, "rate": 6, "speed": 0.45, "spread": 2.6, "life": 1.4, "size": 0.032},
          "position": [SCREEN_C[0], SCREEN_C[1], SCREEN_C[2] + 0.05]},
-        {"id": "smoke", "primitive": "smoke_puffs", "params": {"t0": T_BOOM, "count": 16, "size": 0.07}, "position": [SCREEN_C[0], SCREEN_C[1] - 0.05, SCREEN_C[2]]},
-        {"id": "tracers", "primitive": "tracers", "params": {"from": HELI_GUN_TIP, "to": SCREEN_C, "fire": FIRE}, "position": [0, 0, 0]},
-        {"id": "limit_sign", "primitive": "sign_plate", "params": {"width": 0.3, "height": 0.1, "text": "resets in 3 days", "sub": "USAGE LIMIT", "bg": "#e23a2c",
-                                                                  "string": 0.06},
-         "position": [CLAUDE[0] - 0.1, T + 0.33, CLAUDE[2]], "rotation": [0, CLAUDE_YAW, 0],
-         "visible": [{"t": 0, "on": False}, {"t": T_GREY + 0.25, "on": True}],
-         "keys": [{"t": T_GREY + 0.25, "position": [CLAUDE[0] - 0.1, T + 0.5, CLAUDE[2]], "scale": 0.2},
-                  {"t": T_GREY + 0.45, "position": [CLAUDE[0] - 0.1, T + 0.31, CLAUDE[2]], "scale": 1.08, "ease": "outBack"},
-                  {"t": T_GREY + 0.6, "position": [CLAUDE[0] - 0.1, T + 0.33, CLAUDE[2]], "scale": 1.0}]},
-        heli(),
+        {"id": "smoke", "primitive": "smoke_puffs", "params": {"t0": T_BOOM, "count": 12, "size": 0.05},
+         "position": [SCREEN_C[0], SCREEN_C[1] + 0.12, SCREEN_C[2] - 0.02]},
+        *mochi_objects(),
+        *notice_objects(),
     ]
-
-
-def heli() -> dict:
-    """Вертолёт снаружи: поднимается из-под окна (8.75–9.75), замах назад, бросок носом в стекло на 10.0, дальше висит
-    (лёгкая болтанка), после взрыва чуть отваливает назад."""
-    hx, hy, hz = HELI_HOVER
-    keys = [{"t": 0, "position": [hx + 0.4, hy - 1.4, hz - 0.8]}, {"t": T_HELI_UP, "position": [hx + 0.4, hy - 1.4, hz - 0.8]},
-            {"t": 9.6, "position": [hx + 0.05, hy, hz - 0.5], "ease": "outCubic"},
-            {"t": 9.85, "position": [hx, hy + 0.03, hz - 0.58], "ease": "outQuad"},  # замах назад
-            {"t": T_BREAK, "position": [hx, hy, hz], "ease": "inQuad"}]
-    t = T_BREAK + 0.2
-    i = 0
-    while t < DURATION:
-        keys.append({"t": round(t, 3), "position": [hx + (0.012 if i % 2 else -0.012), hy + (0.015 if i % 2 else -0.01), hz], "ease": "inOutSine"})
-        t += 0.6
-        i += 1
-    return {"id": "heli", "primitive": "apache_heli", "params": {"length": HELI_L, "rotorHz": 4.5, "gun": {"start": T_GUN, "ramp": 0.9, "hz": 14},
-                                                                  "fire": FIRE, "pods": {"out": T_PODS}},
-            "position": [hx, hy, hz], "keys": keys}
 
 
 def lights() -> list[dict]:
@@ -171,28 +223,18 @@ def lights() -> list[dict]:
         {"type": "ambient", "color": "#b8a0c8", "intensity": 0.3},
         {"type": "directional", "id": "moon", "color": "#c0c8ff", "intensity": 0.7, "position": [1.2, 2.4, -2.0], "target": [0.2, T, 0],
          "castShadow": True, "shadow": {"extent": 1.6, "size": 2048, "bias": -0.0006, "normalBias": 0.015}},
-        # Свет экрана: розово-голубой, до взрыва.
         {"type": "point", "id": "screen", "color": "#e6dcff", "intensity": 0.7, "distance": 2.0, "decay": 2, "position": [sx, sy, sz + 0.25],
-         "keys": [{"t": 0, "intensity": 0.9}, {"t": T_BOOM, "intensity": 0.9, "ease": "step"}, {"t": T_BOOM + 0.05, "intensity": 0.0}]},
+         "keys": [{"t": 0, "intensity": 0.7}, {"t": T_BOOM, "intensity": 0.7, "ease": "step"}, {"t": T_BOOM + 0.05, "intensity": 0.0}]},
         {"type": "point", "id": "candle", "color": "#ffb060", "intensity": 0.25, "distance": 0.6, "decay": 2, "position": [CANDLE[0], T + 0.12, CANDLE[2]],
-         "keys": [{"t": 0, "intensity": 0.25}, {"t": T_BREAK, "intensity": 0.25, "ease": "step"}, {"t": T_BREAK + 0.05, "intensity": 0.0}],
+         "keys": [{"t": 0, "intensity": 0.25}, {"t": T_HIT, "intensity": 0.25, "ease": "step"}, {"t": T_HIT + 0.05, "intensity": 0.0}],
          "flicker": [{"t": x / 2, "amount": 0.25, "duration": 0.5} for x in range(0, 20)]},
-        # Прожектор вертолёта: включается при подъёме, бьёт в комнату.
-        {"type": "spot", "id": "searchlight", "color": "#fff0dc", "intensity": 0.0, "position": [HELI_HOVER[0] + 0.12, HELI_HOVER[1] - 0.1, HELI_HOVER[2] + 0.45],
-         "target": [-0.35, T + 0.3, 0.5], "angle": 20, "penumbra": 0.5, "decay": 1.5, "distance": 5,
-         "keys": [{"t": 0, "intensity": 0.0}, {"t": 9.1, "intensity": 0.0}, {"t": 9.6, "intensity": 1.3}, {"t": DURATION, "intensity": 1.3}]},
-        # Тёплая заливка у стола: Клодик остаётся терракотовым под синим светом ночи и прожектора.
-        {"type": "point", "id": "warm", "color": "#ffc89a", "intensity": 0.2, "distance": 1.6, "decay": 2, "position": [0.25, T + 0.5, 0.45]},
-        # Подсветка вертолёта снаружи (иначе тёмный на тёмном небе): холодный контр сверху-справа.
-        {"type": "point", "id": "heli_rim", "color": "#9fc0ff", "intensity": 1.6, "distance": 2.2, "decay": 2, "position": [HELI_HOVER[0] + 0.7, HELI_HOVER[1] + 0.6, HELI_HOVER[2] - 0.2]},
-        # Вспышка взрыва монитора — оранжевая.
-        {"type": "point", "id": "boom", "color": "#ffa040", "intensity": 0.0, "distance": 2.5, "decay": 2, "position": [sx, sy, sz + 0.2],
-         "keys": [{"t": 0, "intensity": 0}, {"t": T_BOOM, "intensity": 0, "ease": "step"}, {"t": T_BOOM + 0.03, "intensity": 8},
-                  {"t": T_BOOM + 0.6, "intensity": 1.2}, {"t": DURATION, "intensity": 0.6}]},
-        # Дульные вспышки.
-        {"type": "point", "id": "muzzle", "color": "#ffd080", "intensity": 0.0, "distance": 1.6, "decay": 2, "position": HELI_GUN_TIP,
-         "keys": [{"t": 0, "intensity": 0}] + [{"t": round(FIRE[0][0] + k / 15, 3), "intensity": 4 if k % 2 == 0 else 0.5, "ease": "step"}
-                                               for k in range(int((FIRE[0][1] - FIRE[0][0]) * 15))] + [{"t": FIRE[0][1], "intensity": 0, "ease": "step"}]},
+        {"type": "point", "id": "warm", "color": "#ffc89a", "intensity": 0.2, "distance": 1.6, "decay": 2, "position": [0.0, T + 0.5, 0.45]},
+        # Тревожный свет карточек: янтарный с подъёма «лимитов», красный с «бана».
+        {"type": "point", "id": "limit_glow", "color": "#ffb24a", "intensity": 0.0, "distance": 1.8, "decay": 2,
+         "position": [LIMIT_UP[0], LIMIT_UP[1] - 0.1, LIMIT_UP[2] + 0.3],
+         "keys": [{"t": 0, "intensity": 0}, {"t": 9.3, "intensity": 0}, {"t": T_HIT, "intensity": 0.8}, {"t": DURATION, "intensity": 0.7}]},
+        {"type": "point", "id": "ban_glow", "color": "#ff3a2a", "intensity": 0.0, "distance": 1.8, "decay": 2, "position": [BAN_AT[0], BAN_AT[1] - 0.1, BAN_AT[2] + 0.3],
+         "keys": [{"t": 0, "intensity": 0}, {"t": T_BAN, "intensity": 0, "ease": "step"}, {"t": T_BAN + 0.05, "intensity": 1.2}, {"t": DURATION, "intensity": 0.9}]},
     ]
 
 
@@ -205,5 +247,7 @@ def environment() -> dict:
     }
 
 
-CONTACT_CHARS = ["claude", "user"]
-CONTACT_TARGETS = ["desk", "desk_front", "monitor", "keyboard", "candle", "mug", "wall_l", "wall_r", "wall_b", "wall_t", "window", "heli", "floor"]
+MOCHI_IDS = [f"mochi{i}" for i in range(len(MOCHI_STATES))]
+CONTACT_CHARS = ["claude", *MOCHI_IDS]
+CONTACT_TARGETS = ["desk", "desk_front", "monitor", "keyboard", "candle", "mug", "wall_l", "wall_r", "wall_b", "wall_t", "window", "floor", "limit", "ban",
+                   "claude", *MOCHI_IDS]
