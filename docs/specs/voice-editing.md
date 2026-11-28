@@ -18,3 +18,9 @@
 - Отмена: каждая команда — транзакция с id; `undo` откатывает все изменения транзакции.
 - Claude по подписке: очередь `voice_edit_commands` (pending → taken → done), MCP-инструменты `voice_edit_next` / `voice_edit_done` для Claude Code; прогресс правок идёт теми же событиями.
 - Общие метки: таблица меток клипа (author: user|agent), видны обоим.
+
+## Реализация (29.11, ночь)
+- Сервер: `app/voice_edit_store.py` (таблицы, настройки, хоткеи), `app/voice_edit_tx.py` (команда = транзакция, рамки, опасное, каретка), `app/voice_edit_agent.py` (мозги, «отмени» без мозга), `app/voice_edit_asr.py`, `app/voice_edit_mcp.py` (`voice_edit_next` / `voice_edit_progress` / `voice_edit_done`), `app/voice_edit_api.py` (`/api/voice-edit/*`, `/api/editor/hotkeys`, SSE `/api/voice-edit/clips/{id}/stream`).
+- Монтажка: `frontend/src/pages/workspace/editor/voice/` — `useVoiceEdit` (удержание клавиши, MediaRecorder / распознавание браузера, поток событий), `VoiceBar` над таймлайном, `VoiceLog` (журнал + карточка подтверждения), `VoiceTimelineOverlay` (метки и каретка агента). Настройки: «Горячие клавиши», «Голосовой монтаж».
+- Отмена: один снимок истории «Голос #N: …» на команду. «Отмени» голосом = тот же шаг назад (Ctrl+Shift+Z вернёт); Ctrl+Z на этом шаге помечает команду отменённой. Метки агента команды уходят вместе с ней.
+- Опасное голосом: удалить клип, рендер, публикация, платная озвучка — карточка в монтажке, выполняет кнопка.

@@ -756,6 +756,10 @@ class Database:
             from app.assets3d import ensure_schema as ensure_assets3d
 
             ensure_assets3d(conn)
+            # Голосовой монтаж: команды-транзакции, общие метки клипа, карточки опасного (app/voice_edit_store.py).
+            from app.voice_edit_store import ensure_schema as ensure_voice_edit
+
+            ensure_voice_edit(conn)
 
     def _ensure_column(
         self,
