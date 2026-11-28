@@ -926,6 +926,9 @@ export function createCritter(spec: CritterSpec): Character {
   }
   const baseCol = new THREE.Color(bodyC);
   const rageCol = new THREE.Color("#e2412c");
+  const greyCol = new THREE.Color("#8e8a88");
+  const greyDark = new THREE.Color("#6c6866");
+  const shadeBase = new THREE.Color(shadeC);
   const tmpC = new THREE.Color();
 
   const ch: Character = {
@@ -985,7 +988,13 @@ export function createCritter(spec: CritterSpec): Character {
         const k = Math.min(1, f.tint) * (0.75 + 0.25 * Math.sin(t0 * 12));
         tmpC.copy(baseCol).lerp(rageCol, k * 0.75);
       } else tmpC.copy(baseCol);
+      // Ключ позы grey 0..1 — «выгорел»: корпус и ручки сереют (лимиты кончились).
+      const grey = num(t, "grey", 0);
+      if (grey > 0.001) tmpC.lerp(greyCol, Math.min(1, grey));
       for (const m of parts.tinted) (m.material as any).color?.copy(tmpC);
+      if (grey > 0.001 || spec.pose?.some((k) => k.grey !== undefined)) {
+        for (const l of parts.legs) (l.material as THREE.MeshStandardMaterial).color?.copy(shadeBase).lerp(greyDark, Math.min(1, grey));
+      }
       // Не ниже пола (plantFeet): самая низкая точка героя (ножки, кулон на цепи при наклоне) — не под основанием.
       if (spec.plantFeet) {
         root.updateMatrixWorld(true);
