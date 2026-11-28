@@ -96,15 +96,20 @@ CLAUDE = [0.23, T, 0.02]
 CLAUDE_YAW = -20
 W_CLAUDE = 0.27
 CANDLE = [0.47, T, 0.1]
-# Карточки: «лимиты» поднимается спереди (z 0.42, перед столом) и уходит назад-вверх над героями; «бан» влетает справа.
-LIMIT_W, LIMIT_H = 0.62, 0.4
-LIMIT_UP = [0.0, T + 0.56, 0.14]
-LIMIT_FRONT_Z = 0.42
-BAN_W, BAN_H = 0.54, 0.35
-BAN_AT = [0.1, T + 0.4, 0.32]
-TIMER_W = [LIMIT_UP[0] - LIMIT_W * 0.24, LIMIT_UP[1] - LIMIT_H * 0.19, LIMIT_UP[2] + 0.02]
-COUNTER_W = [LIMIT_UP[0] + LIMIT_W * 0.23, LIMIT_UP[1] - LIMIT_H * 0.19, LIMIT_UP[2] + 0.02]
-
+# Карточки (v3, владелец: «нихуя не видно, всё за кадр лезет»): почти квадратные, крупный текст, целиком в кадре в каждом
+# плане (mix — проверка зоны кадра). «Лимиты» поднимается спереди (z 0.42), встаёт с ударом и на склейке 11.0 висит над
+# героями; «бан» влетает справа и висит ниже-правее, перед героями.
+LIMIT_W, LIMIT_H = 0.42, 0.36
+LIMIT_FRONT = [0.0, T + 0.47, 0.42]
+LIMIT_UP = [0.0, T + 0.68, 0.1]
+LIMIT_FRONT_Z = LIMIT_FRONT[2]
+BAN_W, BAN_H = 0.42, 0.34
+BAN_AT = [0.1, T + 0.5, 0.32]
+# Счётчик лимита (HUD под шапкой, mix): (t, %) — тикает вверх, пока пилят; на «Апач» — 100 % с ударом, на «ракетах» —
+# разгон за край: 100 → 429 %.
+METER = [(0.0, 71), (1.3, 76), (2.6, 82), (3.9, 88), (5.2, 93), (6.133, 96), (7.6, 98), (8.7, 99)]
+T_METER_FULL = T_HIT
+METER_OVER = (13.4, 14.4, 429)
 # Моти: (глаза, настроение, окно показа) — выражение меняется подменой (как в сериях 4–10).
 MOCHI_STATES = [
     ("happy", "rub", (0.0, 5.2)),  # хайп: потирает ручки
@@ -130,23 +135,23 @@ def mochi_objects() -> list[dict]:
 
 
 def notice_objects() -> list[dict]:
-    """«Лимиты кончились»: поднимается снизу перед столом (замах вниз перед броском), на «Апач» встаёт с ударом, потом
-    отъезжает назад-вверх над героями и висит; «Аккаунт заблокирован» влетает справа с перелётом и печатью BANNED."""
+    """«Лимиты кончились»: поднимается снизу перед столом (замах вниз перед броском), на «Апач» встаёт с ударом, на
+    склейке 11.0 — над героями и висит; «Аккаунт заблокирован» влетает справа с перелётом и печатью BANNED. До выхода
+    карточки скрыты (не торчат из-под стола)."""
+    fx, fy, fz = LIMIT_FRONT
     lx, ly, lz = LIMIT_UP
-    fz = LIMIT_FRONT_Z
     limit_keys = [
-        {"t": 0, "position": [lx, T - 0.9, fz], "rotation": [0, 0, 0], "scale": 1.0},
-        {"t": T_RISE, "position": [lx, T - 0.9, fz]},
-        {"t": 9.7, "position": [lx, ly - 0.06, fz], "rotation": [-8, 0, 2], "ease": "outCubic"},
-        {"t": 9.92, "position": [lx, ly - 0.1, fz], "rotation": [-12, 0, 3], "ease": "outQuad"},  # замах вниз
-        {"t": T_HIT, "position": [lx, ly + 0.02, fz], "rotation": [0, 0, 0], "scale": 1.06, "ease": "inQuad"},
-        {"t": T_HIT + 0.15, "position": [lx, ly, fz], "scale": 1.0, "ease": "outBack"},
-        {"t": 10.7, "position": [lx, ly, fz], "ease": "linear"},
-        {"t": 11.0, "position": [lx, ly, lz], "ease": "outCubic"},
+        {"t": 0, "position": [fx, T - 0.6, fz], "rotation": [0, 0, 0], "scale": 1.0},
+        {"t": T_RISE, "position": [fx, T - 0.6, fz]},
+        {"t": 9.7, "position": [fx, fy - 0.05, fz], "rotation": [-8, 0, 2], "ease": "outCubic"},
+        {"t": 9.92, "position": [fx, fy - 0.09, fz], "rotation": [-12, 0, 3], "ease": "outQuad"},  # замах вниз
+        {"t": T_HIT, "position": [fx, fy + 0.015, fz], "rotation": [0, 0, 0], "scale": 1.05, "ease": "inQuad"},
+        {"t": T_HIT + 0.15, "position": [fx, fy, fz], "scale": 1.0, "ease": "outBack"},
+        {"t": 11.0, "position": [lx, ly, lz], "ease": "step"},  # на склейке — уже над героями
     ]
     t, i = 11.3, 0
     while t < DURATION:
-        limit_keys.append({"t": round(t, 3), "position": [lx, ly + (0.008 if i % 2 else -0.006), lz], "rotation": [0, 0, 1 if i % 2 else -1],
+        limit_keys.append({"t": round(t, 3), "position": [lx, ly + (0.006 if i % 2 else -0.005), lz], "rotation": [0, 0, 1 if i % 2 else -1],
                            "ease": "inOutSine"})
         t += 0.7
         i += 1
@@ -155,24 +160,25 @@ def notice_objects() -> list[dict]:
         {"t": 0, "position": [bx + 1.6, by + 0.1, bz], "rotation": [0, -20, -25]},
         {"t": T_BAN - 0.3, "position": [bx + 1.6, by + 0.1, bz], "rotation": [0, -20, -25]},
         {"t": T_BAN - 0.2, "position": [bx + 1.7, by + 0.12, bz], "rotation": [0, -20, -28], "ease": "outQuad"},  # замах
-        {"t": T_BAN, "position": [bx - 0.03, by, bz], "rotation": [0, 0, -9], "ease": "inQuad"},
-        {"t": T_BAN + 0.18, "position": [bx, by, bz], "rotation": [0, 0, -6], "ease": "outBack"},
+        {"t": T_BAN, "position": [bx - 0.03, by, bz], "rotation": [0, 0, -8], "ease": "inQuad"},
+        {"t": T_BAN + 0.18, "position": [bx, by, bz], "rotation": [0, 0, -5], "ease": "outBack"},
     ]
     t, i = T_BAN + 0.6, 0
     while t < DURATION:
-        ban_keys.append({"t": round(t, 3), "position": [bx, by + (0.006 if i % 2 else -0.006), bz], "rotation": [0, 0, -6 + (1 if i % 2 else -1)],
+        ban_keys.append({"t": round(t, 3), "position": [bx, by + (0.005 if i % 2 else -0.005), bz], "rotation": [0, 0, -5 + (1 if i % 2 else -1)],
                          "ease": "inOutSine"})
         t += 0.8
         i += 1
     return [
-        {"id": "limit", "primitive": "notice_card", "position": [lx, T - 0.9, fz], "keys": limit_keys,
-         "params": {"kind": "limit", "width": LIMIT_W, "height": LIMIT_H, "body": "Новые сообщения — через 3 дня. Проект на паузе.",
-                    "timer": {"t0": T_TIMER, "spin": 0.55, "from": "72:00:00"}, "counter": {"t0": T_COUNTER, "ramp": 1.0, "to": 99999}}},
+        {"id": "limit", "primitive": "notice_card", "position": [fx, T - 0.6, fz], "keys": limit_keys,
+         "visible": [{"t": 0, "on": False}, {"t": T_RISE + 0.3, "on": True}],
+         "params": {"kind": "limit", "minimal": True, "width": LIMIT_W, "height": LIMIT_H, "lines": ["Лимиты", "кончились"],
+                    "timer": {"t0": T_TIMER, "spin": 0.55, "from": "72:00:00"}}},
         {"id": "ban", "primitive": "notice_card", "position": [bx + 1.6, by + 0.1, bz], "keys": ban_keys,
-         "params": {"kind": "ban", "width": BAN_W, "height": BAN_H, "body": "Нарушение: слишком много амбиций на один аккаунт",
+         "visible": [{"t": 0, "on": False}, {"t": T_BAN - 0.32, "on": True}],
+         "params": {"kind": "ban", "minimal": True, "width": BAN_W, "height": BAN_H, "lines": ["Аккаунт", "заблокирован"],
                     "stamp": {"t": T_STAMP, "text": "BANNED"}}},
     ]
-
 
 def set_objects() -> list[dict]:
     """Комната ночью: стена с проёмом окна (4 куска), рама и целое стекло, город за окном, стол, монитор «GTA 7»,
@@ -229,9 +235,13 @@ def lights() -> list[dict]:
          "keys": [{"t": 0, "intensity": 0.25}, {"t": T_HIT, "intensity": 0.25, "ease": "step"}, {"t": T_HIT + 0.05, "intensity": 0.0}],
          "flicker": [{"t": x / 2, "amount": 0.25, "duration": 0.5} for x in range(0, 20)]},
         {"type": "point", "id": "warm", "color": "#ffc89a", "intensity": 0.2, "distance": 1.6, "decay": 2, "position": [0.0, T + 0.5, 0.45]},
+        # Экран погас: оранжевая вспышка у монитора и тлеющий отсвет (кадр не уходит в черноту).
+        {"type": "point", "id": "boom", "color": "#ffa040", "intensity": 0.0, "distance": 2.2, "decay": 2, "position": [sx + 0.15, sy + 0.05, sz + 0.3],
+         "keys": [{"t": 0, "intensity": 0}, {"t": T_BOOM, "intensity": 0, "ease": "step"}, {"t": T_BOOM + 0.03, "intensity": 6},
+                  {"t": T_BOOM + 0.6, "intensity": 1.6}, {"t": DURATION, "intensity": 1.0}]},
         # Тревожный свет карточек: янтарный с подъёма «лимитов», красный с «бана».
         {"type": "point", "id": "limit_glow", "color": "#ffb24a", "intensity": 0.0, "distance": 1.8, "decay": 2,
-         "position": [LIMIT_UP[0], LIMIT_UP[1] - 0.1, LIMIT_UP[2] + 0.3],
+         "position": [LIMIT_UP[0], LIMIT_UP[1] - 0.15, LIMIT_UP[2] + 0.35],
          "keys": [{"t": 0, "intensity": 0}, {"t": 9.3, "intensity": 0}, {"t": T_HIT, "intensity": 0.8}, {"t": DURATION, "intensity": 0.7}]},
         {"type": "point", "id": "ban_glow", "color": "#ff3a2a", "intensity": 0.0, "distance": 1.8, "decay": 2, "position": [BAN_AT[0], BAN_AT[1] - 0.1, BAN_AT[2] + 0.3],
          "keys": [{"t": 0, "intensity": 0}, {"t": T_BAN, "intensity": 0, "ease": "step"}, {"t": T_BAN + 0.05, "intensity": 1.2}, {"t": DURATION, "intensity": 0.9}]},
@@ -251,3 +261,7 @@ MOCHI_IDS = [f"mochi{i}" for i in range(len(MOCHI_STATES))]
 CONTACT_CHARS = ["claude", *MOCHI_IDS]
 CONTACT_TARGETS = ["desk", "desk_front", "monitor", "keyboard", "candle", "mug", "wall_l", "wall_r", "wall_b", "wall_t", "window", "floor", "limit", "ban",
                    "claude", *MOCHI_IDS]
+
+# Проверка зоны кадра: карточки целиком в кадре, кроме въезда (подъём «лимитов», бросок «бана»).
+FRAME_OBJECTS = ["limit", "ban"]
+FRAME_EXEMPT = [(T_RISE, T_HIT + 0.2), (T_BAN - 0.35, T_BAN + 0.25), (T_STAMP - 0.13, T_STAMP + 0.07)]  # + падение печати

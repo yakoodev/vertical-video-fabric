@@ -45,7 +45,78 @@ function fitText(g: CanvasRenderingContext2D, text: string, weight: number, px: 
 
 const pad = (n: number) => String(Math.max(0, Math.floor(n))).padStart(2, "0");
 
+/** Таймер «до сброса»: до t0 — from, spin с — бешеный перебор, дальше тикает вниз от 72:00:00. */
+function timerText(t: number, tm: Record<string, any>): string {
+  const d = t - (tm.t0 ?? 1e9), spin = tm.spin ?? 0.6;
+  if (d < 0) return tm.from || "72:00:00";
+  if (d < spin) {
+    const r = rng(Math.floor(t * 30) + 3);
+    return `${pad(r() * 99)}:${pad(r() * 59)}:${pad(r() * 59)}`;
+  }
+  const left = 72 * 3600 - Math.max(0, d - spin);
+  return `${pad(left / 3600)}:${pad((left % 3600) / 60)}:${pad(left % 60)}`;
+}
+
+/**
+ * Крупная карточка (``minimal``): маскот и знак в шапке, заголовок строками ``lines`` на всю ширину, у «лимитов» —
+ * только большой таймер. Без мелких строк — читается с телефона (владелец 29.11: «нихуя не видно»).
+ */
+function paintMinimal(g: CanvasRenderingContext2D, W: number, H: number, t: number, p: Record<string, any>) {
+  const ban = p.kind === "ban";
+  const accent = p.accent || (ban ? "#e23a2c" : "#f2a93b");
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = "#1c1c22";
+  rr(g, 4, 4, W - 8, H - 8, Math.min(W, H) * 0.07);
+  g.fill();
+  g.lineWidth = Math.min(W, H) * 0.03;
+  g.strokeStyle = accent;
+  g.stroke();
+  const u = W / 100;
+  mascot(g, u * 7, u * 6, u * 15, ban);
+  // Знак: ⚠ / ⛔ справа сверху, крупный.
+  const ix = W - u * 14, iy = u * 12, ir = u * 8;
+  g.fillStyle = accent;
+  g.beginPath();
+  if (ban) g.arc(ix, iy, ir, 0, Math.PI * 2);
+  else {
+    g.moveTo(ix, iy - ir);
+    g.lineTo(ix + ir * 1.1, iy + ir * 0.85);
+    g.lineTo(ix - ir * 1.1, iy + ir * 0.85);
+    g.closePath();
+  }
+  g.fill();
+  g.fillStyle = "#1c1c22";
+  if (ban) g.fillRect(ix - ir * 0.6, iy - ir * 0.16, ir * 1.2, ir * 0.32);
+  else {
+    g.fillRect(ix - ir * 0.09, iy - ir * 0.45, ir * 0.18, ir * 0.7);
+    g.fillRect(ix - ir * 0.09, iy + ir * 0.38, ir * 0.18, ir * 0.18);
+  }
+  const lines: string[] = p.lines || (ban ? ["Аккаунт", "заблокирован"] : ["Лимиты", "кончились"]);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const top = H * (p.timer ? 0.33 : 0.42), step = H * (p.timer ? 0.17 : 0.2);
+  lines.forEach((ln, i) => {
+    g.fillStyle = i === 0 ? "#ffffff" : accent;
+    fitText(g, ln, 900, H * (p.timer ? 0.15 : 0.17), W * 0.88);
+    g.fillText(ln, W / 2, top + i * step);
+  });
+  if (p.timer) {
+    const bx = W * 0.08, by = H * 0.66, bw = W * 0.84, bh = H * 0.26;
+    g.fillStyle = "#2a2a33";
+    rr(g, bx, by, bw, bh, bh * 0.2);
+    g.fill();
+    g.fillStyle = "#ffffff";
+    g.font = `800 ${Math.round(bh * 0.62)}px Consolas, "Courier New", monospace`;
+    const txt = timerText(t, p.timer);
+    const tw = g.measureText(txt).width;
+    if (tw > bw * 0.92) g.font = `800 ${Math.round((bh * 0.62 * bw * 0.92) / tw)}px Consolas, "Courier New", monospace`;
+    g.fillText(txt, W / 2, by + bh / 2 + H * 0.005);
+  }
+  g.textAlign = "left";
+}
+
 export function paintNotice(g: CanvasRenderingContext2D, W: number, H: number, t: number, p: Record<string, any>) {
+  if (p.minimal) return paintMinimal(g, W, H, t, p);
   const ban = p.kind === "ban";
   const accent = p.accent || (ban ? "#e23a2c" : "#f2a93b");
   g.clearRect(0, 0, W, H);
@@ -198,7 +269,7 @@ function noticeCard(p: Record<string, any>): Prop {
     for (let i = 0; i < 260; i++) g.fillRect(r() * 1024, r() * 400, 3 + r() * 10, 2 + r() * 5);
     const stt = new THREE.CanvasTexture(st);
     stt.colorSpace = THREE.SRGBColorSpace;
-    stamp = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.8, w * 0.8 * 0.39), new THREE.MeshBasicMaterial({ map: stt, transparent: true, toneMapped: false,
+    stamp = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.86, w * 0.86 * 0.39), new THREE.MeshBasicMaterial({ map: stt, transparent: true, toneMapped: false,
       depthWrite: false }));
     stamp.position.z = d / 2 + 0.006;
     stamp.rotation.z = -0.22;
@@ -226,7 +297,8 @@ function noticeCard(p: Record<string, any>): Prop {
           // Замах: печать уже видна крупно и чуть выше, потом удар 2.2 → 1 за 2 кадра.
           const k = dt < 0 ? 2.4 : dt < 2 / 30 ? 2.2 - 1.2 * (dt * 15) : 1;
           stamp.scale.setScalar(Math.max(1, k));
-          stamp.position.y = dt < 0 ? h * 0.12 : 0;
+          // Печать — по нижней половине карточки: заголовок остаётся читаемым.
+          stamp.position.y = dt < 0 ? -h * 0.06 : -h * 0.2;
           (stamp.material as THREE.MeshBasicMaterial).opacity = dt < 0 ? 0.35 : 1;
         }
       }
