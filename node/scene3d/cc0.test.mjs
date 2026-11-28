@@ -11,8 +11,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { cc0FileUrl, isCc0Ref, manifestProblem, manifestUrl, materialKey, materialSpec, parseCc0, pickHdri, roomTargets,
-  specRefs, textureRepeat } from "./src/cc0.ts";
-import { hemisphereColors } from "./src/cc0_three.ts";
+  specRefs, textureRepeat, hemisphereColors } from "./src/cc0.ts";
 import { ORIGIN, serve } from "./render.mjs";
 
 test("ссылки: только polyhaven/ambientcg и безопасный id", () => {

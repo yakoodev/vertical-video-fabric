@@ -176,3 +176,25 @@ export function specRefs(spec: any): { path: string; ref: string; kind: Cc0Kind 
   walk(spec?.objects, "objects");
   return out;
 }
+
+/** Средний цвет верхней и нижней полусферы равнопромежуточной карты (вес — cos широты). */
+export function hemisphereColors(data: ArrayLike<number>, w: number, h: number, channels = 4): { sky: number[]; ground: number[] } {
+  const acc = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  const stepY = Math.max(1, Math.floor(h / 128)), stepX = Math.max(1, Math.floor(w / 256));
+  for (let y = 0; y < h; y += stepY) {
+    const lat = (0.5 - (y + 0.5) / h) * Math.PI; // строка 0 — зенит
+    if (Math.abs(lat) < 0.05) continue;
+    const wgt = Math.cos(lat);
+    const a = acc[lat > 0 ? 0 : 1];
+    for (let x = 0; x < w; x += stepX) {
+      const i = (y * w + x) * channels;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      if (!(Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b))) continue;
+      // Солнце и лампы не перетягивают средний тон: яркость каждого пикселя срезана.
+      const k = Math.min(1, 8 / Math.max(1e-6, r, g, b));
+      a[0] += r * k * wgt; a[1] += g * k * wgt; a[2] += b * k * wgt; a[3] += wgt;
+    }
+  }
+  const avg = (a: number[]) => (a[3] > 0 ? [a[0] / a[3], a[1] / a[3], a[2] / a[3]] : [0.5, 0.5, 0.5]);
+  return { sky: avg(acc[0]), ground: avg(acc[1]) };
+}

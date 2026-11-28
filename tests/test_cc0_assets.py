@@ -107,8 +107,11 @@ def test_validate_spec_missing_is_warning_bad_is_error(lib):
 
 
 def test_list_assets(lib):
-    tool = _tool()
-    tool.write_index(lib)
+    assets = {}
+    for man in lib.glob("*/*/manifest.json"):
+        m = json.loads(man.read_text("utf-8"))
+        assets[m["ref"]] = {"kind": m["kind"], "title": m.get("title"), "tags": m.get("tags") or []}
+    (lib / "index.json").write_text(json.dumps({"version": 1, "assets": assets}), "utf-8")
     out = cc.list_assets()
     assert out["available"] and out["count"] == 3
     assert [a["ref"] for a in cc.list_assets("hdri")["assets"]] == ["cc0:polyhaven/kiara_interior"]
@@ -116,7 +119,10 @@ def test_list_assets(lib):
 
 
 def _tool():
-    spec = importlib.util.spec_from_file_location("cc0_tool", ROOT / "tools" / "cc0_assets.py")
+    path = ROOT / "tools" / "cc0_assets.py"
+    if not path.is_file():
+        pytest.skip("tools/cc0_assets.py нет (в образе сервиса tools/ не целиком)")
+    spec = importlib.util.spec_from_file_location("cc0_tool", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
