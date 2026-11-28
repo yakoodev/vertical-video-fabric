@@ -43,6 +43,8 @@ export interface RoomSpec {
   style?: "lowpoly";
   /** Срез: стена (и потолок), за которой оказалась камера, не рисуется — камера может стоять «за стеной». */
   cutaway?: boolean;
+  /** CC0-карты (cc0_scene.ts): {floor|walls|wall_back|front|left|right|ceiling: "cc0:ambientcg/<id>" | {ref, tile, color, bump, detail}}. */
+  materials?: Record<string, unknown>;
 }
 
 export interface RoomBuild {

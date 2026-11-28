@@ -240,6 +240,12 @@ export class Toon {
       opacity: src.opacity ?? 1, side: src.side, vertexColors: !!src.vertexColors, alphaTest: src.alphaTest || 0,
       depthWrite: src.depthWrite, gradientMap: this.gradient, fog: src.fog !== false,
     });
+    // Карта нормалей — только если материал попросил (CC0-карты, cc0_three.ts): у прочих сцен вид прежний.
+    const tn = src.userData?.toonNormal;
+    if (src.normalMap && typeof tn === "number" && tn > 0) {
+      t.normalMap = src.normalMap;
+      t.normalScale = (src.normalScale ? src.normalScale.clone() : new THREE.Vector2(1, 1)).multiplyScalar(tn);
+    }
     const mu = this.materialUniforms;
     t.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, mu);
