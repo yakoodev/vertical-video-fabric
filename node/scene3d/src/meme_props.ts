@@ -27,6 +27,7 @@ import { PROMPT_PROPS } from "./meme_props_prompt.ts";
 import { NIGHT_PROPS } from "./meme_props_night.ts";
 import { KITCHEN_PROPS } from "./meme_props_kitchen.ts";
 import { APACHE_PROPS } from "./meme_props_apache.ts";
+import { NOTICE_PROPS } from "./meme_props_notice.ts";
 
 const std = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0, ...extra });
@@ -573,4 +574,6 @@ export const MEME_PROPS: Record<string, (p: Record<string, any>) => Prop> = {
   ...KITCHEN_PROPS,
   // Мем «Апач»: вертолёт, окно с осколками, ночной город, свечка, код, дым, трассеры, экран gta7 (meme_props_apache.ts).
   ...APACHE_PROPS,
+  // «Апач» v2: карточки «лимиты кончились» / «аккаунт заблокирован» с таймером, счётчиком 429 и печатью (meme_props_notice.ts).
+  ...NOTICE_PROPS,
 };

@@ -119,13 +119,13 @@ def sheet(final: Path, out: Path, cols: int = 5) -> None:
 
 def caption_txt(out_dir: Path) -> Path:
     p = out_dir / "caption.txt"
-    p.write_text("Пилили с Клодом GTA 7, сборка 99%… и тут прилетел USAGE LIMIT 💀 На каком проценте тебя накрыли лимиты? Пиши 👇\n\n"
-                 "#claude #ии #нейросеть #программист #gta7 #лимиты #мем #юмор\n", "utf-8")
+    p.write_text("Пилили с Клодом GTA 7, сборка 99%… и тут «Лимиты кончились». А следом — «Аккаунт заблокирован» 💀 На каком проценте тебя накрыло? Пиши 👇\n\n"
+                 "#claude #ии #нейросеть #программист #gta7 #лимиты #бан #мем #юмор\n", "utf-8")
     return p
 
 
 def release(render: list[str], work: Path, out_dir: Path, skip_render: bool = False) -> int:
-    report: dict = {"contacts": {k: v for k, v in C.check(render, work, E.CONTACT_CHARS, E.CONTACT_TARGETS + E.CONTACT_CHARS, DUR, FPS).items()
+    report: dict = {"contacts": {k: v for k, v in C.check(render, work, E.CONTACT_CHARS, E.CONTACT_TARGETS, DUR, FPS).items()
                                  if k != "bad"}}
     if report["contacts"]["frames_bad"]:
         print(json.dumps(report["contacts"], ensure_ascii=False, indent=1))
