@@ -98,6 +98,19 @@ export function useVoiceEdit(session: DraftsEditorSession) {
     if (c && c.t != null && !cursor) setCursor({ t: c.t, label: c.label ?? "", live: false });
   }, [view.data?.cursor]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Локальный Whisper: модель грузится заранее, пока владелец ещё не нажал клавишу (сервер выгрузит её после простоя).
+  const warmedAt = useRef(0);
+  const warm = useCallback(() => {
+    if (asr !== "whisper" || Date.now() - warmedAt.current < 60_000) return;
+    warmedAt.current = Date.now();
+    void voiceEditApi.warm().catch(() => undefined);
+  }, [asr]);
+  const warmRef = useRef(warm);
+  warmRef.current = warm;
+  useEffect(() => {
+    if (clipId != null && view.data) warm();
+  }, [clipId, view.data?.settings.asr]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Поток событий клипа.
   useEffect(() => {
     if (clipId == null) return;
@@ -289,7 +302,10 @@ export function useVoiceEdit(session: DraftsEditorSession) {
       if (typing(e.target) || document.querySelector(".modal-backdrop")) return;
       e.preventDefault();
       e.stopPropagation();
-      if (!e.repeat) void startRef.current();
+      if (!e.repeat) {
+        warmRef.current(); // модель выгрузилась за простой — грузится, пока владелец говорит
+        void startRef.current();
+      }
     };
     const up = (e: KeyboardEvent) => {
       if (e.code !== live.current.pttCode) return;

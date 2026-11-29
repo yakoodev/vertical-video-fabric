@@ -144,6 +144,8 @@ class TurnPolicy:
     limit_text = "Лимит шагов исчерпан — коротко отчитайся, что сделал и что осталось."
     image_caption = "Кадр на {t} с:"
     tool_config: dict | None = None
+    # Добавка к generationConfig хода (голосовой монтаж: thinkingConfig — думать мало, отвечать быстро).
+    generation_config: dict | None = None
 
     def prompt(self, state: TurnState) -> str:
         raise NotImplementedError
@@ -191,7 +193,7 @@ def _request(policy: TurnPolicy, state: TurnState, tools_on: bool) -> dict:
         "contents": state.contents,
         # Температуру не трогаем: Gemini 3 рассчитана на 1.0, ниже — зацикливается.
         # Потолок ответа: иногда модель «плывёт» в бесконечный повтор («- - - …»).
-        "generationConfig": {"maxOutputTokens": MAX_OUTPUT_TOKENS},
+        "generationConfig": {"maxOutputTokens": MAX_OUTPUT_TOKENS, **(policy.generation_config or {})},
     }
     if tools_on:
         payload["tools"] = [{"functionDeclarations": policy.declarations(state.use_json_schema)}]

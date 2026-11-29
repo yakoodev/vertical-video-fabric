@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
-import { type AsrProvider, type Brain, type ReplyVoice, type VoiceEditSettings, voiceEditApi } from "@/api/voiceEdit";
+import { type AsrProvider, type Brain, type GeminiThinking, type ReplyVoice, type VoiceEditSettings, voiceEditApi } from "@/api/voiceEdit";
 import { useToast } from "@/components/Toast";
 import "@/styles/voice-edit.css";
 
 const ASR: { v: AsrProvider; label: string; hint: string }[] = [
-  { v: "whisper", label: "Локальный Whisper", hint: "faster-whisper turbo в сервисе: бесплатно, без сети" },
+  { v: "whisper", label: "Локальный Whisper", hint: "faster-whisper turbo в сервисе: бесплатно, без сети; модель грузится заранее, когда открыта монтажка" },
   { v: "gemini", label: "Gemini", hint: "запись уходит в Gemini (ключ и прокси сервиса)" },
   { v: "browser", label: "Встроенное в браузер", hint: "распознаёт сам браузер (Chrome); текст приходит готовым" },
 ];
@@ -21,6 +21,69 @@ const REPLY: { v: ReplyVoice; label: string }[] = [
   { v: "gemini", label: "Gemini TTS (позже)" },
   { v: "elevenlabs", label: "ElevenLabs через Polza (позже, платно)" },
 ];
+
+const MODEL_HINT: Record<string, string> = {
+  "gemini-3.1-flash-lite": "быстрая: ~5 с на команду",
+  "gemini-3.5-flash": "~7–9 с",
+  "gemini-3.8-flash": "умнее, медленнее: ~8–15 с",
+};
+const THINKING: { v: GeminiThinking; label: string }[] = [
+  { v: "low", label: "мало (быстро)" },
+  { v: "minimal", label: "почти не думать" },
+  { v: "medium", label: "средне" },
+  { v: "high", label: "много (медленно)" },
+  { v: "default", label: "как решит модель" },
+];
+
+/** Модель Gemini для голосовых команд и сколько ей думать: скорость ответа решают именно они. */
+function GeminiModel({ data, onSave }: { data: VoiceEditSettings; onSave: (p: Partial<VoiceEditSettings>) => void }) {
+  const current = data.gemini_model || "";
+  const known = data.gemini_models ?? [];
+  const custom = current !== "" && !known.includes(current);
+  return (
+    <div style={{ display: "grid", gap: 8, marginTop: 6 }}>
+      <label className="field" style={{ margin: 0 }}>
+        <span>Модель</span>
+        <select
+          className="input"
+          value={custom ? "__custom" : current}
+          onChange={(e) => e.target.value !== "__custom" && onSave({ gemini_model: e.target.value })}
+        >
+          <option value="">По умолчанию — {data.gemini_model_default}</option>
+          {known.map((m) => (
+            <option key={m} value={m}>
+              {m}
+              {MODEL_HINT[m] ? ` — ${MODEL_HINT[m]}` : ""}
+            </option>
+          ))}
+          <option value="__custom">Другая…</option>
+        </select>
+      </label>
+      {custom || current === "__custom" ? (
+        <input
+          className="input mono"
+          defaultValue={custom ? current : ""}
+          placeholder="gemini-…"
+          onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== current && onSave({ gemini_model: e.target.value.trim() })}
+        />
+      ) : null}
+      <label className="field" style={{ margin: 0 }}>
+        <span>Сколько думать</span>
+        <select
+          className="input"
+          value={data.gemini_thinking}
+          onChange={(e) => onSave({ gemini_thinking: e.target.value as GeminiThinking })}
+        >
+          {THINKING.map((t) => (
+            <option key={t.v} value={t.v}>
+              {t.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
 
 /** Голосовой монтаж: кто распознаёт речь, кто правит клип («мозг»), отвечать ли голосом. */
 export function VoiceEditSettingsPage() {
@@ -70,6 +133,7 @@ export function VoiceEditSettingsPage() {
             </span>
           </label>
         ))}
+        {data.brain === "gemini" ? <GeminiModel data={data} onSave={(patch) => save.mutate(patch)} /> : null}
         {data.brain === "claude_api" ? (
           <div style={{ display: "grid", gap: 8, marginTop: 6 }}>
             <span style={{ fontSize: 13 }}>

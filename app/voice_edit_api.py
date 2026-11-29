@@ -89,6 +89,13 @@ def build_voice_edit_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIR
     def api_save_settings(_auth: auth_dep, payload: dict = Body(...)) -> dict:
         return call(VS.save_settings, payload)
 
+    @router.post("/api/voice-edit/warm", summary="Монтажка открыта: прогреть локальный Whisper заранее (в фоне)")
+    def api_warm(_auth: auth_dep) -> dict:
+        from app.voice_edit_asr import warm_whisper
+
+        cfg = VS.get_settings(get_store())
+        return {"asr": cfg["asr"], "whisper": warm_whisper() if cfg["asr"] == "whisper" else "off"}
+
     @router.get("/api/editor/hotkeys", summary="Горячие клавиши монтажки (коды клавиш)")
     def api_hotkeys(_auth: auth_dep) -> dict:
         return call(VS.get_hotkeys)

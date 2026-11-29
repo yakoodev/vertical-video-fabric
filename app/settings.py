@@ -143,6 +143,8 @@ class Settings:
         # Модель Whisper выгружается после стольких секунд простоя (и перед рендером /
         # автофокусом): в памяти лежит не дольше пачки распознаваний.
         self.whisper_idle_unload_sec = float(os.getenv("WHISPER_IDLE_UNLOAD_SEC", "120") or 0)
+        # Голосовой монтаж прогревает Whisper при открытии монтажки и держит его столько простоя (потом выгружает).
+        self.voice_whisper_idle_sec = float(os.getenv("VOICE_WHISPER_IDLE_SEC", "600") or 0)
         self.polza_api_key = os.getenv("POLZA_API_KEY", "").strip()
         # Озвучка RU (app/dubbing.py): ПЛАТНАЯ (Polza TTS) — по умолчанию выключена. Включает
         # владелец (DUBBING_ENABLED=1); даже тогда каждый запуск — confirm и потолок бюджета.
@@ -249,6 +251,8 @@ class Settings:
             "GEMINI_CHAT_MODELS",
             "gemini-3.8-flash=основная",
         ))
+        # Голосовой монтаж: команда — 1–5 вызовов, важна скорость (замер 29.11 в docs/specs/voice-editing.md).
+        self.gemini_voice_model = os.getenv("GEMINI_VOICE_MODEL", "gemini-3.1-flash-lite").strip() or "gemini-3.1-flash-lite"
         self.agent_max_steps = int(os.getenv("AGENT_MAX_STEPS", "25"))
         # Рисует недостающие стикеры для «Файлов для монтажа» (только оригинальные).
         self.gemini_image_model = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image").strip()

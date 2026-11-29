@@ -5,6 +5,7 @@ import { api, request } from "@/api/client";
 export type AsrProvider = "whisper" | "gemini" | "browser";
 export type Brain = "gemini" | "claude_api" | "claude_sub";
 export type ReplyVoice = "off" | "local" | "gemini" | "elevenlabs";
+export type GeminiThinking = "low" | "minimal" | "medium" | "high" | "default";
 
 export interface VoiceEditSettings {
   asr: AsrProvider;
@@ -12,6 +13,9 @@ export interface VoiceEditSettings {
   reply_voice: ReplyVoice;
   claude_model: string;
   gemini_model: string;
+  gemini_thinking: GeminiThinking;
+  gemini_model_default: string;
+  gemini_models: string[];
   claude_key_set: boolean;
 }
 
@@ -100,6 +104,8 @@ export interface VoiceContext {
 
 export const voiceEditApi = {
   settings: () => api.get<VoiceEditSettings>("/api/voice-edit/settings"),
+  /** Монтажка открыта: сервер прогревает локальный Whisper в фоне (если распознаёт он). */
+  warm: () => api.post<{ asr: string; whisper: string }>("/api/voice-edit/warm"),
   saveSettings: (body: Partial<VoiceEditSettings> & { claude_key?: string }) =>
     request<VoiceEditSettings>("/api/voice-edit/settings", { method: "PUT", body }),
   hotkeys: () => api.get<Hotkeys>("/api/editor/hotkeys"),

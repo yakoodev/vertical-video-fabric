@@ -234,7 +234,11 @@ def test_gemini_brain_runs_tools_through_the_transaction(tmp_path, monkeypatch):
     command = VA.submit(store, plan["id"], "на второй метке поставь ого", {"playhead": 0.2}, background=False)
     assert command["status"] == "done" and command["reply"] == "Поставил «ОГО» на 3.0 с."
     assert len(_layers(store, plan["id"])) == 1
+    from app.settings import settings
+
+    assert fake.requests[0][0] == settings.gemini_voice_model == "gemini-3.1-flash-lite"  # быстрая модель по умолчанию
     first = fake.requests[0][1]
+    assert first["generationConfig"]["thinkingConfig"] == {"thinkingLevel": "low"}  # думать мало — отвечать быстро
     names = {d["name"] for d in first["tools"][0]["functionDeclarations"]}
     assert {"move_cursor", "add_marker", "add_layers", "load_tools"} <= names
     assert "update_project_brief" not in names
@@ -244,3 +248,47 @@ def test_gemini_brain_runs_tools_through_the_transaction(tmp_path, monkeypatch):
     assert refused and refused[0]["tool"] == "update_project_brief"
     cursors = [e["t"] for e in EV.since(plan["id"], 0) if e["type"] == "cursor"]
     assert cursors[:2] == [3.0, 3.0]
+
+
+def test_model_and_thinking_settings(tmp_path, monkeypatch):
+    _require_ffmpeg()
+    client, store, _source, plan, _a, _b = _setup(tmp_path, monkeypatch)
+    cfg = client.get("/api/voice-edit/settings").json()
+    assert cfg["gemini_thinking"] == "low" and cfg["gemini_model"] == ""
+    assert cfg["gemini_model_default"] in cfg["gemini_models"]
+    saved = client.put("/api/voice-edit/settings", json={"gemini_model": "gemini-3.8-flash",
+                                                         "gemini_thinking": "default"}).json()
+    assert saved["gemini_model"] == "gemini-3.8-flash" and saved["gemini_thinking"] == "default"
+    assert client.put("/api/voice-edit/settings", json={"gemini_thinking": "max"}).status_code == 400
+    fake = ScriptedGemini([[{"text": "Ничего не поменял."}]])
+    monkeypatch.setattr("app.ai.editor_agent.client_factory", lambda: fake)
+    monkeypatch.setattr("app.settings.settings.gemini_api_key", "test")
+    VA.submit(store, plan["id"], "что тут", {}, background=False)
+    assert fake.requests[0][0] == "gemini-3.8-flash"
+    assert "thinkingConfig" not in fake.requests[0][1]["generationConfig"]  # «как решит модель»
+
+
+def test_whisper_warm_up_loads_once_and_unloads_after_idle(tmp_path, monkeypatch):
+    _require_ffmpeg()
+    client, _store, *_ = _setup(tmp_path, monkeypatch)
+    from app.subtitles.whisper_local import WhisperSubtitleProvider as W
+
+    loads = []
+    monkeypatch.setattr(W, "_load", lambda self, size: loads.append(size) or object())
+    monkeypatch.setattr("app.settings.settings.voice_whisper_idle_sec", 0.3)
+    monkeypatch.setattr("app.settings.settings.whisper_idle_unload_sec", 0.1)
+    W.unload()
+    try:
+        assert voice_edit_asr.warm_whisper(background=False) == "ready"
+        assert voice_edit_asr.whisper_loaded() and len(loads) == 1
+        assert client.post("/api/voice-edit/warm").json() == {"asr": "whisper", "whisper": "ready"}  # уже в памяти
+        assert len(loads) == 1
+        import time
+
+        time.sleep(0.8)
+        assert not voice_edit_asr.whisper_loaded()  # простой — модель выгружена
+        client.put("/api/voice-edit/settings", json={"asr": "gemini"})
+        assert client.post("/api/voice-edit/warm").json()["whisper"] == "off"
+        assert len(loads) == 1
+    finally:
+        W.unload()

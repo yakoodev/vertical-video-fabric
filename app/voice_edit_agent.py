@@ -43,6 +43,8 @@ SYSTEM = """\
 - Делай ровно то, что сказано, быстро: 1–5 вызовов. Не перемонтируй клип целиком, если не просили.
 - Время — секунды клипа. «Здесь», «тут», «сейчас» — каретка владельца (playhead в контексте). «Этот слой» —
   выделенный слой (selected_layer). «На второй метке» — вторая по времени метка из markers.
+- Названа длительность («на полторы секунды», «на 2 с») — ровно она: end = start + длительность. Не названа —
+  титр 1.5–2 с.
 - Перед правкой веди свою каретку туда, где работаешь: move_cursor(t). Хочешь отметить место — add_marker.
 - Клиповым инструментам clip_id не нужен: это открытый клип. Другой клип — только если владелец прямо сказал
   «открой клип …»: open_clip(clip_id), потом его clip_id.
@@ -169,9 +171,11 @@ class VoicePolicy(TurnPolicy):
     image_caption = "Кадр клипа на {t} с:"
     tool_config = {"functionCallingConfig": {"mode": "AUTO"}}
 
-    def __init__(self, tx: TX.VoiceTx, groups: list[str]) -> None:
+    def __init__(self, tx: TX.VoiceTx, groups: list[str], thinking: str = "") -> None:
         self.tx = tx
         self.groups = groups
+        # Голосовая команда — 1–5 вызовов: думать модели почти не нужно, а каждая мысль — секунды ожидания.
+        self.generation_config = thinking_config(thinking)
 
     def prompt(self, state: TurnState) -> str:
         return SYSTEM.format(groups=groups_hint())
@@ -204,7 +208,21 @@ def _gemini_client() -> Any:
     return GeminiClient(timeout=300)
 
 
-def run_gemini(store: Any, tx: TX.VoiceTx, model: str = "") -> str:
+def thinking_config(level: str) -> dict | None:
+    """generationConfig.thinkingConfig для уровня из настроек; ``default`` — как решит модель."""
+    level = str(level or "").strip().lower()
+    if not level or level == "default":
+        return None
+    return {"thinkingConfig": {"thinkingLevel": level}}
+
+
+def voice_model(cfg: dict | None = None) -> str:
+    """Модель Gemini для голосовых команд: из настроек, иначе GEMINI_VOICE_MODEL, иначе быстрая по умолчанию."""
+    chosen = str((cfg or {}).get("gemini_model") or "").strip()
+    return chosen or settings.gemini_voice_model
+
+
+def run_gemini(store: Any, tx: TX.VoiceTx, model: str = "", thinking: str = "low") -> str:
     gemini = _gemini_client()
     if gemini is None:
         raise RuntimeError("не настроен GEMINI_API_KEY — мозгу Gemini нужен ключ сервиса")
@@ -212,9 +230,17 @@ def run_gemini(store: Any, tx: TX.VoiceTx, model: str = "") -> str:
     contents = [{"role": "user", "parts": [{"text": first_message(store, tx)}]}]
     from app import gemini_usage
 
+    policy = VoicePolicy(tx, groups, thinking)
     with gemini_usage.scope(default_purpose="voice_edit", clip_id=tx.clip_id):
-        text, _state = run_loop(VoicePolicy(tx, groups), gemini, model or settings.gemini_agent_model, contents,
-                                limit=MAX_ROUNDS)
+        try:
+            text, _state = run_loop(policy, gemini, model or settings.gemini_voice_model, contents, limit=MAX_ROUNDS)
+        except RuntimeError as exc:
+            if policy.generation_config is None or "thinking" not in str(exc).lower() or tx.changed:
+                raise
+            # Модель не знает уровень мысли (thinkingLevel) — тот же запрос без него.
+            policy.generation_config = None
+            contents[:] = contents[:1]
+            text, _state = run_loop(policy, gemini, model or settings.gemini_voice_model, contents, limit=MAX_ROUNDS)
     return text
 
 
@@ -333,7 +359,7 @@ def run_command(store: Any, command_id: int) -> dict:
         if runner is not None:
             reply = runner(store, tx)
         elif brain == "gemini":
-            reply = run_gemini(store, tx, cfg.get("gemini_model") or "")
+            reply = run_gemini(store, tx, voice_model(cfg), cfg.get("gemini_thinking") or "low")
         elif brain == "claude_api":
             reply = run_claude_api(store, tx, VS.claude_key(store), cfg.get("claude_model") or "")
         else:
