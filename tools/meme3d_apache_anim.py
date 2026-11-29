@@ -107,28 +107,27 @@ def camera() -> dict:
     shot("window_star", WS, push(WS, 0.08), fov=42)
     CW = (front([cx, cy, cz], E.CLAUDE_YAW, 1.0, 0.25, 0.1), [cx, cy + 0.11, cz])
     shot("claude_wish", CW, push(CW, 0.15), fov=38, dof=0.5)
-    NR = ([0.04, T + 0.14, 1.3], [0.0, T + 0.4, 0.3])
-    shot("notice_rise", NR, push(NR, 0.08), fov=46)
-    NH = ([0.28, T + 0.06, 1.0], [lx, ly, lz], -8)
-    shot("notice_hero", NH, ([0.3, T + 0.05, 0.9], [lx, ly, lz], -10), fov=46, roll=-8)
-    tx, ty, tz = E.TIMER_W
-    TI = ([tx + 0.05, ty + 0.03, tz + 0.62], [tx, ty, tz])
-    shot("timer", TI, push(TI, 0.15), fov=36, dof=0.5)
-    ox, oy, oz = E.COUNTER_W
-    CO = ([ox - 0.03, oy + 0.03, oz + 0.62], [ox, oy, oz])
-    shot("counter", CO, push(CO, 0.18), fov=36, dof=0.5, roll=4)
-    UF = (front(mh, E.MOCHI_YAW, 0.95, 0.02, 0.12), mh)
-    shot("user_fear", UF, push(UF, 0.15), fov=40, dof=0.45, roll=4)
-    BI = ([0.12, T + 0.42, 1.25], [0.08, T + 0.4, 0.2])
-    shot("ban_in", BI, push(BI, 0.1), fov=44)
-    CF = (front([cx, cy, cz], E.CLAUDE_YAW, 0.85, 0.07, -0.06), [cx, cy + 0.1, cz])
-    shot("claude_fear", CF, push(CF, 0.15), fov=40, dof=0.5, roll=5)
-    ST = ([bx + 0.05, by + 0.03, bz + 0.95], [bx, by, bz])
-    shot("stamp", ST, push(ST, 0.12), fov=40, roll=-4)
-    CR = ([0.5, T + 0.36, -0.05], [sx, sy, sz])
-    shot("crash", CR, push(CR, 0.1), fov=38)
-    FN = ([0.0, T + 0.48, 1.45], [0.02, T + 0.34, 0.0])
-    shot("final", FN, push(FN, 0.08), fov=46)
+    # После удара — карточки целиком в кадре (mix проверяет зону кадра по каждому кадру).
+    NR = ([0.0, T + 0.34, 1.78], [0.0, T + 0.47, 0.3])
+    shot("notice_rise", NR, push(NR, 0.05), fov=44)
+    NH = ([0.16, T + 0.3, 1.6], [lx, ly - 0.02, lz], -6)
+    shot("notice_hero", NH, ([0.17, T + 0.29, 1.5], [lx, ly - 0.02, lz], -7), fov=44, roll=-6)
+    TI = ([lx + 0.02, ly, lz + 1.25], [lx, ly, lz])
+    shot("timer", TI, push(TI, 0.04), fov=40, dof=0.4)
+    CO = ([0.0, T + 0.57, 1.8], [0.0, T + 0.57, 0.1])
+    shot("counter", CO, push(CO, 0.05), fov=46, roll=3)
+    UF = (front(mh, E.MOCHI_YAW, 0.8, -0.02, 0.1), [mh[0], mh[1] - 0.02, mh[2]])
+    shot("user_fear", UF, push(UF, 0.1), fov=34, dof=0.45, roll=4)
+    BI = ([0.1, T + 0.62, 1.6], [0.08, T + 0.62, 0.2])
+    shot("ban_in", BI, push(BI, 0.04), fov=48)
+    CF = (front([cx, cy, cz], E.CLAUDE_YAW, 0.8, 0.0, -0.04), [cx, cy + 0.09, cz])
+    shot("claude_fear", CF, push(CF, 0.1), fov=34, dof=0.5, roll=5)
+    ST = ([0.08, T + 0.62, 1.5], [0.07, T + 0.62, 0.3])
+    shot("stamp", ST, push(ST, 0.03), fov=50, roll=-3)
+    CR = ([0.62, T + 0.5, 0.04], [sx + 0.02, sy - 0.06, sz])
+    shot("crash", CR, push(CR, 0.06), fov=52)
+    FN = ([0.05, T + 0.62, 1.8], [0.05, T + 0.62, 0.2])
+    shot("final", FN, push(FN, 0.04), fov=48)
     if used != [n for _a, _b, n in E.SHOTS]:
         raise SystemExit(f"камера не совпадает с планами: {sorted(set(SH) ^ set(used))}")
     keys[-1]["t"] = DUR
@@ -139,13 +138,12 @@ def animation() -> dict:
     sx, sy, sz = E.SCREEN_C
     lx, ly, lz = E.LIMIT_UP
     bx, by, bz = E.BAN_AT
-    ox, oy, oz = E.COUNTER_W
     return {
         "fps": FPS, "on": 2,
         "characters": {"claude": {"jumps": [{"t": t, "height": 0.16, "up": 0.14, "hang": 3, "down": 0.1} for t in (1.1, 3.3, 4.1)]}},
         "impacts": [
             # «Лимиты» встали на «Апач».
-            {"t": E.T_HIT, "at": [lx, ly + 0.05, E.LIMIT_FRONT_Z + 0.03], "style": "lines", "size": 0.9, "frames": 6, "freeze": 3, "shake": 0.03,
+            {"t": E.T_HIT, "at": [0.0, E.LIMIT_FRONT[1], E.LIMIT_FRONT_Z + 0.03], "style": "lines", "size": 0.7, "frames": 6, "freeze": 3, "shake": 0.03,
              "shakeDur": 0.5, "flash": 0.5},
             # «Бан» влетел.
             {"t": E.T_BAN, "at": [bx - 0.18, by, bz + 0.03], "style": "swirl", "size": 0.45, "frames": 5, "freeze": 3, "shake": 0.03, "shakeDur": 0.45,
@@ -157,13 +155,14 @@ def animation() -> dict:
             {"t": E.T_BOOM, "at": [sx, sy, sz + 0.05], "style": "lines", "size": 0.3, "frames": 5, "shake": 0.02, "shakeDur": 0.4, "flash": 0.3},
         ],
         "smears": [
-            # Разгон счётчика 429 — вертушка-диск на 3 кадра.
-            {"t": E.T_COUNTER + 0.05, "kind": "disc", "at": [ox, oy, oz + 0.03], "normal": [0, 0, 1], "size": 0.12, "frames": 3, "colors": ["#ff5a48", "#3a1414"]},
+            # Разгон таймера — вертушка-диск на 3 кадра поверх цифр.
+            {"t": E.T_TIMER, "kind": "disc", "at": [lx, ly - E.LIMIT_H * 0.29, lz + 0.03], "normal": [0, 0, 1], "size": 0.14, "frames": 3,
+             "colors": ["#f2a93b", "#2a2a33"]},
             # Бросок «бана» справа — полоса скорости.
             {"t": E.T_BAN - 0.1, "kind": "streak", "from": [bx + 1.5, by + 0.08, bz], "to": [bx + 0.05, by, bz], "size": 0.32, "frames": 3},
         ],
-        "camera": [{"t": E.T_HIT, "dur": 0.9, "kind": "dutch_low", "subject": [lx, T + 0.25, E.LIMIT_FRONT_Z], "side": -1, "dist": 1.0, "height": 0.08,
-                    "fov": 48, "aim": 0.9}],
+        "camera": [{"t": E.T_HIT, "dur": 0.9, "kind": "dutch_low", "subject": [0.0, T + 0.2, E.LIMIT_FRONT_Z], "side": -1, "dist": 1.55,
+                    "height": 0.12, "fov": 46, "aim": 0.9, "roll": -10}],
     }
 
 

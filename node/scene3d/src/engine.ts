@@ -176,7 +176,7 @@ export interface SceneSpec {
   /** Принципы анимации (anim/index.ts): на двойках, холды, прыжки, захлёст, смазы, удары, камера по событиям. */
   animation?: AnimationSpec;
   /** Проверки для inspect: contacts — меши героев chars против вещей/героев targets (contacts.ts). */
-  checks?: { contacts?: { chars?: string[]; targets: string[] } };
+  checks?: { contacts?: { chars?: string[]; targets: string[] }; frame?: { objects: string[] } };
 }
 
 type Loaded = { scene: THREE.Group; animations: THREE.AnimationClip[] };
@@ -1095,6 +1095,36 @@ class Engine {
         if (!root) continue;
         const tg = cc.targets.filter((x) => x !== id).map((x) => [x, targetOf(x)]).filter((x) => x[1]) as [string, THREE.Object3D][];
         out.contacts[id] = meshContacts(root, tg);
+      }
+    }
+    // Где вещи в кадре (spec.checks.frame {objects}): габариты их мешей → NDC камеры [x0, y0, x1, y1] (−1…1), behind —
+    // часть позади камеры. Для проверки «карточка целиком в безопасной зоне кадра».
+    const fr = this.spec.checks?.frame;
+    if (fr) {
+      out.frame = {};
+      this.camera.updateMatrixWorld(true);
+      const inv = this.camera.matrixWorldInverse;
+      const on = (o: THREE.Object3D) => { for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false; return true; };
+      for (const id of fr.objects) {
+        const o = this.objects.find((x) => x.spec.id === id);
+        if (!o) continue;
+        if (!on(o.node)) { out.frame[id] = { shown: false }; continue; }
+        o.node.updateMatrixWorld(true);
+        const b = [Infinity, Infinity, -Infinity, -Infinity];
+        let behind = false;
+        const v = new THREE.Vector3();
+        o.node.traverse((m: any) => {
+          if (!m.isMesh || !on(m) || !m.geometry) return;
+          m.geometry.computeBoundingBox();
+          const bb = m.geometry.boundingBox as THREE.Box3;
+          for (let i = 0; i < 8; i++) {
+            v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(m.matrixWorld);
+            if (v.clone().applyMatrix4(inv).z > -this.camera.near) { behind = true; continue; }
+            v.project(this.camera);
+            b[0] = Math.min(b[0], v.x); b[1] = Math.min(b[1], v.y); b[2] = Math.max(b[2], v.x); b[3] = Math.max(b[3], v.y);
+          }
+        });
+        out.frame[id] = { shown: true, behind, ndc: b.map(r3) };
       }
     }
     return out;
