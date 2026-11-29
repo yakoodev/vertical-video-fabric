@@ -259,7 +259,7 @@ def overlay_items(b: E.Beats, work: Path) -> list[dict]:
     steps = 12
     for k in range(1, steps + 1):
         part = text[: max(1, round(len(text) * k / steps))]
-        cur = "▌" if k < steps else ""
+        cur = "|" if k < steps else ""  # курсор (у Montserrat нет «▌»)
         # Две строки, как у оригинала: «> сделай объяснялку» / «про Клодика» (одной строкой не влезает в 1080).
         cut = len("сделай объяснялку")
         rows = [[("> ", YELLOW), (part[:cut] + (cur if len(part) <= cut else ""), wh)]]
