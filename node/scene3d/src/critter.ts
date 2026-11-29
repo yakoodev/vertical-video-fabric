@@ -46,6 +46,8 @@ export interface CritterLook {
   glow?: number;
   /** Рот на морде (рэп-клип): плоская фигура в стиле глаз под ними; без поля — зверёк без рта, как раньше. */
   mouth?: boolean | CritterMouth;
+  /** Качество модели и разрез (ремейк «лоу-поли»): см. CritterBuild. */
+  build?: CritterBuild;
 }
 
 export interface CritterSpec {
@@ -408,19 +410,88 @@ export interface Parts {
   arms: { pivot: THREE.Group; nub: THREE.Mesh; side: number }[];
   tinted: THREE.Mesh[];
   legs: THREE.Mesh[];
+  /** Сетка треугольников поверх частей (``wire``), половинки разреза (``hollow``), число треугольников героя. */
+  wires: THREE.LineSegments[];
+  halves: { g: THREE.Group; shell: THREE.Group; side: number }[];
+  tris: number;
+}
+
+/**
+ * Качество модели (ремейк объяснялки «лоу-поли»): ``poly`` — smooth (круглее, глянцевый пластик, много сегментов),
+ * low (корпус — фаска одним сегментом, ножки и ручки — простые коробки: ~180 треугольников); ``texRes`` — лицо и
+ * корпус «текстурой N пикселей, нарисованной кодом» (канвас N px, без фильтрации — крупные тексели); ``wire`` —
+ * сетка треугольников поверх частей (видимость — ключ позы ``wire`` 0..1); ``hollow`` — корпус из двух половинок-
+ * скорлупок (ключ позы ``split`` 0..1 раскрывает их книжкой: внутри пусто, сетка изнутри).
+ */
+export interface CritterBuild {
+  poly?: "smooth" | "low";
+  texRes?: number;
+  wire?: boolean;
+  hollow?: boolean;
+  /** Цвет изнанки и сетки разреза. */
+  inside?: string;
+  insideWire?: string;
+}
+
+function triCount(g: THREE.BufferGeometry): number {
+  return (g.index ? g.index.count : g.attributes.position.count) / 3;
+}
+
+/** «Текстура 64 пикселя, нарисованная кодом»: светлый шум по текселям, тёмная кайма по краю грани, пара «веснушек». */
+function pixelSkin(n: number, seed = 3): THREE.CanvasTexture {
+  const cv = document.createElement("canvas");
+  cv.width = n;
+  cv.height = n;
+  const g = cv.getContext("2d")!;
+  const r = rng(seed);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const edge = Math.min(x, y, n - 1 - x, n - 1 - y);
+    let v = 238 + Math.floor(r() * 18) - (edge === 0 ? 40 : edge === 1 ? 18 : 0);
+    if (((x + y) & 1) === 0 && edge > 1 && r() < 0.18) v -= 14; // шахматный дизеринг «тона»
+    if (r() < 0.012 && edge > 2) v -= 46;
+    g.fillStyle = `rgb(${v},${v},${v})`;
+    g.fillRect(x, y, 1, 1);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  return t;
+}
+
+/** Глянцевый пластик «мыльницы» (poly smooth). */
+function glossMat(c: string, name: string, glow = 0) {
+  const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(c), roughness: 0.22, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, name });
+  if (glow > 0) {
+    m.emissive = new THREE.Color(c);
+    m.emissiveIntensity = glow * 0.8;
+  }
+  return m;
 }
 
 /** Корпус зверька (общий для героя и малышей): масштаб S = ширина корпуса, м; dims — поправки пропорций. */
-export function buildCritter(S: number, body: string, shade: string, dims: Partial<typeof CP> = {}, glow = 0.12): Parts {
+export function buildCritter(S: number, body: string, shade: string, dims: Partial<typeof CP> = {}, glow = 0.12, build: CritterBuild = {}): Parts {
   const P = { ...CP, ...dims };
-  const bodyMat = blockMat(body, "critter:body", glow);
-  const shadeMat = blockMat(shade, "critter:shade", glow * 0.66);
+  if (build.poly === "smooth") Object.assign(P, { radius: 0.15, legRad: 0.045, armRad: 0.07 });
+  const low = build.poly === "low";
+  const mk = build.poly === "smooth" ? glossMat : blockMat;
+  const bodyMat = mk(body, "critter:body", glow);
+  const shadeMat = mk(shade, "critter:shade", glow * 0.66);
+  if (build.texRes && build.texRes > 0) {
+    const skin = pixelSkin(Math.round(build.texRes));
+    bodyMat.map = skin;
+    shadeMat.map = skin;
+  }
+  const seg = (big: boolean, a: number, b: number) => (build.poly === "smooth" ? (big ? 10 : 6) : big ? a : b);
+  const rbox = (w: number, h: number, d: number, segs: number, rad: number, plain: boolean) =>
+    plain ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, segs, rad);
   const root = new THREE.Group();
   const lean = new THREE.Group();
   lean.position.y = P.legH * S;
   root.add(lean);
   // Ножки — кубики в ряд (как у пиксельного маскота), под корпусом; наклоняются вместе с ним.
-  const legGeo = new RoundedBoxGeometry(P.legW * S, (P.legH + 0.04) * S, P.legD * S, P.legRad > 0.03 ? 5 : 3, P.legRad * S);
+  const legGeo = rbox(P.legW * S, (P.legH + 0.04) * S, P.legD * S, seg(P.legRad > 0.03, 5, 3), P.legRad * S, low);
   const legs: THREE.Mesh[] = [];
   for (const x of P.legX) {
     const l = new THREE.Mesh(legGeo, shadeMat);
@@ -432,11 +503,14 @@ export function buildCritter(S: number, body: string, shade: string, dims: Parti
   lean.add(turn);
   const squash = new THREE.Group();
   turn.add(squash);
-  const bodyMesh = new THREE.Mesh(new RoundedBoxGeometry(P.bodyW * S, P.bodyH * S, P.bodyD * S, P.radius > 0.1 ? 8 : 5, P.radius * S), bodyMat);
+  // Корпус: low — фаска одним сегментом (грани скошенных рёбер видны плоским затенением).
+  const bodyGeo = low ? new RoundedBoxGeometry(P.bodyW * S, P.bodyH * S, P.bodyD * S, 1, 0.06 * S)
+    : new RoundedBoxGeometry(P.bodyW * S, P.bodyH * S, P.bodyD * S, seg(P.radius > 0.1, 8, 5), P.radius * S);
+  const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
   bodyMesh.position.y = (P.bodyH / 2) * S;
   squash.add(bodyMesh);
   // Ручки-обрубки: пивот у боковой грани, блок торчит наружу.
-  const armGeo = new RoundedBoxGeometry(P.armW * S, P.armH * S, P.armD * S, P.armRad > 0.04 ? 5 : 3, P.armRad * S);
+  const armGeo = rbox(P.armW * S, P.armH * S, P.armD * S, seg(P.armRad > 0.04, 5, 3), P.armRad * S, low);
   const arms: Parts["arms"] = [];
   for (const side of [1, -1]) {
     const pivot = new THREE.Group();
@@ -449,7 +523,7 @@ export function buildCritter(S: number, body: string, shade: string, dims: Parti
     arms.push({ pivot, nub, side });
   }
   // Лицо — канвас на передней грани (глаза и значки; фон прозрачный, свет не влияет: чёрное остаётся чёрным).
-  const FW = 512;
+  const FW = build.texRes && build.texRes > 0 ? Math.round(build.texRes) : 512;
   const fw = P.bodyW - 2 * P.radius * 0.5, fh = P.bodyH;
   const FH = Math.round(FW * fh / fw);
   const cv = document.createElement("canvas");
@@ -457,23 +531,99 @@ export function buildCritter(S: number, body: string, shade: string, dims: Parti
   cv.height = FH;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(fw * S, fh * S),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  if (FW < 512) {
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+  } else tex.anisotropy = 8;
+  const faceMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, toneMapped: false, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(fw * S, fh * S), faceMat);
   face.position.set(0, (fh / 2) * S, (P.bodyD / 2 + 0.002) * S);
   face.userData.toon = false;
   face.userData.outline = false;
   face.renderOrder = 2;
   squash.add(face);
+  // Разрез (hollow): две скорлупки корпуса без грани разреза, изнанка тёмная с сеткой; ручки, ножки и половинки лица
+  // переезжают в свою половинку (при cut = 0 всё стоит, где стояло). Пивот половинки — задний центр корпуса.
+  const halves: Parts["halves"] = [];
+  const wires: THREE.LineSegments[] = [];
+  if (build.hollow) {
+    const W = P.bodyW * S, H = P.bodyH * S, D = P.bodyD * S;
+    const hide = new THREE.MeshBasicMaterial({ visible: false, name: "critter:cut" });
+    const inMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(build.inside || "#3b2d66"), roughness: 0.95, side: THREE.BackSide, name: "critter:inside" });
+    const wireMat = new THREE.LineBasicMaterial({ color: new THREE.Color(build.insideWire || "#b9a6ff"), name: "critter:insidewire" });
+    for (const side of [1, -1]) {
+      const g = new THREE.Group();
+      g.position.set(0, 0, -D / 2);
+      squash.add(g);
+      const shell = new THREE.Group();
+      g.add(shell);
+      const geo = new THREE.BoxGeometry(W / 2, H, D);
+      const cutIdx = side > 0 ? 1 : 0; // грань разреза: у правой (+x) половинки — её −x, у левой — +x
+      const outer = new THREE.Mesh(geo, [0, 1, 2, 3, 4, 5].map((i) => (i === cutIdx ? hide : bodyMat)));
+      outer.position.set(side * W / 4, H / 2, D / 2);
+      outer.castShadow = true;
+      outer.receiveShadow = true;
+      shell.add(outer);
+      const inner = new THREE.Mesh(geo, [0, 1, 2, 3, 4, 5].map((i) => (i === cutIdx ? hide : inMat)));
+      inner.position.copy(outer.position);
+      inner.receiveShadow = true;
+      shell.add(inner);
+      // Сетка изнутри: чуть меньше скорлупки — снаружи её прячет корпус.
+      const wg = new THREE.WireframeGeometry(new THREE.BoxGeometry(W / 2 * 0.97, H * 0.97, D * 0.97, 2, 2, 2));
+      const wl = new THREE.LineSegments(wg, wireMat);
+      wl.position.copy(outer.position);
+      wl.userData.outline = false;
+      shell.add(wl);
+      // Половинка лица: та же канва, своя половина по u.
+      const fg = new THREE.PlaneGeometry((fw / 2) * S, fh * S);
+      const uv = fg.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < uv.count; i++) uv.setX(i, side > 0 ? 0.5 + uv.getX(i) / 2 : uv.getX(i) / 2);
+      const hf = new THREE.Mesh(fg, faceMat);
+      hf.position.set(side * (fw / 4) * S, (fh / 2) * S, (P.bodyD / 2 + 0.002) * S + D / 2);
+      hf.userData.toon = false;
+      hf.userData.outline = false;
+      hf.renderOrder = 2;
+      shell.add(hf);
+      shell.visible = false;
+      halves.push({ g, shell, side });
+    }
+    for (const a of arms) reparent(a.pivot, halves.find((h) => h.side === a.side)!.g);
+    for (const l of legs) reparent(l, halves.find((h) => h.side === Math.sign(l.position.x))!.g);
+    for (const l of legs) l.userData.y0 = l.position.y;
+  }
   root.traverse((o: any) => {
     if (o.isMesh) {
-      o.castShadow = o !== face;
-      o.receiveShadow = o !== face;
+      const isFace = o.material === faceMat;
+      o.castShadow = !isFace && o.material?.visible !== false;
+      o.receiveShadow = !isFace;
     }
   });
+  if (build.wire) {
+    // Густая сетка гладкого — тёмная (видно ткань треугольников, а не белое свечение), редкая лоу-поли — белая.
+    const wm = new THREE.LineBasicMaterial({ color: new THREE.Color(build.poly === "smooth" ? "#5a2414" : "#ffffff"), transparent: true, opacity: 1, depthTest: true, name: "critter:wire" });
+    for (const m of [bodyMesh, ...legs, ...arms.map((a) => a.nub)]) {
+      const wl = new THREE.LineSegments(new THREE.WireframeGeometry(m.geometry), wm);
+      wl.scale.setScalar(1.004);
+      wl.userData.outline = false;
+      wl.visible = false;
+      m.add(wl);
+      wires.push(wl);
+    }
+  }
+  const tris = triCount(bodyGeo) + legs.length * triCount(legGeo) + arms.length * triCount(armGeo);
   return { root, lean, turn, squash, body: bodyMesh, face, faceCanvas: cv, faceTex: tex, faceU: FW / fw,
-    arms, tinted: [bodyMesh, ...arms.map((a) => a.nub)], legs };
+    arms, tinted: [bodyMesh, ...arms.map((a) => a.nub)], legs, wires, halves, tris };
+}
+
+/** Перенести узел в другого родителя, сохранив мировое положение (при текущих — единичных — позах). */
+function reparent(o: THREE.Object3D, to: THREE.Object3D) {
+  o.parent?.updateMatrixWorld(true);
+  to.updateMatrixWorld(true);
+  const m = new THREE.Matrix4().copy(to.matrixWorld).invert().multiply(o.matrixWorld);
+  to.add(o);
+  m.decompose(o.position, o.quaternion, o.scale);
 }
 
 /** Поставить ручку по позе [поднять°, вперёд°, выдвинуть, покачивание]. */
@@ -738,7 +888,7 @@ export function createCritter(spec: CritterSpec): Character {
   const S = spec.width ?? 0.3;
   const bodyC = look.body || "#d97757";
   const shadeC = look.shade || "#c15f3c";
-  const parts = buildCritter(S, bodyC, shadeC, {}, look.glow ?? 0.12);
+  const parts = buildCritter(S, bodyC, shadeC, {}, look.glow ?? 0.12, look.build || {});
   const { root, lean, turn, squash, arms } = parts;
   root.name = `critter:${spec.id}`;
   const p = spec.position || [0, 0, 0];
@@ -819,6 +969,8 @@ export function createCritter(spec: CritterSpec): Character {
     lab.userData.toon = false;
     lab.userData.outline = false;
     back.add(lab);
+    const left = parts.halves.find((h) => h.side < 0);
+    if (left) reparent(back, left.g);
   }
 
   if (look.badge) addBadge(squash, S, look.badge);
@@ -980,6 +1132,27 @@ export function createCritter(spec: CritterSpec): Character {
           raise += ty * 14 * Math.max(0, Math.sin(ph));
         }
         setNub(a, n, S, t0, raise);
+      }
+      // Разрез: половинки раскрываются книжкой вокруг заднего центра (ключ split 0..1; имя cut занято склейкой), внутри — изнанка и сетка.
+      if (parts.halves.length) {
+        const cut = Math.max(0, num(t, "split", 0));
+        const open = cut > 0.001;
+        parts.body.visible = !open;
+        parts.face.visible = !open;
+        for (const h of parts.halves) {
+          h.shell.visible = open;
+          h.g.rotation.y = h.side * 64 * D2R * cut;
+          h.g.position.x = h.side * 0.2 * S * cut;
+        }
+        // Верх ножек заходит в корпус — у раскрытой скорлупки он торчал бы внутри: ножки чуть ниже.
+        for (const l of parts.legs) if (l.userData.y0 !== undefined) l.position.y = l.userData.y0 - 0.034 * S * Math.min(1, cut);
+      }
+      if (parts.wires.length) {
+        const w = Math.max(0, Math.min(1, num(t, "wire", 0)));
+        for (const wl of parts.wires) {
+          wl.visible = w > 0.01;
+          (wl.material as THREE.LineBasicMaterial).opacity = w;
+        }
       }
       gear?.update(t, (fld, d) => num(t, fld, d));
       costume?.update((fld, d) => num(t, fld, d));
