@@ -10,6 +10,7 @@ import base64
 import logging
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 from typing import Any, Callable
 
@@ -39,8 +40,81 @@ def _whisper(path: Path) -> str:
     from app.subtitles.whisper_local import WhisperSubtitleProvider
 
     result = WhisperSubtitleProvider().transcribe(path, {"language": "ru"}, QUALITY_WHISPER_MODEL)
+    keep_warm()  # следующая команда скорее всего скоро: держим модель дольше обычного простоя
     words = [str(w.word or "").strip() for w in result.words]
     return " ".join(w for w in words if w)
+
+
+# --------------------------------------------------------------------------- #
+# Прогрев Whisper: монтажка открыта с голосом — модель грузится заранее, в фоне
+# --------------------------------------------------------------------------- #
+
+_WARM_LOCK = threading.Lock()
+_WARMING = False
+
+
+def whisper_loaded() -> bool:
+    from app.subtitles.registry import QUALITY_WHISPER_MODEL
+    from app.subtitles.whisper_local import WhisperSubtitleProvider as W
+
+    with W._lock:
+        return any(key[0] == QUALITY_WHISPER_MODEL for key in W._models)
+
+
+def keep_warm() -> None:
+    """Выгрузить модель после ``voice_whisper_idle_sec`` простоя (а не обычных 2 минут): между голосовыми командами
+    бывают паузы. Тяжёлая задача другого рода (рендер, автофокус) выгрузит её раньше — так устроена очередь."""
+    from app.subtitles.whisper_local import WhisperSubtitleProvider as W
+
+    idle = max(float(settings.whisper_idle_unload_sec), float(settings.voice_whisper_idle_sec))
+    with W._lock:
+        if W._unload_timer is not None:
+            W._unload_timer.cancel()
+            W._unload_timer = None
+        if not W._models:
+            return
+        timer = threading.Timer(idle, W.unload)
+        timer.daemon = True
+        W._unload_timer = timer
+        timer.start()
+
+
+def warm_whisper(background: bool = True) -> str:
+    """Загрузить модель Whisper для голосовых команд, если её ещё нет. → ``ready`` / ``loading`` / ``off``."""
+    global _WARMING
+    from app import modules
+
+    if not modules.enabled_map(None).get("transcription", True):
+        return "off"
+    if whisper_loaded():
+        keep_warm()
+        return "ready"
+    with _WARM_LOCK:
+        if _WARMING:
+            return "loading"
+        _WARMING = True
+
+    def work() -> None:
+        global _WARMING
+        from app.heavy_queue import heavy_slot
+        from app.subtitles.registry import QUALITY_WHISPER_MODEL
+        from app.subtitles.whisper_local import WhisperSubtitleProvider
+
+        try:
+            with heavy_slot("whisper", "голосовой монтаж: прогрев"):
+                WhisperSubtitleProvider()._get_model(QUALITY_WHISPER_MODEL)
+            keep_warm()
+        except Exception as exc:  # noqa: BLE001 - прогрев — удобство; команда загрузит модель сама
+            _log.info("voice edit: whisper warm-up failed: %s", exc)
+        finally:
+            with _WARM_LOCK:
+                _WARMING = False
+
+    if background:
+        threading.Thread(target=work, name="voice-whisper-warm", daemon=True).start()
+        return "loading"
+    work()
+    return "ready" if whisper_loaded() else "off"
 
 
 def _gemini(path: Path, model: str = "") -> str:
@@ -66,7 +140,7 @@ def transcribe(audio: bytes, provider: str, *, suffix: str = ".webm", gemini_mod
     if len(audio) > MAX_AUDIO_BYTES:
         raise AsrError("запись слишком длинная для команды")
     with tempfile.TemporaryDirectory(prefix="vvf-voice-") as tmp:
-        src = Path(tmp) / f"cmd{suffix if suffix.startswith('.') else '.' + suffix}"
+        src = Path(tmp) / f"input{suffix if suffix.startswith('.') else '.' + suffix}"
         src.write_bytes(audio)
         wav = Path(tmp) / "cmd.wav"
         if TRANSCRIBE is not None:

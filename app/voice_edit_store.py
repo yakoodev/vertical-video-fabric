@@ -75,8 +75,13 @@ REPLY_VOICES = ("off", "local", "gemini", "elevenlabs")
 SETTINGS_KEY = "voice_edit"
 HOTKEYS_KEY = "editor_hotkeys"
 CLAUDE_KEY = "voice_edit_claude_key"
+THINKING = ("low", "minimal", "medium", "high", "default")
+# Модели Gemini на выбор в настройках (сервис их уже зовёт): замер 29.11 — flash-lite с thinking low ~5 с на команду,
+# 3.8-flash без ограничения мысли — 15–56 с.
+GEMINI_MODELS = ("gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash")
+# gemini_model пусто — settings.gemini_voice_model (быстрая модель, замер 29.11); gemini_thinking — уровень мысли Gemini.
 DEFAULT_SETTINGS = {"asr": "whisper", "brain": "gemini", "reply_voice": "off", "claude_model": "claude-opus-5-5",
-                    "gemini_model": ""}
+                    "gemini_model": "", "gemini_thinking": "low"}
 # Клавиши монтажки: по коду клавиши (KeyboardEvent.code) — не зависят от раскладки. Голос — держать и говорить.
 DEFAULT_HOTKEYS = {"voice_ptt": "Backquote"}
 HOTKEY_ACTIONS = {"voice_ptt": "Голосовой монтаж: держать и говорить"}
@@ -112,13 +117,20 @@ def get_settings(store: Any) -> dict:
         out["brain"] = DEFAULT_SETTINGS["brain"]
     if out["reply_voice"] not in REPLY_VOICES:
         out["reply_voice"] = "off"
+    if out["gemini_thinking"] not in THINKING:
+        out["gemini_thinking"] = DEFAULT_SETTINGS["gemini_thinking"]
     out["claude_key_set"] = bool(claude_key(store))
+    from app.settings import settings
+
+    out["gemini_model_default"] = settings.gemini_voice_model
+    out["gemini_models"] = list(dict.fromkeys([settings.gemini_voice_model, *GEMINI_MODELS]))
     return out
 
 
 def save_settings(store: Any, patch: dict) -> dict:
     current = {k: v for k, v in get_settings(store).items() if k in DEFAULT_SETTINGS}
-    for key, allowed in (("asr", ASR_PROVIDERS), ("brain", BRAINS), ("reply_voice", REPLY_VOICES)):
+    for key, allowed in (("asr", ASR_PROVIDERS), ("brain", BRAINS), ("reply_voice", REPLY_VOICES),
+                         ("gemini_thinking", THINKING)):
         if key in patch:
             value = str(patch[key] or "").strip()
             if value not in allowed:
