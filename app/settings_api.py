@@ -84,6 +84,10 @@ class DownloadAccountRequest(BaseModel):
     account_id: int | None = Field(default=None, description="id аккаунта YouTube для скачивания; пусто — не брать никакой")
 
 
+class DownloadCookiesRequest(BaseModel):
+    cookies: str = Field(min_length=1, max_length=400_000, description="cookie YouTube: cookies.txt (Netscape), JSON или заголовок Cookie")
+
+
 class ProxyTestRequest(BaseModel):
     url: str = Field(default="", max_length=500)
 
@@ -130,6 +134,14 @@ def build_settings_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRou
     def api_put_download_account(payload: DownloadAccountRequest, _auth: auth_dep) -> dict:
         try:
             return download_account.set_account(get_store(), payload.account_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.put("/api/settings/download-account/cookies", tags=["Settings"],
+                summary="Вставить cookie YouTube для скачивания: свой аккаунт «для скачивания», сразу выбран")
+    def api_put_download_cookies(payload: DownloadCookiesRequest, _auth: auth_dep) -> dict:
+        try:
+            return download_account.set_cookies(get_store(), payload.cookies)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

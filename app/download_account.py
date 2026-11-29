@@ -66,6 +66,23 @@ def set_account(store: Any, acc_id: int | None) -> dict:
     return status(store)
 
 
+COOKIE_LABEL = "для скачивания"
+
+
+def set_cookies(store: Any, raw_cookie: str) -> dict:
+    """Одно поле в настройках: вставленные cookie YouTube (cookies.txt / JSON / заголовок) кладутся в
+    отдельный аккаунт «для скачивания» (тот же аккаунт обновляется при повторной вставке) и он сразу
+    выбирается для скачивания. Аккаунты публикаций не трогаются."""
+    raw = (raw_cookie or "").strip()
+    if not raw:
+        raise ValueError("вставьте cookie YouTube")
+    account = store.upsert_account("youtube", COOKIE_LABEL, raw)
+    out = set_account(store, account["id"])
+    out["cookie_count"] = account.get("cookie_count", 0)
+    out["missing_cookies"] = account.get("missing_cookies") or []
+    return out
+
+
 def status(store: Any = None) -> dict:
     """Для экрана настроек: выбранный аккаунт и список аккаунтов YouTube (без секретов)."""
     store = _store(store)

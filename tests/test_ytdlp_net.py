@@ -176,6 +176,22 @@ def test_rotation_is_saved_even_when_ytdlp_fails(tmp_path, monkeypatch):
     assert "обновите cookie аккаунта для скачивания" in result.hint("YouTube")
 
 
+def test_pasted_download_cookies_make_own_account_and_select_it(tmp_path, monkeypatch):
+    """Поле «Куки YouTube для скачивания»: отдельный аккаунт, сразу выбран; повторная вставка — тот же аккаунт."""
+    store = _store(tmp_path, monkeypatch)
+    publishing = _yt_account(store, "publishing-main")
+    first = download_account.set_cookies(store, COOKIE_YT)
+    acc = download_account.get_account(store)
+    assert acc and acc["label"] == download_account.COOKIE_LABEL and acc["id"] != publishing["id"]
+    assert first["account_id"] == acc["id"] and not first["missing_cookies"]
+    again = download_account.set_cookies(store, COOKIE_YT.replace("sid-old", "sid-new"))
+    assert again["account_id"] == acc["id"]
+    cookies = {c.name: c.value for c in store.get_account_cookies(acc["id"])}
+    assert cookies["SID"] == "sid-new"
+    with pytest.raises(ValueError):
+        download_account.set_cookies(store, "   ")
+
+
 def test_no_download_account_means_no_cookies_even_with_publishing_accounts(tmp_path, monkeypatch):
     """Аккаунты публикаций для скачивания не берутся, пока владелец не отметит один из них."""
     store = _store(tmp_path, monkeypatch)

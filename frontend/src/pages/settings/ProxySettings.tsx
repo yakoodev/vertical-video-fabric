@@ -32,6 +32,11 @@ const downloadAccountApi = {
   get: () => api.get<DownloadAccountStatus>("/api/settings/download-account"),
   save: (account_id: number | null) =>
     request<DownloadAccountStatus>("/api/settings/download-account", { method: "PUT", body: { account_id } }),
+  saveCookies: (cookies: string) =>
+    request<DownloadAccountStatus & { cookie_count?: number; missing_cookies?: string[] | string }>(
+      "/api/settings/download-account/cookies",
+      { method: "PUT", body: { cookies } },
+    ),
 };
 
 const TEST_LABELS: Record<string, string> = { twitch_vod: "Видео Twitch (VOD)", google: "Google / Gemini" };
@@ -177,6 +182,18 @@ function DownloadAccountPanel() {
     },
     onError: (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Не получилось"),
   });
+  const [cookies, setCookies] = useState("");
+  const saveCookies = useMutation({
+    mutationFn: () => downloadAccountApi.saveCookies(cookies),
+    onSuccess: (s) => {
+      qc.setQueryData(["download-account"], s);
+      setCookies("");
+      const missing = Array.isArray(s.missing_cookies) ? s.missing_cookies : String(s.missing_cookies || "").split(",").filter(Boolean);
+      if (missing.length) toast.error(`Куки сохранены, но не хватает: ${missing.join(", ")}. Выгрузите заново с youtube.com`);
+      else toast.success("Куки для скачивания сохранены и включены");
+    },
+    onError: (e: unknown) => toast.error(e instanceof ApiError ? e.message : "Не получилось"),
+  });
   const data = status.data;
   return (
     <div className="panel" style={{ display: "grid", gap: 12 }}>
@@ -184,10 +201,27 @@ function DownloadAccountPanel() {
       <p className="muted" style={{ margin: 0, fontSize: 13 }}>
         Если YouTube отвечает «подтвердите, что вы не бот», сервис повторит загрузку с cookie этого аккаунта
         (через его прокси, если задан, иначе через прокси выше). Лучше завести отдельный аккаунт: Google может
-        выкинуть из сессии, и с аккаунта публикаций пропадут заливки. Добавить аккаунт — в «Аккаунты».
+        выкинуть из сессии, и с аккаунта публикаций пропадут заливки.
       </p>
       <label className="field" style={{ margin: 0 }}>
-        <span>Аккаунт</span>
+        <span>Куки YouTube для скачивания</span>
+        <textarea
+          className="input mono"
+          rows={4}
+          placeholder="Вставьте cookies.txt с youtube.com (Netscape или JSON) — аккаунт «для скачивания» заведётся и включится сам"
+          value={cookies}
+          onChange={(e) => setCookies(e.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </label>
+      <div>
+        <button className="btn primary" disabled={!cookies.trim() || saveCookies.isPending} onClick={() => saveCookies.mutate()}>
+          {saveCookies.isPending ? "Сохраняю…" : "Сохранить куки"}
+        </button>
+      </div>
+      <label className="field" style={{ margin: 0 }}>
+        <span>Или выбрать уже добавленный аккаунт</span>
         <select
           className="input"
           value={data?.account_id ?? ""}
