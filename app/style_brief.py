@@ -548,7 +548,7 @@ def tools() -> list:
             "свои — candidates [{name, style, palette [{hex, source, from}], typography, layout, motion}]. choose N — "
             "записать выбранный бриф к клипу (clip_id), дальше его видит монтажёр. / Style brief: 3 looks with colour "
             "sources and a 3-of-4-axes diff vs the project's previous clip; choose stores it on the clip.",
-            _obj({"project_id": {"type": "integer"}, "clip_id": {"type": "integer"},
+            _obj({"project_id": {"type": "integer", "description": "проект-серия, из которого брать прошлый клип (по умолчанию проект клипа)"}, "clip_id": {"type": "integer"},
                   "candidates": {"type": "array", "items": cand}, "brand_id": {"type": "integer"},
                   "asset_id": {"type": "integer", "description": "картинка из «Файлов для монтажа» — палитра с источником asset"},
                   "choose": {"type": "integer", "description": "номер кандидата 1–3: записать к клипу"}}),
