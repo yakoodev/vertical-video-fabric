@@ -80,6 +80,18 @@ class AccountRead(BaseModel):
     session_state: str = ""
     session_reason: str = ""
     session_checked_at: str | None = None
+    # Официальный API (app/official_api.py): способ публикации cookies / api (YouTube) / inbox (TikTok); подключён
+    # ли токен, на какой канал/профиль, его состояние (ok / revoked — переподключить / error); ai_label — YouTube
+    # помечает ролики как созданные ИИ (containsSyntheticMedia).
+    publish_method: str = ""
+    oauth_connected: bool = False
+    oauth_remote_id: str = ""
+    oauth_remote_name: str = ""
+    oauth_state: str = ""
+    oauth_reason: str = ""
+    oauth_checked_at: str | None = None
+    oauth_connected_at: str | None = None
+    ai_label: bool = False
     created_at: str
     updated_at: str
 

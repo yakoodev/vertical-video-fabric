@@ -226,8 +226,9 @@ def _thread_for(store: Any, project_id: int | None) -> int | None:
 
 def send_text(store: Any, text: str, project_id: int | None = None, approval_id: int | None = None,
               purpose: str = "note", reply_to: int | None = None, keyboard: list | None = None,
-              force_reply: bool = False, thread_id: int | None = None) -> int | None:
-    """Сообщение в чат сервиса (в тему проекта, если она есть). Не настроено — None."""
+              force_reply: bool = False, thread_id: int | None = None, parse_mode: str | None = None) -> int | None:
+    """Сообщение в чат сервиса (в тему проекта, если она есть). Не настроено — None. ``parse_mode="HTML"`` —
+    текст уже размечен (экранирован) вызывающим: например подпись блоком <pre> для копирования."""
     tg = client(store)
     if tg is None:
         return None
@@ -239,6 +240,8 @@ def send_text(store: Any, text: str, project_id: int | None = None, approval_id:
         markup = {"force_reply": True, "selective": True}
     data = {"chat_id": cfg["chat_id"], "text": text[:TEXT_LIMIT], "message_thread_id": thread_id or
             _thread_for(store, project_id), "reply_markup": markup, "disable_web_page_preview": True}
+    if parse_mode:
+        data["parse_mode"] = parse_mode
     if reply_to:
         data["reply_parameters"] = {"message_id": int(reply_to), "allow_sending_without_reply": True}
     try:

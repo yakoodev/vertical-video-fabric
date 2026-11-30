@@ -460,6 +460,8 @@ export interface JobTarget {
   error: string;
   /** Ошибка простыми словами (app/error_text.py); null — незнакомая, показываем сырой текст. */
   error_view?: ErrorView | null;
+  /** Ответ площадки (JSON-строка); у TikTok «во входящие» — {inbox: true, note, publish_id}. */
+  response_json?: string;
   account_label: string;
 }
 
@@ -501,6 +503,20 @@ export interface Account {
   session_state?: string;
   session_reason?: string;
   session_checked_at?: string | null;
+  /** Способ публикации: '' / cookies — как раньше, api — YouTube Data API, inbox — TikTok «во входящие». */
+  publish_method?: string;
+  /** Официальный API подключён (есть токен и он не отозван). */
+  oauth_connected?: boolean;
+  /** YouTube — канал токена (UC…, имя); TikTok — open_id и ник. */
+  oauth_remote_id?: string;
+  oauth_remote_name?: string;
+  /** '' — не подключали, ok, revoked — отозван (переподключить), error — последняя попытка не удалась. */
+  oauth_state?: string;
+  oauth_reason?: string;
+  oauth_checked_at?: string | null;
+  oauth_connected_at?: string | null;
+  /** YouTube API: помечать ролики как созданные ИИ (containsSyntheticMedia). */
+  ai_label?: boolean;
   updated_at: string;
 }
 

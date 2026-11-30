@@ -228,6 +228,10 @@ function JobDetail({ jobId }: { jobId: string }) {
                       <a href={t.remote_url} target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>
                         открыть ↗
                       </a>
+                    ) : inboxNote(t.response_json) ? (
+                      <span className="muted" title={inboxNote(t.response_json)}>
+                        📥 во входящих TikTok
+                      </span>
                     ) : (
                       "—"
                     )}
@@ -340,4 +344,15 @@ export function PublicationsPage({ embedded }: { embedded?: boolean } = {}) {
       )}
     </>
   );
+}
+
+/** TikTok «во входящие» (app/providers/tiktok_inbox.py): ссылки нет — черновик ждёт публикации в приложении. */
+function inboxNote(responseJson: string | undefined): string {
+  if (!responseJson) return "";
+  try {
+    const data = JSON.parse(responseJson) as { inbox?: boolean; note?: string };
+    return data.inbox ? data.note || "черновик во входящих TikTok" : "";
+  } catch {
+    return "";
+  }
 }

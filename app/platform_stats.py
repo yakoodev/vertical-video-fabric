@@ -126,6 +126,10 @@ def _fetch_one(store: Any, target: dict, ig_clients: dict) -> dict:
     from app.account_session import AccountProxyMissing
 
     platform = platform_of_url(target.get("remote_url") or "")
+    if platform == "youtube":
+        stats = _youtube_api_stats(store, target)
+        if stats is not None:
+            return stats
     try:
         proxy = store.get_account_proxy_url(int(target["account_id"])) if platform else ""
     except AccountProxyMissing as exc:
@@ -148,6 +152,21 @@ def _fetch_one(store: Any, target: dict, ig_clients: dict) -> dict:
             raise StatsSkipped(str(client))
         return instagram.media_stats(client, str(target.get("remote_id") or ""), target.get("remote_url") or "")
     raise StatsSkipped("площадка не поддерживается — статистики нет")
+
+
+def _youtube_api_stats(store: Any, target: dict) -> dict | None:
+    """Канал подключён к YouTube API (app/official_api.py) — числа из Data API + удержание из Analytics API.
+    Не подключён или API не ответил — None: дальше прежний путь (yt-dlp)."""
+    try:
+        account = store.get_account(int(target["account_id"]))
+        if not account.get("oauth_connected") or not target.get("remote_id"):
+            return None
+        from app.providers import youtube_api
+
+        return youtube_api.fetch_stats(store, int(target["account_id"]), str(target["remote_id"]),
+                                       published=str(target.get("finished_at") or ""))
+    except Exception:  # noqa: BLE001 - запасной путь возьмёт yt-dlp
+        return None
 
 
 def _parse_time(text: str | None) -> datetime | None:
