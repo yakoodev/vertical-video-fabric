@@ -50,6 +50,8 @@ get_clip → render.format и render.frame (9:16 — 1080×1920, 1:1 — 1080×1
 16:9 — 1920×1080); px слоёв — опорные кадра разметки render.layers_format (render.layers_ref).
 Формат выбирает владелец (set_format — только по его просьбе).
 Слои: add_layers / update_layer / remove_layers, наезды: set_camera (заменяет все ключи).
+Решения владельца — get_clip → human: agent_locked (слой/дорожку не трогать — отказ), human_pinned (свойства, что он
+поставил руками, сервис вернёт как были — меняй остальное, ответ инструмента human_kept).
 Справка по слоям: get_motion_reference(format?); полный контракт — docs/motion/spec.md.
 3D/2D-анимация кодом — слой scene: get_scene_reference → preview_scene_frame(scene, t) → add_layers
 (docs/motion/scene-engine.md).

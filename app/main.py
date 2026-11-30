@@ -332,6 +332,10 @@ from app.clip_edit_api import build_clip_edit_router  # noqa: E402
 
 app.include_router(build_clip_edit_router(AuthDep, lambda: store))
 
+from app.human_edits_api import build_human_edits_router  # noqa: E402
+
+app.include_router(build_human_edits_router(AuthDep, lambda: store))
+
 from app.subtitles_api import build_subtitles_router  # noqa: E402
 
 app.include_router(build_subtitles_router(AuthDep, lambda: store))

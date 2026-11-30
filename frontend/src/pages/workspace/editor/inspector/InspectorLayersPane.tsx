@@ -9,6 +9,9 @@ import { formatDuration } from "@/components/ui";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
 import { addComposerRef } from "@/lib/agentPointers";
 import "@/styles/agent-pointers.css";
+import { layerAgentLocked } from "@/api/agentGuard";
+import { LayerAgentGuard } from "@/pages/workspace/motion/LayerAgentGuard";
+import { useAgentGuard } from "@/pages/workspace/editor/useAgentGuard";
 
 /** Путь в шапке инспектора: Клип › Дорожка N › слой; клик по «Клип» снимает выделение. */
 function LayerCrumbs({ session, layer }: { session: DraftsEditorSession; layer: Layer }) {
@@ -51,8 +54,18 @@ export function InspectorLayersPane({ session }: { session: DraftsEditorSession 
     tlSelected, setTlSelected, inserts, setInserts, layers, setLayers, camera, setCamera, layersFmt, setPickingPoint,
     source, clipTimeNow, seekClipTime, clipTimeExact, selectedLayerId, captionWords, clipDuration, inspActive,
   } = session;
+  const agentGuard = useAgentGuard(activePlan?.id);
+  const selectedLayer = selectedLayerId ? layers.find((l) => l.id === selectedLayerId) : undefined;
   return (
     <div className="insp-pane" hidden={inspActive !== "layers"} role="tabpanel" aria-label="Слои">
+      {selectedLayer && activePlan ? (
+        <LayerAgentGuard
+          layer={selectedLayer}
+          guard={agentGuard.guard}
+          onLock={(locked) => void agentGuard.setLock({ layer_id: selectedLayer.id }, locked)}
+          onUnpin={(paths) => void agentGuard.unpin(selectedLayer.id, paths)}
+        />
+      ) : null}
       {selectedLayerId && layers.find((l) => l.id === selectedLayerId) ? (
         <LayerCrumbs session={session} layer={layers.find((l) => l.id === selectedLayerId)!} />
       ) : (
@@ -110,7 +123,10 @@ export function InspectorLayersPane({ session }: { session: DraftsEditorSession 
                 >
                   <span className="ed-layer-ico">{layerIcon(l)}</span>
                   <span className="ed-layer-name">{layerTitle(l)}</span>
-                  <span className="mono muted ed-layer-time">{formatDuration(l.start)}</span>
+                  <span className="mono muted ed-layer-time">
+                    {layerAgentLocked(agentGuard.guard, l) ? <span title="Заперт для агентов">🔒 </span> : null}
+                    {formatDuration(l.start)}
+                  </span>
                   <button
                     type="button"
                     className="btn ghost sm"

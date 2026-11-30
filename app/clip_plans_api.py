@@ -19,6 +19,7 @@ from app.auth import is_agent_request
 from app.clip_history import redo as redo_clip, redo_depth, save_with_snapshot, snapshot as snapshot_clip, undo as undo_clip
 from app.clip_settings import settings_to_render_kwargs
 from app.clip_spec import apply_spec, export_spec, json_schema as clip_spec_json_schema, SpecError, validate_spec
+from app.human_edits import acting_as, AGENT, AgentLockError, HUMAN
 from app.settings import settings
 from app.storyboard import plan_thumb
 from app.timeline_export import write_timeline
@@ -368,10 +369,14 @@ def build_clip_plans_router(
         tags=["Clip file"],
         summary="Validate the whole clip file, then apply it (all-or-nothing)",
     )
-    def api_put_clip_spec(clip_plan_id: int, spec: Annotated[dict, Body()], _auth: auth_dep) -> dict:
+    def api_put_clip_spec(clip_plan_id: int, spec: Annotated[dict, Body()], request: Request, _auth: auth_dep) -> dict:
         try:
             snapshot_clip(get_store(), clip_plan_id, "правка клип-файла")
-            fresh, changes = apply_spec(get_store(), clip_plan_id, spec)
+            # Владелец в браузере — его правки закрепляются; агент с токеном — упирается в замки (app/human_edits.py).
+            with acting_as(AGENT if is_agent_request(request) else HUMAN):
+                fresh, changes = apply_spec(get_store(), clip_plan_id, spec)
+        except AgentLockError as exc:
+            raise HTTPException(status_code=423, detail={"problems": exc.problems}) from exc
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except SpecError as exc:
@@ -562,10 +567,16 @@ def build_clip_plans_router(
         summary="Save one clip's own render settings (subs, banner, music, transitions…)",
     )
     def api_set_clip_plan_render_settings(
-        clip_plan_id: int, payload: ClipPlanRenderSettingsPayload, _auth: auth_dep
+        clip_plan_id: int, payload: ClipPlanRenderSettingsPayload, request: Request, _auth: auth_dep
     ) -> dict:
         try:
             settings_in = dict(payload.settings)
+            for key in ("overrides", "locks"):
+                if key not in settings_in:
+                    # Правки и замки человека (app/human_edits.py) панель не шлёт — сохранённые остаются.
+                    current = get_store().get_clip_plan(clip_plan_id, include_segments=False).get("render_settings") or {}
+                    if key in current:
+                        settings_in[key] = current[key]
             if "cuts" not in settings_in:
                 # Редактор, который ещё не знает о вырезах, не должен стирать их
                 # автосохранением: нет ключа — остаются сохранённые. [] — убрать все.
@@ -614,9 +625,12 @@ def build_clip_plans_router(
                 if "format" not in settings_in and "aspect" not in settings_in:
                     settings_in["format"] = current.get("format") or current.get("aspect")
                 settings_in.setdefault("layers_format", current.get("layers_format"))
-            return save_with_snapshot(
-                get_store(), clip_plan_id, "настройки клипа", lambda: get_store().set_clip_plan_render_settings(clip_plan_id, settings_in)
-            )
+            with acting_as(AGENT if is_agent_request(request) else HUMAN):
+                return save_with_snapshot(
+                    get_store(), clip_plan_id, "настройки клипа", lambda: get_store().set_clip_plan_render_settings(clip_plan_id, settings_in)
+                )
+        except AgentLockError as exc:
+            raise HTTPException(status_code=423, detail="; ".join(exc.problems)) from exc
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
 
