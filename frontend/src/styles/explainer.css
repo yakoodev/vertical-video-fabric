@@ -74,3 +74,26 @@
   .expl-filter { max-width: none; }
 }
 .expl-mascot-form > .muted, .expl-mascot-form .series-row > .muted { font-size: 12.5px; }
+
+/* Согласование по шагам (pages/ExplainerGates.tsx) */
+.expl-gates { display: grid; gap: 8px; padding: 8px; border: 1px solid var(--hairline); border-radius: var(--r-sm); }
+.expl-gates-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.expl-gate-step { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-items: center; text-align: left;
+  padding: 6px 8px; border: 1px solid var(--hairline); border-radius: var(--r-sm); background: none; color: inherit; font: inherit; cursor: pointer; }
+.expl-gate-step.on { border-color: var(--accent); }
+.expl-gate-n { grid-row: span 2; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px;
+  background: var(--surface); }
+.expl-gate-name { font-size: 12.5px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.expl-gate-state { font-size: 11.5px; color: var(--text-dim); }
+.expl-gate-step.ok .expl-gate-n { background: var(--ok, #3fb950); color: #fff; }
+.expl-gate-step.warn .expl-gate-state { color: var(--warn); }
+.expl-gate-step.bad .expl-gate-state { color: var(--bad, #f85149); }
+.expl-gate-body { display: grid; gap: 8px; font-size: 13px; }
+.expl-gate-hint { margin: 0; font-size: 12.5px; }
+.expl-gate-content { display: grid; gap: 6px; }
+.expl-gate-content p { margin: 0; }
+.expl-gate-actions { display: grid; gap: 6px; }
+.expl-board { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 12.5px; }
+.expl-board li span + span { margin-left: 6px; }
+.expl-sources a { color: var(--accent); }
+@media (max-width: 640px) { .expl-gates-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

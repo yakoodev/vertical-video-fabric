@@ -50,7 +50,7 @@ def _video_brief(store: Any, video_id: int) -> dict:
     out = {k: video.get(k) for k in ("id", "status", "status_label", "topic", "title", "duration_target", "tone",
                                      "mascot_id", "project_id", "approval_id", "clip_id", "editor_url",
                                      "estimate_rub", "error", "notes")}
-    # Голос, субтитры, деньги, чего нет. summary — готовая правда для владельца.
+    # Голос, субтитры, деньги, чего нет, согласование (gates). summary — готовая правда для владельца.
     out.update(X.facts(store, video_id, video))
     script = video.get("script") or {}
     if script:
@@ -256,7 +256,9 @@ def tools() -> list[Tool]:
              "ждёт «Разрешить») → сборка холст-клипа: субтитры по распознанной речи, клип ложится в проект маскота. "
              "Что вышло — поля voice, captions, spent_rub, skipped, summary в explainer_status; говори владельцу "
              "только это. Свой текст вместо Gemini — hook, intro, points [{title, body}], cta (или text). "
-             "render=true — после сборки рендер, обложки и заголовок. wait=true — вести шаги сразу в этом "
+             "Согласование владельца (новые ролики): тема и ресерч → текст до озвучки → раскадровка → готовый ролик, на "
+             "каждом шаге ролик стоит до «Одобрить» — explainer_gates (что ждём), explainer_set_research, "
+             "explainer_mark_claims. render=true — после сборки рендер, обложки и заголовок. wait=true — вести шаги сразу в этом "
              "вызове (до карточки/сборки). / Make an explainer short from a topic.",
              _obj({"mascot_id": {"type": "integer"}, "topic": {"type": "string"}, "duration": {"type": "number"},
                    "tone": {"type": "string"}, "title": {"type": "string"}, "hook": {"type": "string"},
@@ -472,13 +474,16 @@ _TOOLS: list[Tool] | None = None
 def all_tools() -> list[Tool]:
     global _TOOLS
     if _TOOLS is None:
-        _TOOLS = tools() + channel_tools()
+        from app.explainer_gate_tools import tools as gate_tools  # согласование и проверка по главам
+
+        _TOOLS = tools() + gate_tools() + channel_tools()
     return _TOOLS
 
 
 TOOL_NAMES = ("explainer_overview", "explainer_save_mascot", "explainer_generate_sheet", "explainer_add_pose",
               "explainer_update_pose", "explainer_delete_pose", "explainer_regenerate_pose", "explainer_create",
               "explainer_status", "explainer_set_script", "explainer_update_beats", "explainer_continue",
-              "explainer_cancel", "explainer_import_pilot", "explainer_channel_setup", "explainer_channel_status",
+              "explainer_cancel", "explainer_import_pilot", "explainer_gates", "explainer_set_research",
+              "explainer_mark_claims", "explainer_chapter_qc", "explainer_channel_setup", "explainer_channel_status",
               "explainer_channel_add_topics", "explainer_channel_propose_topics", "explainer_channel_topic",
               "explainer_channel_run")

@@ -51,6 +51,8 @@ os.environ.setdefault("WORDLIST_DOWNLOAD", "0")
 os.environ.setdefault("FEED_PREVIEW_WORKER", "0")
 # Референсы проектов скачиваются и разбираются фоном — в тестах зовут references.process_pending сами.
 os.environ.setdefault("REFERENCES_WORKER", "0")
+# Согласование объяснялок по 4 шагам (app/explainer_gates.py) — в тестах только явно (options.gates / settings).
+os.environ.setdefault("EXPLAINER_GATES", "0")
 
 
 @pytest.fixture(autouse=True, scope="session")

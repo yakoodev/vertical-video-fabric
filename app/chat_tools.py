@@ -112,7 +112,8 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "explainer_overview", "explainer_save_mascot", "explainer_generate_sheet", "explainer_add_pose",
         "explainer_update_pose", "explainer_delete_pose", "explainer_regenerate_pose", "explainer_create",
         "explainer_status", "explainer_set_script", "explainer_update_beats", "explainer_continue",
-        "explainer_cancel", "explainer_import_pilot", "explainer_channel_setup", "explainer_channel_status",
+        "explainer_cancel", "explainer_import_pilot", "explainer_gates", "explainer_set_research",
+        "explainer_mark_claims", "explainer_chapter_qc", "explainer_channel_setup", "explainer_channel_status",
         "explainer_channel_add_topics", "explainer_channel_propose_topics", "explainer_channel_topic",
         "explainer_channel_run", "tts_preview")),
     "stories": ("истории: мир, актёры, локации, библиотека сцен, эпизод «завязка → клип», карточка на новые сцены", (

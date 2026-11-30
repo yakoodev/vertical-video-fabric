@@ -43,6 +43,7 @@ from app import aivideo_gen as G
 from app import autopilot as A
 from app import clip_groups as CG
 from app import explainer as E
+from app import explainer_gates as GT
 from app import projects as P
 from app import word_fixes as WF
 from app.settings import settings
@@ -133,6 +134,9 @@ SCRIPT_RULES = """\
 и термины — по-русски словами («быстрый сон», а не REM; «телефон», а не iPhone) — озвучка читает латиницу
 по-английски, владельцу это режет слух. Ничего не выдумывай про
 здоровье и деньги без меры: только общеизвестные безопасные советы, без обещаний сумм и дозировок.
+Есть research — ресерч, одобренный владельцем: числа, время, проценты и термины бери ТОЛЬКО оттуда (без
+своих), а в claims на каждое такое место — text (кусок твоего текста ровно как написан, с числом или термином) и
+source (id источника из research.sources).
 Соблюдай правила владельца (owner_rules) и тон (tone). Есть niche — держись ниши канала; angle — подход
 к теме; owner_feedback — что владелец просил переделать в прошлой версии ролика: исправь именно это.
 title — название ролика до 60 символов.
@@ -734,6 +738,11 @@ def facts(store: Any, video_id: int, video: dict | None = None) -> dict:
                      f"{float(video.get('estimate_rub') or 0.0):.2f} ₽.")
     else:
         parts.append(f"В работе: {video['status_label']}. Клипа ещё нет.")
+    gates = None
+    if GT.is_gated(video):
+        gates = GT.brief(GT.view(store, int(video["id"]), video))
+        if gates["waiting_for"] and status not in ("failed", "cancelled"):
+            parts.append(f"Согласование: {gates['next']}.")
     if to_draw:
         parts.append("Нужно нарисовать позы: " + ", ".join(f"«{t}»" for t in to_draw) + ".")
     fixes = timeline.get("subtitle_fixes") if status == "done" else None
@@ -755,7 +764,8 @@ def facts(store: Any, video_id: int, video: dict | None = None) -> dict:
     if skipped:
         parts.append("Не сделано: " + "; ".join(skipped) + ".")
     return {"voice": voice, "captions": captions, "dry_run": E.is_dry(video), "spent_rub": spent,
-            "spent_estimated_rub": money["estimated_rub"], "poses_to_draw": to_draw, "skipped": skipped, "subtitle_fixes": fixes, "summary": " ".join(parts)}
+            "spent_estimated_rub": money["estimated_rub"], "poses_to_draw": to_draw, "skipped": skipped, "subtitle_fixes": fixes,
+            **({"gates": gates} if gates else {}), "summary": " ".join(parts)}
 
 
 def finish_publish(store: Any, video_id: int, clip_id: int, cover: bool = True) -> dict:
@@ -764,7 +774,14 @@ def finish_publish(store: Any, video_id: int, clip_id: int, cover: bool = True) 
     from app.render import ClipRenderService
 
     out: dict[str, Any] = {}
-    notes = list(E.get_video(store, video_id).get("notes") or [])
+    video = E.get_video(store, video_id)
+    notes = list(video.get("notes") or [])
+    if GT.is_gated(video):
+        check = GT.sources_check(store, video)
+        if not check["ok"]:  # на экране число без источника — рендер не делаем (app/explainer_sources.py)
+            notes.append("рендер не сделан: " + check["summary"])
+            E.update_video(store, video_id, notes=notes)
+            return {"render": {"status": "skipped", "reason": check["summary"]}}
     try:
         clip = ClipRenderService(store).render_clip_plan(clip_id)
         out["render"] = {"clip": clip.get("id"), "status": clip.get("status")}
@@ -832,11 +849,25 @@ def _advance(store: Any, video_id: int, client: Any = None, max_steps: int = 8) 
             video = E.get_video(store, video_id, full=False)
             status = video["status"]
             try:
+                # Согласование владельца (app/explainer_gates.py): без «Одобрить» шаг не идёт — ни сценарий без
+                # ресерча, ни подбор поз без текста, ни озвучка и позы без раскадровки.
                 if status == "new":
+                    if GT.hold(store, video_id, "research"):
+                        break
                     write_script(store, video_id, client=client)
                 elif status == "scripted":
+                    feedback = GT.feedback_for_rewrite(store, video_id)
+                    if feedback:  # текст Gemini, владелец попросил правки — переписать с его словами
+                        options = {**(E.get_video(store, video_id, full=False).get("options") or {}),
+                                   "owner_feedback": feedback}
+                        E.set_status(store, video_id, "new", ("scripted",), options=options)
+                        continue
+                    if GT.hold(store, video_id, "script"):
+                        break
                     plan_beats(store, video_id, client=client)
                 elif status == "planned":
+                    if GT.hold(store, video_id, "storyboard"):
+                        break
                     if request_generation(store, video_id)["status"] in ("awaiting_approval", "failed"):
                         break
                 elif status in ("awaiting_approval", "generating"):
@@ -844,6 +875,10 @@ def _advance(store: Any, video_id: int, client: Any = None, max_steps: int = 8) 
                         break
                 elif status == "assembling":
                     assemble(store, video_id)
+                    try:  # «Готовый ролик» — владельцу, когда проверка по главам закончится; сбой тут ролик не роняет
+                        GT.sync(store, video_id)
+                    except Exception as exc:  # noqa: BLE001
+                        _log.warning("explainer %s: gates sync after assembly failed: %s", video_id, exc)
                 else:
                     break
             except Exception as exc:  # noqa: BLE001 - шаг упал: ролик ждёт правки
@@ -949,6 +984,10 @@ class ExplainerWorker:
         for row in rows:
             advance(self.store, int(row["id"]))
             done.append(int(row["id"]))
+        try:
+            GT.sync_done(self.store)
+        except Exception as exc:  # noqa: BLE001 - фон не умирает
+            _log.warning("explainer gates sync failed: %s", exc)
         return done
 
     def _run(self, stop: threading.Event, wake: threading.Event) -> None:

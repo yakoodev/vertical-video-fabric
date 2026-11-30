@@ -4,7 +4,8 @@
 прогон; ``critique_render`` — то же через Gemini): получает только рендер, бриф и референсы, сам режет листы
 кадров, меряет громкость (``check_render``) и пишет круг сюда. Порядок — ``docs/playbooks/gauntlet.md``.
 
-Круг: ``{round, at, reviewer, render_clip_id, verdict, items, note}``. Пункт: ``{id, finding, severity P0|P1|P2,
+Круг: ``{round, at, reviewer, render_clip_id, verdict, items, note, chapter?}`` (``chapter`` — глава объяснялки,
+номер круга тогда — внутри главы). Пункт: ``{id, finding, severity P0|P1|P2,
 t, status fixed|partial|not_fixed, regression}`` — первый круг пишет найденное (``not_fixed``), следующий
 отмечает прошлые пункты и добавляет новые; ``regression: true`` — сломалось правкой прошлого круга. Больше
 ``MAX_ROUNDS`` кругов — сигнал: нести владельцу как есть, с остатком.
@@ -90,8 +91,9 @@ def normalize_item(raw: Any, index: int) -> dict:
 
 
 def add_round(clip_plan_id: int, *, items: Any, verdict: Any = None, reviewer: Any = None, brief: Any = None,
-              render_clip_id: Any = None, note: Any = None, measures: Any = None) -> dict:
-    """Дописать круг → {round, entry, rounds, warning?}. Пункты без статуса — ``not_fixed`` (открытые)."""
+              render_clip_id: Any = None, note: Any = None, measures: Any = None, chapter: Any = None) -> dict:
+    """Дописать круг → {round, entry, rounds, warning?}. Пункты без статуса — ``not_fixed`` (открытые).
+    ``chapter`` — глава объяснялки (app/explainer_qc.py): круги считаются по главе, своя тройка на главу."""
     if not isinstance(items, list) or not items:
         raise GauntletError("items — непустой список пунктов {finding, severity P0|P1|P2, status, t, regression}")
     if len(items) > MAX_ITEMS:
@@ -106,8 +108,12 @@ def add_round(clip_plan_id: int, *, items: Any, verdict: Any = None, reviewer: A
     data = load(clip_plan_id)
     if brief:
         data["brief"] = _text(brief, 3000)
-    entry = {"round": len(data["rounds"]) + 1, "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+    chapter = _text(chapter, 40) or None
+    entry = {"round": sum(1 for r in data["rounds"] if (r.get("chapter") or None) == chapter) + 1,
+             "at": time.strftime("%Y-%m-%d %H:%M:%S"),
              "reviewer": _text(reviewer or "проверяющий", 80), "verdict": verdict, "items": normalized}
+    if chapter:
+        entry["chapter"] = chapter
     try:
         if render_clip_id not in (None, ""):
             entry["render_clip_id"] = int(render_clip_id)
@@ -122,8 +128,8 @@ def add_round(clip_plan_id: int, *, items: Any, verdict: Any = None, reviewer: A
     log_path(clip_plan_id).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     out = {"round": entry["round"], "entry": entry, **table(clip_plan_id, data)}
     if entry["round"] > MAX_ROUNDS:
-        out["warning"] = (f"это круг {entry['round']} — больше {MAX_ROUNDS}: дальше не крути, неси владельцу как есть "
-                          "и назови, что осталось")
+        out["warning"] = (f"это круг {entry['round']}" + (f" главы {chapter}" if chapter else "")
+                          + f" — больше {MAX_ROUNDS}: дальше не крути, неси владельцу как есть и назови, что осталось")
     return out
 
 
@@ -133,7 +139,8 @@ def table(clip_plan_id: int, data: dict | None = None) -> dict:
     rows = []
     for entry in data["rounds"]:
         for item in entry.get("items") or []:
-            rows.append({"round": entry.get("round"), "id": item.get("id"), "finding": item.get("finding"),
+            rows.append({"round": entry.get("round"), "chapter": entry.get("chapter"), "id": item.get("id"),
+                         "finding": item.get("finding"),
                          "severity": item.get("severity"), "status": item.get("status"),
                          "status_label": STATUS_LABELS.get(item.get("status"), item.get("status")),
                          "regression": bool(item.get("regression")), "t": item.get("t")})
@@ -142,12 +149,14 @@ def table(clip_plan_id: int, data: dict | None = None) -> dict:
     if last:
         items = last.get("items") or []
         open_items = [i for i in items if i.get("status") != "fixed"]
-        summary = {"round": last.get("round"), "verdict": last.get("verdict"), "reviewer": last.get("reviewer"),
+        summary = {"round": last.get("round"), "chapter": last.get("chapter"), "verdict": last.get("verdict"),
+                   "reviewer": last.get("reviewer"),
                    "open": len(open_items), "open_p0": sum(1 for i in open_items if i.get("severity") == "P0"),
                    "open_p1": sum(1 for i in open_items if i.get("severity") == "P1"),
                    "regressions": sum(1 for i in items if i.get("regression")),
                    "fixed": sum(1 for i in items if i.get("status") == "fixed")}
-    lines = [f"круг {r['round']} · {r['severity']} · {r['status_label']}" + (" · регрессия" if r["regression"] else "")
+    lines = [(f"глава {r['chapter']} · " if r.get("chapter") else "")
+             + f"круг {r['round']} · {r['severity']} · {r['status_label']}" + (" · регрессия" if r["regression"] else "")
              + (f" · t={r['t']}" if r.get("t") else "") + f" · {r['finding']}" for r in rows]
     return {"clip_id": int(clip_plan_id), "brief": data.get("brief") or "", "rounds": data["rounds"], "rows": rows,
             "lines": lines, "summary": summary, "max_rounds": MAX_ROUNDS}

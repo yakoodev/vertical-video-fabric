@@ -626,8 +626,10 @@ def start_video(store: Any, topic_id: int, client: Any = None, run: bool = False
     channel = get_channel(store, int(topic["project_id"]))
     mascot = channel_mascot(store, channel)
     cfg = channel["config"]
+    # Согласование по шагам (app/explainer_gates.py) у канала своё: тему владелец берёт карточкой, готовый ролик —
+    # карточкой публикации; промежуточных остановок у канала нет.
     options = {"render": True, "cover": True, "channel_project_id": int(topic["project_id"]),
-               "channel_topic_id": int(topic_id)}
+               "channel_topic_id": int(topic_id), "gates": False}
     for key, value in (("niche", channel["niche"]), ("angle", topic["angle"]), ("owner_feedback", topic["feedback"])):
         if value:
             options[key] = value

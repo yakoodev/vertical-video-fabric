@@ -11,6 +11,8 @@
   ``GET/DELETE /api/explainer/videos/{vid}``, ``POST …/continue`` {reassemble?}, ``POST …/cancel``,
   ``PATCH …/beats`` {beats}, ``PUT …/script`` {hook, intro, points, cta | text}
 * ``POST /api/projects/{id}/explainer/import-pilot`` — маскот «Ух» и позы пилота
+* согласование: ``GET /api/explainer/videos/{vid}/gates``, ``POST …/gates/{gate}/decide`` {action approve|changes,
+  comment} (владелец), ``POST …/gates/mode`` {on}, ``PUT …/research``, ``PUT …/claims``; ``GET …/chapters`` — главы
 
 Решение по карточке — общая ручка ИИ-видео ``POST /api/ai-video/approvals/{aid}/decide``.
 """
@@ -25,7 +27,9 @@ from fastapi import APIRouter, Body, File, Form, HTTPException, UploadFile
 
 from app import aivideo_gen as G
 from app import explainer as E
+from app import explainer_gates as GT
 from app import explainer_gen as X
+from app import explainer_qc as Q
 
 
 def build_explainer_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRouter:
@@ -129,7 +133,7 @@ def build_explainer_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRo
     @router.post("/api/explainer/mascots/{mascot_id}/videos", summary="Новый ролик «тема → клип»")
     def api_video_create(mascot_id: int, _auth: auth_dep, payload: dict = Body(...)) -> dict:
         # dry_run — явная просьба о черновике: тон вместо голоса, заглушки вместо поз, клип с пометкой.
-        options = {k: payload[k] for k in ("render", "cover", "music_track_id", "dry_run")
+        options = {k: payload[k] for k in ("render", "cover", "music_track_id", "dry_run", "gates")
                    if payload.get(k) is not None}
         return call(X.create, mascot_id, str(payload.get("topic") or ""), payload.get("duration") or 45,
                     str(payload.get("tone") or ""), None, options, "ui")
@@ -174,6 +178,39 @@ def build_explainer_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRo
         out = call(X.set_script, video_id, data, "owner")
         X.kick()
         return out
+
+    # --- согласование (app/explainer_gates.py) и проверка по главам (app/explainer_qc.py) ---------------- #
+
+    @router.get("/api/explainer/videos/{video_id}/gates", summary="Согласование ролика: 4 шага владельца")
+    def api_video_gates(video_id: int, _auth: auth_dep) -> dict:
+        return call(GT.sync, video_id)
+
+    @router.post("/api/explainer/videos/{video_id}/gates/{gate}/decide", summary="Решение владельца по шагу")
+    def api_video_gate_decide(video_id: int, gate: str, _auth: auth_dep, payload: dict = Body(...)) -> dict:
+        return call(GT.decide, video_id, gate, str(payload.get("action") or ""), str(payload.get("comment") or ""), "ui")
+
+    @router.post("/api/explainer/videos/{video_id}/gates/mode", summary="Согласование по шагам: включить/выключить")
+    def api_video_gates_mode(video_id: int, _auth: auth_dep, payload: dict = Body(...)) -> dict:
+        video = call(E.get_video, video_id)
+        call(E.update_video, video_id, options={**(video.get("options") or {}), "gates": bool(payload.get("on"))})
+        X.kick()
+        return call(GT.sync, video_id)
+
+    @router.put("/api/explainer/videos/{video_id}/research", summary="Ресерч ролика (бриф, выжимка, источники)")
+    def api_video_research(video_id: int, _auth: auth_dep, payload: dict = Body(...)) -> dict:
+        out = call(GT.set_research, video_id, payload, "ui")
+        X.kick()
+        return out
+
+    @router.put("/api/explainer/videos/{video_id}/claims", summary="Числа и термины → источники")
+    def api_video_claims(video_id: int, _auth: auth_dep, payload: dict = Body(...)) -> dict:
+        out = call(GT.set_claims, video_id, payload, "ui", bool(payload.get("merge")))
+        X.kick()
+        return out
+
+    @router.get("/api/explainer/videos/{video_id}/chapters", summary="Проверка по главам")
+    def api_video_chapters(video_id: int, _auth: auth_dep, lint: bool = False) -> dict:
+        return call(Q.qc, video_id, lint=lint)
 
     @router.post("/api/projects/{project_id}/explainer/import-pilot", summary="Импорт пилота «Ух»")
     def api_import_pilot(project_id: int, _auth: auth_dep) -> dict:

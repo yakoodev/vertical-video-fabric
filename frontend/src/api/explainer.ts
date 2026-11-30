@@ -110,7 +110,7 @@ export interface ExplainerVideo {
   estimate_rub: number;
   error: string;
   notes: string[];
-  options: { render?: boolean; dry_run?: boolean };
+  options: { render?: boolean; dry_run?: boolean; gates?: boolean };
   /** Черновик: вместо голоса тон, вместо новых поз заглушки. */
   dry_run: boolean;
   voice_used: VoiceInfo | null;
@@ -132,6 +132,84 @@ export interface ExplainerOverview {
   approvals: (StageCard & { group?: string })[];
   pilot_dir_ready: boolean;
 }
+
+// Согласование владельца по 4 шагам (app/explainer_gates.py) и проверка по главам (app/explainer_qc.py).
+export type GateId = "research" | "script" | "storyboard" | "final";
+export type GateState = "blocked" | "missing" | "sources" | "qc" | "ready" | "pending" | "changes" | "approved";
+
+export interface ResearchSource {
+  id: string;
+  title: string;
+  url: string;
+  note?: string;
+}
+
+export interface SourceIssue {
+  kind: string;
+  where: string;
+  text: string;
+  message: string;
+  context?: string;
+  fix?: string;
+}
+
+export interface SourcesCheck {
+  ok: boolean;
+  summary: string;
+  issues: SourceIssue[];
+  warnings: string[];
+  covered: { text: string; claim: string; source?: string; title?: string; url?: string; exempt?: string }[];
+  numbers: number;
+  sources: number;
+  unused_sources: string[];
+}
+
+export interface StoryboardBeat {
+  i: number;
+  text: string;
+  pose_id: number;
+  pose_title: string;
+  pose_description: string;
+  badge: string;
+  chip: string;
+}
+
+export interface GateView {
+  gate: GateId;
+  label: string;
+  state: GateState;
+  state_label: string;
+  comment: string;
+  decided_by: string;
+  decided_at: string | null;
+  approval_id: number | null;
+  note?: string;
+  // research: {topic, brief, summary, sources, facts}; script: {title, text, claims, terms, exempt};
+  // storyboard: StoryboardBeat[]; final: {clip_id, duration, render_clip_id}
+  content: unknown;
+}
+
+export interface ChapterQcBrief {
+  key: string;
+  label: string;
+  state: "not_checked" | "needs_fix" | "passed" | "exhausted";
+  rounds: number;
+  start: number;
+  end: number;
+}
+
+export interface ExplainerGates {
+  video_id: number;
+  enabled: boolean;
+  gates: GateView[];
+  sources: SourcesCheck;
+  all_approved: boolean;
+  waiting_for: GateId | null;
+  next: string;
+  qc?: { chapters: ChapterQcBrief[]; complete: boolean; done: number; total: number; label: string; next: string | null };
+}
+
+export const explGatesKey = (videoId: number) => ["explainer", "video", String(videoId), "gates"] as const;
 
 export const TONES = ["дружелюбно", "энергично", "с юмором", "серьёзно", "спокойно"];
 export const ACTIVE: VideoStatus[] = ["new", "scripted", "planned", "awaiting_approval", "generating", "assembling"];
@@ -168,12 +246,16 @@ export const explApi = {
   deletePose: (id: number) => api.del(`/api/explainer/poses/${id}`),
   regeneratePose: (id: number, description?: string) =>
     api.post<{ status: string; note?: string }>(`/api/explainer/poses/${id}/regenerate`, { description }),
-  createVideo: (mascotId: number, body: { topic: string; duration: number; tone: string; render?: boolean }) =>
+  createVideo: (mascotId: number, body: { topic: string; duration: number; tone: string; render?: boolean; gates?: boolean }) =>
     api.post<ExplainerVideo>(`/api/explainer/mascots/${mascotId}/videos`, body),
   video: (id: number) => api.get<ExplainerVideo>(`/api/explainer/videos/${id}`),
   continueVideo: (id: number, reassemble = false) => api.post<ExplainerVideo>(`/api/explainer/videos/${id}/continue`, { reassemble }),
   cancelVideo: (id: number) => api.post<ExplainerVideo>(`/api/explainer/videos/${id}/cancel`),
   deleteVideo: (id: number) => api.del(`/api/explainer/videos/${id}`),
+  gates: (id: number) => api.get<ExplainerGates>(`/api/explainer/videos/${id}/gates`),
+  decideGate: (id: number, gate: GateId, action: "approve" | "changes", comment: string) =>
+    api.post<ExplainerGates>(`/api/explainer/videos/${id}/gates/${gate}/decide`, { action, comment }),
+  gatesMode: (id: number, on: boolean) => api.post<ExplainerGates>(`/api/explainer/videos/${id}/gates/mode`, { on }),
   importPilot: (projectId: number) =>
     api.post<{ added: unknown[]; skipped: string[]; notes: string[]; mascot_id: number }>(`/api/projects/${projectId}/explainer/import-pilot`),
 };
