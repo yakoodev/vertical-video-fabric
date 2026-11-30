@@ -383,6 +383,11 @@ from app.quality_lint_api import build_lint_router  # noqa: E402
 
 app.include_router(build_lint_router(AuthDep, lambda: store))
 
+# 🎞 Проверка готового файла ✗/!/✓ + лист с зонами площадок и круги проверяющего (app/clip_qc.py, app/gauntlet.py).
+from app.clip_qc_api import build_clip_qc_router  # noqa: E402
+
+app.include_router(build_clip_qc_router(AuthDep, lambda: store))
+
 # 🎚 Сведение звука и справочник эффектов (app/audio_mix.py, app/audio_fx.py) — вкладка «Звук» редактора.
 from app.audio_mix_api import build_audio_mix_router  # noqa: E402
 
