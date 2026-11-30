@@ -39,7 +39,7 @@ def test_default_tools_list_is_the_slim_core(monkeypatch):
     assert len(catalog) > 150
     assert listed[:2] == list(mcp_catalog.META_NAMES)
     assert listed[2:] == [n for n in mcp_catalog.MCP_CORE_TOOLS if n in {t["name"] for t in catalog}]
-    assert 12 <= len(listed) - len(mcp_catalog.META_NAMES) <= 17
+    assert 12 <= len(listed) - len(mcp_catalog.META_NAMES) <= 20
     assert len(set(listed)) == len(listed)
     # Основа — существующие инструменты (опечатка в списке молча спрятала бы инструмент).
     assert set(mcp_catalog.MCP_CORE_TOOLS) <= {t["name"] for t in catalog}

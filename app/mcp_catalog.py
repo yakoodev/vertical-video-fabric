@@ -37,6 +37,7 @@ MCP_CORE_TOOLS: tuple[str, ...] = (
     "editor_pointers",                                 # на что владелец указывает в монтажке
     "feed_add_version",                                # сдать версию владельцу
     "describe_tool",                                   # полное описание любого инструмента
+    "voice_edit_next", "voice_edit_progress", "voice_edit_done",  # голосовой монтаж через Claude по подписке
 )
 FIND_TOOLS = "find_tools"
 CALL_TOOL = "call_tool"

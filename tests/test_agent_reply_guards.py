@@ -134,7 +134,7 @@ def test_mcp_tools_list_is_complete_with_short_descriptions():
     full = [t["name"] for t in agent_api.mcp_listed_tools(None, "all")]
     assert set(full) == names | own | set(mcp_catalog.META_NAMES) and len(full) == len(set(full))
     slim = [t["name"] for t in agent_api.mcp_listed_tools(None, "core")]
-    assert set(slim) <= set(full) and len(slim) <= 20
+    assert set(slim) <= set(full) and len(slim) <= 23
     assert "describe_tool" in names
     full = {t.name: t.description for t in agent_tools.list_tools(include_discovery=True)}
     for tool in tools:
