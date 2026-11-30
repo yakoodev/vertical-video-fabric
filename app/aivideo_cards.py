@@ -18,6 +18,7 @@ from app.aivideo_budget import (
 from app.aivideo_prompts import _paid, series_video_model, tail_mode, video_model_for, BUSY, build_request
 from app.aivideo_checks import video_qa_flags, continuity_flags
 from app.aivideo_plan import plan_stage
+from app.aivideo_takes import TAKE_FIELDS, takes_notes
 
 CARD_ACTION = "aiv_budget"
 
@@ -73,11 +74,14 @@ def estimate(store: Any, project_id: int, stage: str, script_id: int | None = No
             notes.append(f"{model}: " + ", ".join(VIDEO_MODE_LABELS.get(m, m) for m in modes)
                          + ("" if not caps.get("exclusive") else " (кадры и листы персонажей вместе не шлются — "
                                                                  "у модели это разные режимы)"))
+        notes += takes_notes(planned)  # дубли и запасные дубли — сколько добавляют к сумме
     else:
         # Этап расширения платит тому провайдеру, что записан в его запусках (объяснялка: провайдер проекта none —
         # не заглушки и не подмена голоса, а карточка на настоящую картинку и озвучку).
         charged = [i for i in planned if _paid(i["provider"], i["kind"])] if stage in EXTENSIONS else []
         provider, model = charged[0]["provider"] if charged else style["provider"], style["image_model"]
+        if stage in EXTENSIONS and planned and all(i["kind"] == "video" for i in planned):
+            provider, model = planned[0]["provider"], planned[0]["model"]  # лист из поворота — видеомодель
     if stage == "voice" or (planned and all(i["kind"] == "tts" for i in planned)):
         model = "TTS"
     elif stage in EXTENSIONS and any(i["kind"] == "tts" for i in planned):
@@ -110,6 +114,19 @@ def estimate(store: Any, project_id: int, stage: str, script_id: int | None = No
             vmodel = series_video_model(store, pid, script_id)[0]
             notes.append(f"конечные кадры не заказываю: {vmodel} берёт только стартовый кадр — видео к нарисованному "
                          "концу не приходит; старт продолжения — последний кадр готового видео прошлого плана")
+    plan_checks: list[dict] = []
+    if stage in ("keyframes", "video") and script_id is not None:
+        # Проверка плана ДО оплаты (бесплатно): таблица непрерывности, стороны от камеры и 180°, цвета похожих
+        # персонажей, гигиена промптов, мелкие лица (app/aivideo_continuity.py, app/aivideo_lint.py).
+        from app.aivideo_continuity import plan_check
+        from app.aivideo_options import get_options
+
+        plan_checks = plan_check(store, int(project_id), V.get_script(store, script_id)["shots"],
+                                 get_options(store, project_id), style.get("video_resolution") or "720p")
+        warn = [c for c in plan_checks if c["level"] in ("warn", "error")]
+        if warn:
+            notes.append(f"план до оплаты: {len(warn)} замечаний — " + "; ".join(
+                f"план {c['idx']}: {c['detail']}" for c in warn[:3]) + (" …" if len(warn) > 3 else ""))
     note = (f"{STAGE_LABELS[stage]}: {len(planned)} шт. ≈ {total:.2f} ₽"
             + (f" ({model}, цены от {PRICE_CHECKED}: "
                + ", ".join(sorted({i['price_note'] for i in planned if _paid(i['provider'], i['kind'])})) + ")"
@@ -124,7 +141,7 @@ def estimate(store: Any, project_id: int, stage: str, script_id: int | None = No
            "items": planned, "count": len(planned), "total_rub": total, "paid": paid, "blocked": blocked,
            "notes": notes, "continuity": continuity_flags(store, script_id) if script_id is not None else [],
            "provider": provider, "model": model, "problems": problems, "busy": busy_jobs, "replaces": replaces,
-           "budget": budget_view(store, project_id, script_id), "note": note, **extra}
+           "budget": budget_view(store, project_id, script_id), "note": note, "plan_check": plan_checks, **extra}
     if stage == "video" and script_id is not None:
         out["video_qa"] = video_qa_flags(store, script_id)
     return out
@@ -168,6 +185,8 @@ def _insert_job(store: Any, project_id: int, item: dict, status: str, approval_i
               "seconds": item.get("seconds"),
               "start": item.get("start"), "mode": item.get("mode"), "group": item.get("group"),
               **({"dialog": item["dialog"], "hero_voice": item.get("hero_voice")} if item.get("dialog") else {}),
+              # Дубли, версия промпта, заметка пересъёмки (app/aivideo_takes.py, app/aivideo_options.py).
+              **{k: item[k] for k in TAKE_FIELDS if item.get(k) not in (None, "", False)},
               # 3D-серия: озвучка по фразам с паузами (app/series3d_lines.py)
               **({"lines": item["lines"], "key_text": item.get("key_text"), "hero_voice": item.get("hero_voice")}
                  if item.get("lines") else {})}
@@ -203,6 +222,13 @@ def _card_question(store: Any, project: dict, est: dict, script: dict | None, sp
             for f in bad[:4]) + ". Можно сначала перерисовать эти кадры (дёшево).")
     if est["stage"] == "video" and est.get("modes"):
         lines.append("Режим: " + ", ".join(VIDEO_MODE_LABELS.get(m, m) for m in est["modes"]) + ".")
+    takes = takes_notes(est["items"]) if est["stage"] == "video" else []
+    if takes:
+        lines.append("Дубли: " + "; ".join(takes) + ".")
+    plan_warn = [c for c in est.get("plan_check") or [] if c["level"] in ("warn", "error")]
+    if plan_warn:
+        lines.append("⚠ План до оплаты: " + "; ".join(f"план {c['idx']} — {c['detail']}" for c in plan_warn[:3])
+                     + (f" и ещё {len(plan_warn) - 3}" if len(plan_warn) > 3 else "") + ".")
     targets = {int(i["target_id"]) for i in est["items"]}
     qa = [f for f in est.get("video_qa") or [] if not f["ok"] and (est["stage"] != "video" or f["shot_id"] in targets)]
     if qa:
@@ -310,6 +336,11 @@ def _project_of_target(store: Any, target_type: str, target_id: int) -> int:
 def _stage_of(store: Any, target_type: str, target_id: int, kind: str) -> tuple[str, int | None]:
     ext = _ext_of_target(target_type)
     if ext is not None:
+        return ext.stage, None
+    from app.aivideo_budget import _ext_of_kind
+
+    ext = _ext_of_kind(kind) if kind else None
+    if ext is not None:  # поворот/лицо персонажа (лист из поворота) — свой этап на обычной цели character
         return ext.stage, None
     if target_type == "shot":
         stage = "video" if kind == "shot_video" else "blocking" if kind.startswith("blocking") else "keyframes"

@@ -101,6 +101,8 @@ function CharacterCard({ c, projectId }: { c: AivCharacter; projectId: number })
         </h3>
         <div className="series-row">
           <StageButton projectId={projectId} stage="refs" items={items} label="Листы персонажа: оценить" />
+          {/* Лист из видео-поворота: 5 ракурсов + лицо (два коротких видео — платно, своя карточка). */}
+          <StageButton projectId={projectId} stage="sheets" items={[`character:${c.id}`]} label="Лист из поворота: оценить" />
           {/* «Сохранить» — в шапке карточки, как у плана: сохраняет всё (карта, физика, речь, голос). */}
           <button className="btn sm" disabled={save.isPending} onClick={() => save.mutate()}>
             Сохранить

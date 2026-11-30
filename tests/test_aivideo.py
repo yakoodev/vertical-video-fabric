@@ -13,6 +13,7 @@ import pytest
 
 from app import aivideo as V
 from app import aivideo_gen as G
+from app import aivideo_options as AO
 from app import aivideo_providers as PR
 from app import autopilot as A
 from app.settings import settings
@@ -54,6 +55,9 @@ def _project(store, provider="none"):
     out = V.create_ai_project(store, "Мира и кот", style_kind="anime", passport_text="мягкий акварельный toon",
                               palette=["#ffcc88", "#223355"], provider=provider)
     pid = out["project"]["id"]
+    # Эти тесты проверяют сцепку планов: прежнее правило «та же локация — продолжение» (склейка по умолчанию —
+    # tests/test_aivideo_antiartifact.py).
+    AO.update_options(store, pid, {"cut_by_default": False})
     mira = V.save_character(store, pid, "Мира", "девушка 20 лет, рыжее каре, зелёные глаза, рост 160, "
                                               "цвета #ff8844 #2a6f4e, родинка над губой")
     V.save_look(store, mira["id"], "Пижама", "голубая пижама в звёздочку, растрёпанные волосы", slug="pajamas")
@@ -88,7 +92,8 @@ def test_dry_run_pipeline_end_to_end_renders_mp4(env):
     # Ключевой кадр получил референсы: канон персонажей, облик, плиту локации, стиль.
     job = G.get_job(store, kf["run"]["done"][1]["job_id"])
     assert len(job["params"]["refs"]) >= 4
-    assert "identity card (verbatim" in job["prompt"] and "голубая пижама" in job["prompt"]
+    # Промпт v2: строка таблицы непрерывности — одна и та же во всех планах (карта личности + одежда).
+    assert "identical wording in every shot" in job["prompt"] and "голубая пижама" in job["prompt"]
     assert "родинка над губой" in job["prompt"]
 
     from app.aivideo_assemble import assemble
@@ -1111,12 +1116,13 @@ def test_video_stage_dry_run_versions_and_regenerate(env):
     req = job["params"]["request"]
     assert req["duration"] == "5" and req["resolution"] == "768p" and "generate_audio" not in req  # H3 звучит сам
     assert job["params"]["mode"] == "start" and len(job["params"]["refs"]) == 1
-    assert "гул холодильника" in job["prompt"] and "No music, no speech" in job["prompt"]
-    assert "Single continuous shot" in job["prompt"] and "Avoid: cuts" in job["prompt"]  # негатив — блоком
+    assert "гул холодильника" in job["prompt"] and "only ambience and effects" in job["prompt"]  # v2: утвердительно
+    assert "one continuous take" in job["prompt"] and "Avoid: cuts" in job["prompt"]  # негатив — блоком
     # Старт плана 2 — последний кадр готового видео плана 1 (вынут ffmpeg'ом, помечен source=video_tail).
     shot2 = V.get_script(store, sid)["shots"][1]
     tail = V.selected_ref(store, pid, "shot", shot2["id"], "keyframe")
-    assert tail["prompt"] == f"source=video_tail; video_ref={video['id']}"
+    # Старт — кадр за хвост (0.7 с) до конца видео плана 1: «; at=секунда» (docs/research/freevideo-pipeline.md §1).
+    assert tail["prompt"].startswith(f"source=video_tail; video_ref={video['id']}; at=")
     view = V.script_view(store, sid)
     assert view["shots"][1]["start_frame"]["id"] == tail["id"] and view["shots"][1]["start_shared_from"] == 1
     assert G.estimate(store, pid, "video", sid)["count"] == 0  # всё есть
@@ -1136,9 +1142,9 @@ def test_video_stage_dry_run_versions_and_regenerate(env):
     assert not V.selected_ref(store, pid, "shot", shot1["id"], "keyframe")["stale"]
     # Старт плана 2 — хвост именно ВЫБРАННОЙ версии видео плана 1 (новая версия — свой хвост).
     shots_now = V.get_script(store, sid)["shots"]
-    assert G.start_frame_ref(store, pid, shots_now, 1)[0]["prompt"] == f"source=video_tail; video_ref={versions[0]['id']}"
+    assert G.start_frame_ref(store, pid, shots_now, 1)[0]["prompt"].startswith(f"source=video_tail; video_ref={versions[0]['id']}; at=")
     V.select_ref(store, versions[1]["id"])
-    assert G.start_frame_ref(store, pid, shots_now, 1)[0]["prompt"] == f"source=video_tail; video_ref={versions[1]['id']}"
+    assert G.start_frame_ref(store, pid, shots_now, 1)[0]["prompt"].startswith(f"source=video_tail; video_ref={versions[1]['id']}; at=")
 
 
 def test_video_price_measured_and_project_setting(env):
@@ -1420,7 +1426,7 @@ def test_keyframe_pairs_share_end_and_start_frames(env):
     v1, v2 = (G.get_job(store, d["job_id"]) for d in vid["run"]["done"])
     assert v2["params"]["start_ref_id"] == e1_ref["id"] and v2["params"]["mode"] == "first_last"
     assert v1["params"]["end_ref_id"] == e1_ref["id"]
-    assert "At the end of the shot" in v1["prompt"] and "pose standing" in v1["prompt"]
+    assert "By the end of this part" in v1["prompt"] and "pose standing" in v1["prompt"]
     assert not any(r["prompt"].startswith("chain:") for r in V.list_refs(store, pid, "shot"))
     # Новое видео плана 1 ничего не сцепляет: видео плана 2 не устарело.
     G.regenerate(store, ref_id=V.selected_ref(store, pid, "shot", shots[0]["id"], "shot_video")["id"])
@@ -2306,6 +2312,7 @@ EP3_SHOTS = [
 
 def _ep3(store, provider="none"):
     pid = V.create_ai_project(store, "Мира и Бип", style_kind="anime", provider=provider)["project"]["id"]
+    AO.update_options(store, pid, {"cut_by_default": False})  # сцепка по локации, как в этих тестах
     V.save_character(store, pid, "Мира", "девушка 20 лет, короткое каре цвета мяты, круглые очки; рост средний",
                      slug="mira")
     V.save_character(store, pid, "Бип", "круглый робот-пылесос размером с тарелку; белый корпус, глаза-экраны",
@@ -2600,12 +2607,12 @@ def test_location_plate_prompt_is_empty_room_without_characters(env):
 
 
 def _fake_tail_video(dest):
-    """Фейковое видео ffmpeg'ом: красное, последние 0.5 с — синие (последний кадр — синий)."""
+    """Фейковое видео ffmpeg'ом: красное, последняя 1 с — синяя (и кадр за 0.7 с до конца — синий)."""
     import subprocess
 
     dest.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=144x256:d=1.5:r=12",
-                    "-f", "lavfi", "-i", "color=c=blue:s=144x256:d=0.5:r=12", "-filter_complex",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=144x256:d=1.0:r=12",
+                    "-f", "lavfi", "-i", "color=c=blue:s=144x256:d=1.0:r=12", "-filter_complex",
                     "[0][1]concat=n=2:v=1:a=0,format=yuv420p", str(dest)], check=True, capture_output=True)
     return dest
 
@@ -2648,12 +2655,12 @@ def test_hailuo_no_endframes_next_start_is_tail_of_previous_video_in_order(paid_
     assert vid.posts == 2 and second["resumed"]["finished"]
     v1 = V.selected_ref(store, pid, "shot", shots[0]["id"], "shot_video")
     tail = V.selected_ref(store, pid, "shot", shots[1]["id"], "keyframe")
-    assert tail["prompt"] == f"source=video_tail; video_ref={v1['id']}"
+    assert tail["prompt"].startswith(f"source=video_tail; video_ref={v1['id']}; at=")
     j2 = G.get_job(store, j2["id"])
     assert j2["status"] == "done" and j2["params"]["start_ref_id"] == tail["id"] and j2["params"]["mode"] == "start"
     tail_file = store.get_montage_asset(tail["asset_id"])["file_path"]
     pixel = cv2.imread(tail_file).mean(axis=(0, 1))  # BGR
-    assert pixel[0] > 150 and pixel[2] < 80  # последний кадр (синий), а не начало видео (красное)
+    assert pixel[0] > 150 and pixel[2] < 80  # кадр у конца (синий, за хвост 0.7 с), а не начало (красное)
     assert Path(vid.last_refs[0]).name == Path(tail_file).name
 
 

@@ -108,6 +108,10 @@ def get_style(store: Any, project_id: int) -> dict:
     data["video_resolution"] = data.get("video_resolution") or "720p"
     data["style_label"] = STYLE_LABELS.get(data["style_kind"], data["style_kind"])
     data["quality_label"] = QUALITY_LABELS.get(data["quality"], data["quality"])
+    from app.aivideo_options import from_row
+
+    data["antiartifact"] = from_row(data)  # настройки против артефактов (app/aivideo_options.py)
+    data.pop("antiartifact_json", None)
     return data
 
 

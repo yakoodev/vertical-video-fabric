@@ -262,6 +262,10 @@ AIV_COLUMNS = [
     # Раскладка локации для блокинга — одна на все её планы (app/aivideo_layout.py): комната и вещи
     # из описания / с плиты (Gemini-зрение), {room, objects, source, key}; ключ — описание + плита.
     ("aiv_locations", "layout_json", "TEXT NOT NULL DEFAULT ''"),
+    # Против артефактов (app/aivideo_options.py): хвост перед сцепкой, дубли, якорь, склейка по умолчанию.
+    ("aiv_projects", "antiartifact_json", "TEXT NOT NULL DEFAULT ''"),
+    # Локальная автопроверка дубля без нейросетей (app/aivideo_takecheck.py): строки ✗/!/✓, обрезка, оценка.
+    ("aiv_refs", "takecheck_json", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 
@@ -384,4 +388,27 @@ def script_view(store: Any, script_id: int) -> dict:
     script["approvals"] = G.stage_approvals(store, script["project_id"], script_id)
     script["needs_review"] = review
     script["video_review"] = video_review
+    _antiartifact_view(store, script)
     return script
+
+
+def _antiartifact_view(store: Any, script: dict) -> None:
+    """Раскадровка: таблица непрерывности плана, замечания до оплаты, дубли с оценками, локальная проверка видео."""
+    from app import aivideo_continuity as C
+    from app import aivideo_options as AO
+    from app import aivideo_takes as T
+
+    project_id = int(script["project_id"])
+    shots = script["shots"]
+    options = AO.get_options(store, project_id)
+    resolution = get_style(store, project_id).get("video_resolution") or "720p"
+    table = C.continuity_table(store, project_id, shots)
+    checks = C.plan_check(store, project_id, shots, options, resolution)
+    for n, shot in enumerate(shots):
+        shot["table"] = list(table[n].values())
+        shot["plan_check"] = [c for c in checks if int(c["idx"]) == int(shot["idx"])]
+        shot["takes"] = T.takes_view(store, project_id, shot)
+        vid = next((v for v in shot.get("videos") or [] if v["selected"]), None)
+        shot["take_check"] = (vid or {}).get("takecheck")
+    script["plan_check"] = checks
+    script["antiartifact"] = options

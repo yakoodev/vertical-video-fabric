@@ -17,6 +17,7 @@ def ref_view(row: Any) -> dict:
     data["stale"] = bool(data.get("stale"))
     data["needs_review"] = bool(data.get("needs_review"))
     data["score"] = _loads(data.pop("score_json", ""), {}) or None
+    data["takecheck"] = _loads(data.pop("takecheck_json", ""), {}) or None  # локальная проверка дубля
     data["url"] = f"/media/montage-assets/{data['asset_id']}" if data.get("asset_id") else None
     return data
 

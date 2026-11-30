@@ -8,7 +8,8 @@ import { api } from "@/api/client";
 
 /** explainer — этап объяснялок (app/explainer.py): позы маскота, лист, озвучка ролика; stories — этап историй
  * (app/stories.py): сцены, листы актёров, плиты локаций, кадр стиля, озвучка эпизода. */
-export type Stage = "refs" | "blocking" | "keyframes" | "voice" | "video" | "explainer" | "stories";
+/** sheets — лист персонажа из видео-поворота (app/aivideo_turnsheet.py): 5 ракурсов + лицо, своя карточка. */
+export type Stage = "refs" | "blocking" | "keyframes" | "voice" | "video" | "explainer" | "stories" | "sheets";
 
 export interface VideoQaIssue {
   what: string;
@@ -23,8 +24,69 @@ export interface VideoQa {
   score: number;
   issues: VideoQaIssue[];
   note?: string;
+  /** Оценка дубля по пунктам (лица, руки, движение, тот же вид), надписи в кадре (≤ 3), что исправить. */
+  rubric?: Partial<Record<"faces" | "hands" | "motion" | "appearance", number>>;
+  text_present?: boolean;
+  fix?: string;
   checked_at?: string;
   error?: string;
+}
+
+/** Локальная проверка дубля без нейросетей (app/aivideo_takecheck.py): строки ✗ / ! / ✓, обрезка, оценка. */
+export interface TakeCheck {
+  ok: boolean;
+  verdict: "✗" | "!" | "✓";
+  lines: { mark: "✗" | "!" | "✓"; code: string; text: string; at?: number }[];
+  trim: { head_frames: number; tail_sec: number };
+  score: number;
+  checked_at?: string;
+}
+
+/** Дубль видео плана (app/aivideo_takes.py): оценка Gemini (с поправкой на ✗) или локальная. */
+export interface Take {
+  ref_id: number;
+  version: number;
+  take: number;
+  rescue: boolean;
+  selected: boolean;
+  stale: boolean;
+  url: string | null;
+  score: number | null;
+  source: "gemini" | "local" | "none";
+  verdict: "✗" | "!" | "✓" | null;
+  fix: string;
+  lines: TakeCheck["lines"];
+  rubric: Partial<Record<"faces" | "hands" | "motion" | "appearance", number>>;
+  text_present: boolean;
+}
+
+/** Замечание проверки плана до оплаты (app/aivideo_continuity.py plan_check). */
+export interface PlanCheck {
+  idx: number;
+  level: "error" | "warn" | "info";
+  what: string;
+  detail: string;
+}
+
+/** Строка таблицы непрерывности: одна и та же внешность и одежда во всех промптах (с плана outfit_since). */
+export interface TableEntry {
+  id: string;
+  name: string;
+  appearance: string;
+  outfit: string;
+  outfit_since: number;
+  look: string;
+}
+
+/** Настройки против артефактов (app/aivideo_options.py). */
+export interface AntiArtifact {
+  tail_cut_sec: number;
+  takes: number;
+  takes_mode: "fixed" | "rescue";
+  take_threshold: number;
+  film_anchor: boolean;
+  cut_by_default: boolean;
+  face_min_px: number;
 }
 
 export interface AivRef {
@@ -41,6 +103,7 @@ export interface AivRef {
   needs_review?: boolean;
   url: string | null;
   prompt: string;
+  takecheck?: TakeCheck | null;
   score:
     | { min?: number | null; characters?: { id: string; score: number; differences: string }[]; error?: string }
     | VideoQa
@@ -104,6 +167,7 @@ export interface AivStyle {
   month_cap_rub: number | null;
   captions_style: string;
   music_track_id: number | null;
+  antiartifact?: AntiArtifact;
 }
 
 export interface Budget {
@@ -199,6 +263,11 @@ export interface Shot {
   warnings?: string[];
   needs_review?: boolean;
   review_note?: string;
+  /** Таблица непрерывности плана, замечания до оплаты, дубли видео, локальная проверка выбранного видео. */
+  table?: TableEntry[];
+  plan_check?: PlanCheck[];
+  takes?: Take[];
+  take_check?: TakeCheck | null;
 }
 
 export interface Script {
@@ -219,6 +288,8 @@ export interface Script {
   approvals?: StageCard[];
   warnings?: string[];
   video_review?: { shot_id: number; idx: number; ref_id: number; issues: VideoQaIssue[]; note: string }[];
+  plan_check?: PlanCheck[];
+  antiartifact?: AntiArtifact;
 }
 
 export interface Overview {
@@ -255,6 +326,7 @@ export interface Estimate {
   video_qa?: { idx: number; shot_id: number; ref_id: number; ok: boolean; score: number; issues: VideoQaIssue[] }[];
   modes?: string[];
   model?: string;
+  plan_check?: PlanCheck[];
   note: string;
 }
 
@@ -297,6 +369,7 @@ export const STAGE_LABEL: Record<Stage, string> = {
   refs: "Референсы", blocking: "Блокинг", keyframes: "Кадры", voice: "Озвучка", video: "Видео",
   explainer: "Объяснялка",
   stories: "История",
+  sheets: "Лист из поворота",
 };
 
 /** Видеомодели (app/aivideo_providers.py VIDEO_LIMITS): "" — по режиму серии. */
@@ -349,6 +422,10 @@ export const aivApi = {
   checkContinuity: (scriptId: number) =>
     api.post<{ ok: boolean; skipped?: boolean; flagged?: number[]; note: string }>(`/api/ai-video/scripts/${scriptId}/continuity`),
   check: (refId: number) => api.post<{ ok: boolean; skipped?: boolean; note: string }>(`/api/ai-video/refs/${refId}/check`),
+  takeCheck: (refId: number) => api.post<TakeCheck>(`/api/ai-video/refs/${refId}/take-check`),
+  reshoot: (shotId: number) => api.post<StageResult>(`/api/ai-video/shots/${shotId}/reshoot`),
+  updateAntiArtifact: (projectId: number, patch: Partial<AntiArtifact>) =>
+    api.patch<AntiArtifact>(`/api/projects/${projectId}/ai-video/antiartifact`, patch),
   checkVideo: (refId: number) =>
     api.post<{ ok: boolean; skipped?: boolean; needs_review?: boolean; note: string }>(`/api/ai-video/refs/${refId}/check-video`),
   blocking: (shotId: number, scenes = false) =>

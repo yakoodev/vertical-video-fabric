@@ -18,7 +18,12 @@ const KIND_LABEL: Record<string, string> = {
   shot_video: "видео",
   blocking_start: "блокинг: старт",
   blocking_end: "блокинг: конец",
+  turn_clip: "поворот",
+  face_clip: "лицо",
+  turn_sheet: "лист из поворота",
+  turn_start: "старт поворота",
 };
+const VIDEO_KINDS = ["shot_video", "turn_clip", "face_clip"];
 
 /** «Оценить» (бесплатно) → «Запросить» (карточка владельцу или сразу — сухой прогон). */
 export function StageButton({
@@ -117,7 +122,7 @@ export function Versions({ refs, projectId, onPick }: { refs: AivRef[]; projectI
         <figure key={r.id} className={`aiv-thumb${r.selected ? " sel" : ""}${r.stale ? " stale" : ""}`}>
           {r.url ? (
             <a href={r.url} target="_blank" rel="noreferrer">
-              {r.kind === "shot_video" ? (
+              {VIDEO_KINDS.includes(r.kind) ? (
                 <video src={r.url} muted playsInline preload="metadata" />
               ) : (
                 <img src={r.url} alt={`${r.kind} v${r.version}`} loading="lazy" />
@@ -132,6 +137,7 @@ export function Versions({ refs, projectId, onPick }: { refs: AivRef[]; projectI
               {r.score && "kind" in r.score && r.score.kind === "video_qa" && r.score.score != null
                 ? ` · ${r.score.ok ? "ок" : "проверь"} ${r.score.score}/10`
                 : ""}
+              {r.takecheck?.verdict ? ` · ${r.takecheck.verdict}` : ""}
             </span>
             {!r.selected ? (
               <button className="btn ghost sm" onClick={() => select.mutate(r.id)} title="Выбрать эту версию">

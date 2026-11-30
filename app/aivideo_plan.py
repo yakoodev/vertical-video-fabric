@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from app import aivideo as V
+from app import aivideo_options as AO
+from app import aivideo_takes as T
 from app import projects as P
 from app.aivideo_providers import choose_video_mode, video_capabilities
 from app.aivideo_budget import ACTIVE, REF_LABELS, EXTENSIONS, _ext_of_kind
@@ -143,7 +145,9 @@ def plan_stage(store: Any, project_id: int, stage: str, script_id: int | None = 
                                        quality, provider)
                     out.append({**item, "script_id": int(script_id)})
     elif stage == "video":
-        out += _plan_video(store, project_id, script, style, explicit, want, need)
+        # Дубли по настройке проекта (fixed N / запасной при оценке < порога) — app/aivideo_takes.py.
+        out += T.expand_takes(store, project_id, _plan_video(store, project_id, script, style, explicit, want, need),
+                              explicit)
     else:  # voice
         for shot in script["shots"]:
             for i, line in enumerate(shot["dialogue"]):
@@ -176,6 +180,8 @@ def plan_stage(store: Any, project_id: int, stage: str, script_id: int | None = 
     for item in out:
         item.setdefault("script_id", script_id)
         item["regenerate"] = bool(regenerate or explicit)
+        # Новые запуски — новые правила промптов (app/aivideo_options.py); заказанные раньше — как были.
+        item.setdefault("prompt_v", AO.PROMPT_VERSION)
     return out
 
 
@@ -293,8 +299,14 @@ def _after_video(store: Any, job: dict) -> None:
     """Новое видео плана: если видеомодель не берёт конечный кадр, а следующий план его продолжает —
     последний кадр этого видео становится стартом следующего (``source=video_tail``), видео следующего
     устаревает. У моделей с первым+последним кадром ничего не сцепляется (старт — общий конечный кадр)."""
+    from app.aivideo_turnsheet import CLIP_KINDS, after_clip
+
+    if job.get("ref_kind") in CLIP_KINDS:  # поворот/лицо персонажа — собрать лист (бесплатно)
+        after_clip(store, job)
+        return None
     if job.get("target_type") != "shot":
         return None
+    _after_take(store, job)
     shot = V.get_shot(store, int(job["target_id"]))
     _prev, nxt = _neighbors(store, shot)
     if not nxt or not _is_chain(nxt, shot):
@@ -307,6 +319,25 @@ def _after_video(store: Any, job: dict) -> None:
     except Exception as exc:  # noqa: BLE001 - видео готово; старт следующего вынется при его запуске
         _log.warning("aiv: хвост видео плана %s не вынут: %s", shot["idx"], exc)
     return None
+
+
+def _after_take(store: Any, job: dict) -> None:
+    """Готов дубль видео плана: локальная проверка (бесплатно, без сети) → выбор лучшего дубля / сочетания цепочки.
+    Сбой проверки — не сбой запуска (видео оплачено и сохранено)."""
+    from app.aivideo_jobs import _result_ref
+    from app.aivideo_takecheck import check_ref
+
+    ref = _result_ref(store, int(job["id"]))
+    if ref is None:
+        return
+    try:
+        check_ref(store, int(ref["id"]))
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("aiv: локальная проверка видео %s не вышла: %s", ref["id"], exc)
+    try:
+        T.settle(store, job)
+    except Exception as exc:  # noqa: BLE001
+        _log.warning("aiv: выбор дубля плана %s не вышел: %s", job.get("target_id"), exc)
 
 
 def _after_frame(store: Any, job: dict) -> None:

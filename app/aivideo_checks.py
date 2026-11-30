@@ -22,7 +22,7 @@ def _vision_client() -> Any:
 # Проверка ГОТОВОГО видео плана (Gemini-зрение, бесплатно): 4–6 кадров против state и карт
 # --------------------------------------------------------------------------- #
 
-VIDEO_QA_FRAMES = 5
+VIDEO_QA_FRAMES = 6  # оценка дубля — по 6 кадрам (docs/research/freevideo-pipeline.md)
 
 
 def sample_video_frames(video: Path, dest_dir: Path, count: int = VIDEO_QA_FRAMES) -> list[tuple[float, Path]]:
@@ -83,9 +83,29 @@ CONTINUITY_PROMPT = """\
 Найди несоответствия: поза/взгляд/руки/одежда/реквизит не как заявлено, без причины поменялись одежда,
 реквизит, причёска, свет, локация, дизайн персонажа, лишние/пропавшие/раздвоившиеся персонажи или
 предметы, персонаж или предмет висит в воздухе.
+Сверься и с ТАБЛИЦЕЙ НЕПРЕРЫВНОСТИ (дана перед проверками): внешность и одежда каждого персонажа в
+плане должны совпадать с его строкой таблицы (table); лево/право — ОТ КАМЕРЫ (screen-left/right): персонаж
+не на той стороне кадра, что заявлена, — screen_side; в той же сцене стороны персонажей между соседними
+планами не меняются (правило 180°, кроме плана с тегом cross_line) — axis_180; похожие персонажи в
+одинаковых цветах одежды — colours.
 Для каждой проверки: idx плана, kind, score 0–10 (10 — чисто), ok, mismatches — список
-{what: pose|facing|position|holding|clothing|props|count|character|design|floating|lighting|location|end_state,
-detail — коротко по-русски}. Верни ТОЛЬКО JSON."""
+{what: pose|facing|position|holding|clothing|props|count|character|design|floating|lighting|location|end_state|
+table|screen_side|axis_180|colours, detail — коротко по-русски}. Верни ТОЛЬКО JSON."""
+
+
+def _table_text(store: Any, project_id: int, shots: list[dict]) -> str:
+    """Таблица непрерывности словами для проверки кадров: по плану — кто, как выглядит, где от камеры."""
+    from app.aivideo_continuity import continuity_table, screen_side
+
+    rows = []
+    for shot, row in zip(shots, continuity_table(store, project_id, shots)):
+        sides = {c.get("id"): screen_side(c.get("position")) for c in (shot.get("state") or {}).get("characters") or []}
+        who = "; ".join(f"{e['name']}: {e['appearance']}" + (f", одежда: {e['outfit']}" if e.get("outfit") else "")
+                        + (f", от камеры: {sides[e['id']]}" if sides.get(e["id"]) else "") for e in row.values())
+        tags = ",".join((shot.get("camera") or {}).get("tags") or [])
+        rows.append(f"план {shot['idx']} (локация {shot.get('location') or '—'}"
+                    + (f", теги {tags}" if tags else "") + f"): {who or 'без персонажей'}")
+    return "ТАБЛИЦА НЕПРЕРЫВНОСТИ:\n" + "\n".join(rows)
 
 
 def _inline(path: Path) -> dict:
@@ -105,16 +125,22 @@ def check_continuity(store: Any, script_id: int, client: Any = None) -> dict:
     заявленного состояния; общий кадр сцепки совпадает по построению) и пары кадров планов (старт
     против конца: одно действие, конечное состояние, тот же дизайн и счёт). Результат — на
     раскадровке (``shot.continuity``) и в карточке этапа video; платное само не перезапускается."""
+    from app.aivideo_continuity import plan_check
+    from app.aivideo_options import get_options
+
     script = V.get_script(store, script_id)
     project_id = int(script["project_id"])
+    # Своя проверка плана (бесплатно, без сети) — всегда: таблица, стороны от камеры, 180°, цвета, гигиена.
+    local = plan_check(store, project_id, script["shots"], get_options(store, project_id),
+                       V.get_style(store, project_id).get("video_resolution") or "720p")
     if client is None and not settings.gemini_api_key:
-        return {"ok": True, "skipped": True, "shots": [],
+        return {"ok": True, "skipped": True, "shots": [], "plan_check": local,
                 "note": "Gemini не настроен — проверка кадров пропущена (сравни кадры глазами: aiv_get_script)"}
     shots = script["shots"]
     stamp = time.strftime("%Y-%m-%d %H:%M:%S")
     checks: list[tuple[dict, str]] = []  # (план, kind)
     entries: dict[int, dict] = {}  # shot_id → итог
-    parts: list[dict] = [{"text": CONTINUITY_PROMPT}]
+    parts: list[dict] = [{"text": CONTINUITY_PROMPT}, {"text": _table_text(store, project_id, shots)}]
     for n, shot in enumerate(shots):
         prev = shots[n - 1] if n else None
         nxt = shots[n + 1] if n + 1 < len(shots) else None
@@ -191,7 +217,7 @@ def check_continuity(store: Any, script_id: int, client: Any = None) -> dict:
         _save_continuity(store, shot["id"], entry)
         results.append({"idx": shot["idx"], **entry})
     flagged = [r["idx"] for r in results if not r.get("ok")]
-    return {"ok": True, "shots": results, "flagged": flagged,
+    return {"ok": True, "shots": results, "flagged": flagged, "plan_check": local,
             "note": ("кадры с несоответствиями: " + ", ".join(f"план {i}" for i in flagged)
                      + " — перерисуй кадр (aiv_regenerate shot:ID, дёшево) или поправь state/действие; "
                        "платное само не перезапускается") if flagged else "склейки и пары кадров чистые"}

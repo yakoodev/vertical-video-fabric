@@ -5,6 +5,8 @@ import { useToast } from "@/components/Toast";
 import { EpisodePicker, errText, Frame, rub, useEpisode, useInvalidate } from "./shared";
 import { BudgetBar } from "./BudgetCards";
 import { StageButton, Versions } from "./StageControls";
+import { AntiArtifactPanel } from "./AntiArtifactPanel";
+import { PlanChecks, TakesPanel } from "./TakesPanel";
 
 /** Место и состав плана по-человечески: имена вместо служебных slug (kitchen · mira → Кухня ночью · Мира). */
 function placeOf(o: Overview, shot: Shot): string {
@@ -77,6 +79,16 @@ export function BoardSub({ o }: { o: Overview }) {
           только переводит один в другой; конец плана — он же старт следующего, если тот продолжает сцену.
         </span>
         {s?.budget ? <BudgetBar budget={s.budget} episode /> : null}
+        <AntiArtifactPanel o={o} compact />
+        {s?.plan_check?.some((c) => c.level !== "info") ? (
+          <details className="aiv-more">
+            <summary className="aiv-warn">
+              План до оплаты: {s.plan_check.filter((c) => c.level !== "info").length} замечаний (стороны от камеры, цвета, формулировки,
+              мелкие лица)
+            </summary>
+            <PlanChecks checks={s.plan_check.map((c) => ({ ...c, detail: `план ${c.idx}: ${c.detail}` }))} max={20} />
+          </details>
+        ) : null}
         {s?.video_review?.length ? (
           <span className="aiv-warn">
             Видео с проблемами (Gemini): {s.video_review.map((r) => `план ${r.idx}`).join(", ")} — перегенерация кнопкой «↻ Видео» у плана
@@ -139,6 +151,7 @@ export function BoardSub({ o }: { o: Overview }) {
                   ) : qa?.ok ? (
                     <span className="muted">видео ок · {qa.score}/10</span>
                   ) : null}
+                  <TakesPanel shot={shot} projectId={o.project.id} threshold={s.antiartifact?.take_threshold ?? 7} />
                   {shot.dialogue.map((l, i) => (
                     <span key={i} className="aiv-line">
                       <b>{o.characters.find((ch) => ch.slug === l.who)?.name ?? l.who}:</b> {l.text}

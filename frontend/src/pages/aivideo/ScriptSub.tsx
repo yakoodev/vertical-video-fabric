@@ -8,6 +8,7 @@ import { projectPath, newVideoPath } from "@/lib/paths";
 import { useToast } from "@/components/Toast";
 import { EpisodePicker, errText, FixedScript, useEpisode, useInvalidate } from "./shared";
 import { Versions } from "./StageControls";
+import { AntiArtifactPanel } from "./AntiArtifactPanel";
 
 // --------------------------------------------------------------------------- //
 // Сценарий: стиль-библия и серии
@@ -131,6 +132,7 @@ export function ScriptSub({ o }: { o: Overview }) {
       ) : (
         <div className="series-col">
           <StylePanel o={o} />
+          <AntiArtifactPanel o={o} />
         </div>
       )}
       <div className="series-col">

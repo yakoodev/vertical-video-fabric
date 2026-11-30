@@ -90,7 +90,8 @@ from app.aivideo_prompts import (  # noqa: F401
     BUSY, _style_text, _asset_path, _canon_refs, video_last_frame, _prev_frame, _style_paths, _identity, PHYSICS,
     LOCATION_PLATE_HINT, LOCATION_VIDEO_HINT, shot_location, location_text, location_plate, continuity_shot,
     _frame_request, PLATE_AVOID, plate_prompt, build_request, _file_digest, input_hash, build_video_prompt,
-    video_negative, GENTLE_CAMERA, CAMERA_TEXT, _video_takes_refs, _cast_sheets,
+    video_negative, GENTLE_CAMERA, CAMERA_TEXT, _video_takes_refs, _cast_sheets, tail_anchor_of, anchor_frame_index,
+    video_anchor_frame,
 )
 from app.aivideo_checks import (  # noqa: F401
     _vision_client, VIDEO_QA_FRAMES, sample_video_frames, video_qa_flags, CONTINUITY_PROMPT, _inline,
@@ -103,6 +104,9 @@ from app.aivideo_cards import (  # noqa: F401
     CARD_ACTION, estimate, _target_key, _busy_jobs, _replaceable_cards, _card_keys, _insert_job, _card_question,
     _request_locked, _project_of_target, _stage_of, stage_approvals, decide_card,
 )
+from app import aivideo_options as _opts  # noqa: E402 - настройки против артефактов, версия промптов
+from app import aivideo_takes as _takes  # noqa: E402 - дубли видео плана и их выбор
+from app import aivideo_turnsheet as _turnsheet  # noqa: E402,F401 - этап sheets (регистрирует расширение)
 
 SUBMIT_STALE_SEC = 600  # «отправляю» дольше — исполнитель другого процесса умер (POST ждёт ≤ 120 с)
 
@@ -570,7 +574,15 @@ def _run_video(store: Any, job: dict, provider: Any, poll_timeout: float | None)
     n = next(i for i, s in enumerate(shots) if int(s["id"]) == int(shot["id"]))
     start_ref, shared = start_frame_ref(store, project_id, shots, n)
     tail = bool(shared) and tail_mode(store, project_id, shot.get("script_id"))
-    if start_ref is None and tail:
+    batch = str(job["params"].get("take_batch") or "")
+    parent = _takes.parent_take(store, job, shots[n - 1]) if tail and batch else None
+    if tail and parent is not None:
+        # Дубль k продолжения — с хвоста дубля k прошлого плана (выбор потом — сочетанием всей цепочки).
+        start_ref = make_tail_start(store, project_id, shots[n - 1], shot, job, video=parent, mark_stale=False)
+        params = {**get_job(store, job["id"])["params"], "parent_video_ref_id": int(parent["id"])}
+        _set_job(store, job["id"], params_json=json.dumps(params, ensure_ascii=False))
+        job = {**job, "params": params}
+    elif start_ref is None and tail:
         start_ref = make_tail_start(store, project_id, shots[n - 1], shot, job)
     start = _asset_path(store, start_ref)
     if start is None:
@@ -585,22 +597,38 @@ def _run_video(store: Any, job: dict, provider: Any, poll_timeout: float | None)
     # Плита локации — первым референсом (комната та же, что в кадрах), дальше листы персонажей; всё
     # в лимите модели. У Seedance/H3 кадры и референсы несовместимы — там фон держат сами кадры
     # (они нарисованы по этой же плите) и дословное описание локации в промпте.
+    v2 = _opts.prompt_version(job) >= 2
     plate = location_plate(store, project_id, shot_location(store, project_id, shot)) if ref_limit else None
-    sheets = ([plate] if plate else []) + [p for p in _cast_sheets(store, project_id, shot, ref_limit) if p != plate]
+    sheets = ([plate] if plate else []) + [p for p in _cast_sheets(store, project_id, shot, ref_limit, v2)
+                                           if p != plate]
+    anchor = None
+    if v2 and ref_limit and not caps.get("exclusive", True):
+        # Якорь фильма (первый кадр сцены) — продолжающим планам, где модель берёт референсы вместе с кадрами.
+        from app.aivideo_continuity import film_anchor
+
+        anchor = film_anchor(store, project_id, shots, n, _opts.get_options(store, project_id))
+        if anchor is not None and anchor not in sheets and anchor != start:
+            at = 1 if plate in sheets else 0  # плита — первой (так сказано в подсказке), якорь — сразу за ней
+            sheets = [*sheets[:at], anchor, *sheets[at:]]
+        else:
+            anchor = None
     sheets = sheets[:ref_limit]
     mode = choose_video_mode(job["model"], end is not None, bool(sheets), job["provider"])
     if caps.get("exclusive", True) and mode != "refs":
         sheets = []  # кадры и листы вместе — только у моделей, где режимы совместимы (Kling 4.0)
+    anchor = anchor if anchor in sheets else None
     frames = [start, end] if mode == "first_last" else [start]
-    prompt = build_video_prompt(store, job, shot, mode)
+    prompt = build_video_prompt(store, {**job, "_anchor": anchor is not None}, shot, mode)
     if sheets:
         prompt = (prompt + " " + (_PLATE_HINT + " " if plate in sheets else "") + _SHEETS_HINT)[:4000]
     style = V.get_style(store, project_id)
     seconds = int(job["params"].get("seconds") or video_seconds(shot, job["model"]))
     params = video_params(job["model"], prompt, seconds, job["params"].get("resolution") or "720p",
                           job["params"].get("aspect") or "9:16", job["provider"], negative=video_negative(style))
+    # Дубль k ≥ 2 — свой отпечаток (новый «сид»): иначе второй дубль взялся бы из кэша первого. У дубля 1 — как было.
+    take = int(job["params"].get("take") or 1)
     digest = input_hash(job["model"] + "|" + job["provider"] + "|" + mode, params, prompt, [*frames, *sheets],
-                        _variant(store, job))
+                        _variant(store, job) + 1000 * (take - 1))
     cached = _cached(store, digest)
     _set_job(store, job["id"], prompt=params["prompt"], input_hash=digest,
              params_json=json.dumps({**job["params"], "request": {k: v for k, v in params.items() if k != "prompt"},
@@ -751,6 +779,15 @@ def run_jobs(store: Any, job_ids: list[int], poll_timeout: float | None = None) 
                     error="партия остановлена: упёрлись в потолок или ошибку"):
                 held.append(job_id)
             continue
+        # Запасной дубль (app/aivideo_takes.py): ждёт оценку дубля 1; хорош — отменён без денег.
+        gate = _takes.gate(store, job0) if (job0.get("params") or {}).get("rescue") else None
+        if gate == "wait":
+            if _cas(store, job_id, ("approved",), error="запасной дубль: жду оценку дубля 1"):
+                waiting.append(job_id)
+            continue
+        if gate == "skip":
+            skipped.append(job_id)
+            continue
         job, problems = _claim(store, job_id)
         if job is None:
             if problems:
@@ -792,6 +829,11 @@ def run_jobs(store: Any, job_ids: list[int], poll_timeout: float | None = None) 
                                                                       "кадр — мой старт)")
                 waiting.append(job_id)
                 continue
+            elif job["kind"] == "video" and job["target_type"] != "shot":
+                # Поворот/лицо персонажа для листа (app/aivideo_turnsheet.py) — тот же путь оплаты.
+                from app.aivideo_turnsheet import run_clip
+
+                ref = run_clip(store, job, provider, poll_timeout)
             elif job["kind"] == "video":
                 ref = _run_video(store, job, provider, poll_timeout)
             else:
@@ -1132,7 +1174,10 @@ def check_video(store: Any, ref_id: int, client: Any = None) -> dict:
             "score": {"type": "number"}, "ok": {"type": "boolean"},
             "issues": {"type": "array", "items": {"type": "object", "properties": {
                 "what": {"type": "string"}, "detail": {"type": "string"}, "at": {"type": "number"}},
-                "required": ["what", "detail"]}}}, "required": ["score", "ok", "issues"]}
+                "required": ["what", "detail"]}},
+            # Оценка дубля (app/aivideo_takes.py): лица, руки, движение, тот же вид, надписи (≤ 3), что исправить.
+            **_takes.rubric_schema()}, "required": ["score", "ok", "issues"]}
+        parts.insert(1, {"text": _takes.RUBRIC_PROMPT})
         response = client.generate_content(settings.gemini_text_model, {
             "contents": [{"role": "user", "parts": parts}],
             "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json",
@@ -1149,10 +1194,11 @@ def check_video(store: Any, ref_id: int, client: Any = None) -> dict:
                **({"at": round(float(i["at"]), 2)} if isinstance(i.get("at"), (int, float)) else {})}
               for i in data.get("issues") or [] if isinstance(i, dict)][:10]
     score = max(0.0, min(10.0, float(data.get("score") or 0)))
+    score, rubric = _takes.apply_rubric(data, score)  # по пунктам — не выше среднего; надписи в кадре — не выше 3
     ok = bool(data.get("ok")) and score >= VIDEO_QA_MIN_SCORE and not issues
     qa = {"kind": "video_qa", "ok": ok, "score": score, "issues": issues, "frames": [t for t, _p in frames],
           "checked_at": time.strftime("%Y-%m-%d %H:%M:%S"), "model": settings.gemini_text_model,
-          "note": "; ".join(f"{i['what']}: {i['detail']}" for i in issues[:4])}
+          "note": "; ".join(f"{i['what']}: {i['detail']}" for i in issues[:4]), **rubric}
     V.set_ref_score(store, ref_id, qa, needs_review=not ok)
     return {"ok": True, "qa": qa, "needs_review": not ok,
             "note": ("видео плана с проблемами: " + (qa["note"] or f"оценка {score:g}") + " — перегенерация одной "
