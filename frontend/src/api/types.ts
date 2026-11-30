@@ -504,6 +504,83 @@ export interface Account {
   updated_at: string;
 }
 
+/** Здоровье входа аккаунта (GET /api/accounts/session-health, app/account_session.py). */
+export interface AccountHealth {
+  account_id: number;
+  platform: string;
+  label: string;
+  /** cookies — прислал владелец; browser — вошёл в браузере сервиса. */
+  method: "cookies" | "browser";
+  method_text: string;
+  proxy: {
+    own: boolean;
+    policy: "" | "global" | "direct";
+    policy_auto: boolean;
+    display: string;
+    ip: string;
+    country: string;
+    tz: string;
+    checked_at: string | null;
+  };
+  browser: {
+    tz: string;
+    tz_own: string;
+    locale: string;
+    locale_own: string;
+    user_agent: string;
+    ua_source: string;
+    service_ua: string;
+  };
+  session: {
+    state: string;
+    reason: string;
+    checked_at: string | null;
+    ok_at: string | null;
+    rotated_at: string | null;
+    login_at: string | null;
+    keepalive_at: string | null;
+    keepalive_next_at: string | null;
+  };
+  studio: { skip: boolean; at: string | null; next_at: string | null } | null;
+  needs_login: boolean;
+  can_browser_login: boolean;
+  warnings: { key: string; text: string; level: "warn" | "error" }[];
+}
+
+/** Окно «Войти в браузере сервиса» (app/browser_login.py). */
+export interface BrowserLoginStatus {
+  account_id: number;
+  platform?: string;
+  /** idle / starting / running / saving / saved / failed / cancelled / expired */
+  state: string;
+  message?: string;
+  page?: { url?: string; title?: string };
+  seq?: number;
+  seconds_left?: number;
+  headless?: boolean;
+  timezone?: string;
+  locale?: string;
+}
+
+export interface BrowserFrame {
+  seq: number;
+  /** JPEG base64; нет — нового кадра не было. */
+  data?: string;
+  w?: number;
+  h?: number;
+  state: string;
+  page?: { url?: string; title?: string };
+}
+
+export type BrowserInputEvent =
+  | { t: "mouse"; kind: "down" | "up" | "move"; x: number; y: number; button?: "left" | "right" | "middle" }
+  | { t: "wheel"; x: number; y: number; dx: number; dy: number }
+  | { t: "press"; key: string }
+  | { t: "text"; text: string }
+  | { t: "nav"; url: string }
+  | { t: "back" }
+  | { t: "reload" };
+
 export interface AutoRun {
   id: number;
   label: string;

@@ -7,11 +7,16 @@ import { ApiError } from "@/api/client";
 import { useDeleteMutation } from "@/hooks/useDeleteMutation";
 import { useToast } from "@/components/Toast";
 import { Badge, ErrorState, Loading } from "@/components/ui";
+import { AccountSessionPanel, BrowserLoginDialog } from "@/pages/settings/AccountSession";
 
 export function AccountsSettings() {
   const qc = useQueryClient();
   const toast = useToast();
   const query = useQuery({ queryKey: qk.accounts, queryFn: accountsApi.list });
+  // Здоровье входа (способ, адрес выхода, предупреждения): только владельцу; нет ответа — карточки как раньше.
+  const health = useQuery({ queryKey: qk.accountHealth, queryFn: accountsApi.health, retry: false });
+  const healthOf = (id: number) => health.data?.find((h) => h.account_id === id);
+  const [login, setLogin] = useState<{ id: number; label: string } | null>(null);
   const [platform, setPlatform] = useState("youtube");
   const [label, setLabel] = useState("");
   const [proxy, setProxy] = useState("");
@@ -31,6 +36,25 @@ export function AccountsSettings() {
       qc.invalidateQueries({ queryKey: qk.accounts });
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось сохранить аккаунт"),
+  });
+
+  // Новый аккаунт без cookie: владелец сам входит в браузере сервиса через прокси аккаунта.
+  const createInBrowser = useMutation({
+    mutationFn: () =>
+      accountsApi.browserLogin.create({ platform, label: label.trim(), proxy_url: proxy.trim() || undefined }),
+    onSuccess: (out) => {
+      setLogin({ id: out.account.id, label: out.account.label });
+      setLabel("");
+      setProxy("");
+      qc.invalidateQueries({ queryKey: qk.accounts });
+      qc.invalidateQueries({ queryKey: qk.accountHealth });
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось открыть браузер сервиса"),
+  });
+  const startLogin = useMutation({
+    mutationFn: (acc: { id: number; label: string }) => accountsApi.browserLogin.start(acc.id).then(() => acc),
+    onSuccess: (acc) => setLogin(acc),
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось открыть браузер сервиса"),
   });
 
   const del = useDeleteMutation<Account>({
@@ -102,8 +126,20 @@ export function AccountsSettings() {
             }
           >
             {create.isPending ? "Сохранение…" : "Сохранить аккаунт"}
+          </button>{" "}
+          <button
+            className="btn"
+            disabled={createInBrowser.isPending || !label.trim() || Boolean(cookie.trim())}
+            title="Без cookie: окно браузера сервиса через прокси аккаунта, входите сами"
+            onClick={() => createInBrowser.mutate()}
+          >
+            {createInBrowser.isPending ? "Открываю…" : "…или войти в браузере сервиса"}
           </button>
         </div>
+        <span className="muted" style={{ fontSize: 12 }}>
+          Вход в браузере сервиса надёжнее cookie: тот же браузер, прокси и UA потом и загружают, и заходят. Нужен свой
+          прокси аккаунта.
+        </span>
       </div>
 
       {query.isLoading ? (
@@ -129,6 +165,12 @@ export function AccountsSettings() {
                 <span>прокси: {acc.proxy_display}</span>
                 {acc.missing_cookies ? <span style={{ color: "var(--warn)" }}>не хватает: {acc.missing_cookies}</span> : null}
               </div>
+              {healthOf(acc.id) ? (
+                <AccountSessionPanel
+                  health={healthOf(acc.id)!}
+                  onLogin={() => startLogin.mutate({ id: acc.id, label: acc.label })}
+                />
+              ) : null}
               {acc.platform === "youtube" || acc.platform === "tiktok" ? <AccountSessionRow account={acc} /> : null}
               {acc.platform === "youtube" ? <AccountChannelForm account={acc} /> : null}
               <AccountProxyForm account={acc} />
@@ -141,13 +183,14 @@ export function AccountsSettings() {
           ))}
         </div>
       )}
+      {login ? <BrowserLoginDialog accountId={login.id} label={login.label} onClose={() => setLogin(null)} /> : null}
     </div>
   );
 }
 
 const SESSION_TEXT: Record<string, string> = {
   ok: "вход живой",
-  needs_reauth: "вылетел — обнови куки расширением",
+  needs_reauth: "вылетел — обнови куки расширением или войди в браузере сервиса",
   captcha: "просит проверку (капча)",
   error: "проверка не удалась",
 };
