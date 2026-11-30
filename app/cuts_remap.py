@@ -82,8 +82,17 @@ def remap_layers(layers: list[dict], mapper: CutMap, min_len: float = 0.1) -> li
     """
     if not mapper:
         return layers
+    from app.word_anchor import remap_anchored
+
     out: list[dict] = []
     for layer in layers or []:
+        anchored = remap_anchored(layer, mapper)
+        if anchored is not None:
+            # Слой «на слове»: начало — переведённая секунда слова + offset, длина та же (app/word_anchor.py);
+            # слово вырезано — слоя нет.
+            if anchored:
+                out.append(anchored)
+            continue
         start, end = float(layer["start"]), float(layer["end"])
         got = mapper.range(start, end, min_len)
         if start <= PINNED_START_SEC and (got is None or got[1] - got[0] < (end - start) / 2):

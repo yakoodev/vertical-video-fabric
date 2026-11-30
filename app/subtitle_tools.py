@@ -395,6 +395,15 @@ def word_at(ctx: ToolContext, ref: Any) -> dict:
         ref = {"text": ref}
     if not isinstance(ref, dict):
         raise ToolError("at_word: {line, word} или {text, nth}")
+    if ref.get("index") is not None and ref.get("line") is None:
+        # Номер слова в словах субтитров клипа (как у якоря слоя, app/word_anchor.py) → строка и место в ней.
+        from app.word_anchor import line_of_index
+
+        pos = line_of_index(ctx.store.get_clip_plan_subtitles(ctx.plan_id) or {}, ref["index"])
+        if pos is None and ref.get("text") is None:
+            raise ToolError(f"at_word: слова №{ref['index']} нет в субтитрах")
+        if pos is not None:
+            ref = {**ref, "line": pos[0], "word": pos[1]}
     by_index = None
     if ref.get("line") is not None:
         try:

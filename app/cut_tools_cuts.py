@@ -130,6 +130,39 @@ def h_suggest_cuts(ctx: ToolContext, args: dict) -> dict:
             "note": "шкала clip (до вырезов, как слои и субтитры get_clip); передай cuts в apply_cuts как есть"}
 
 
+def h_voice_trim(ctx: ToolContext, args: dict) -> dict:
+    """Почистить живую запись голоса (app/voice_trim.py): паразиты, фальстарты, длинные паузы → вырезы клипа."""
+    from app.voice_trim import DEFAULT_FADE_MS, apply_trim, plan_for_clip
+
+    options: dict = {}
+    for key in ("fillers", "false_starts", "pauses"):
+        if args.get(key) is not None:
+            options[key] = args.get(key) is not False
+    for key in ("max_pause", "keep_pad"):
+        value = _num(args.get(key))
+        if value is not None:
+            options[key] = float(value)
+    try:
+        plan = plan_for_clip(ctx.store, ctx.plan_id, args.get("script"), **options)
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+    clock = _clock(ctx)
+    out = {**plan, "cuts": plain_cuts_to_clip(clock, plan.get("cuts") or []),
+           "items": plain_cuts_to_clip(clock, plan.get("items") or []), "time": "clip"}
+    out.pop("existing_cuts", None)
+    if not args.get("apply"):
+        out["note"] = ("только предпросмотр: items — что уйдёт и почему (risky — проверь сам, в cuts не входит); "
+                       "apply: true — вырезать cuts (вместе с прежними вырезами клипа), Ctrl+Z вернёт")
+        return out
+    ctx.before_change()
+    fade = _num(args.get("fade_ms"))
+    applied = apply_trim(ctx.store, ctx.plan_id, plan.get("cuts") or [], merge=args.get("merge", True) is not False,
+                         fade_ms=DEFAULT_FADE_MS if fade is None else (float(fade) or None), label=None)
+    applied.pop("render_settings", None)
+    out["applied"] = {**applied, "cuts": len(applied.get("cuts") or []), "finished_duration": _clock(ctx).final_duration}
+    return out
+
+
 def _pace_suggest(ctx: ToolContext, pace: str) -> dict:
     """Пресет темпа по типу ролика (app/pace_presets.py): паузы дольше порога типа, с проверкой результата."""
     from app.cuts import plan_duration

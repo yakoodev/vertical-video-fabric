@@ -294,6 +294,18 @@ props по типу:
          w, h, radius, feather, depth, edge, edgeWidth, fill, direction, dip; start..end слоя — отрезок перехода
   progress: w, h, value 0..1, track, fill (цвет или [c1,c2]), radius, label, font, labelColor
   chart: kind {'|'.join(enums['charts'])}, data [{{label,value,color?}}] ≤12, w, h, palette, font, labelColor, showValues, title
+  figure (объяснялки: формула / график / схема — пишется по шагам за половину слоя ≤ 2.5 с; свой темп — ключи progress):
+         kind formula|chart|diagram, title (подпись сверху), panel (null — без тёмной карточки), color, accent, font,
+         build write (по элементам, по умолчанию) | fade | none.
+         formula: tex — TeX-подмножество (в JSON слэш двойной: "\\\\frac{{a}}{{b}}"): ^ _ \\frac \\sqrt[n]{{}} \\left( \\right) \\text{{}}
+           \\mathbf \\color{{#hex}}{{}} \\boxed{{}} \\hl{{}} (маркер) \\hat \\bar \\vec, \\sum \\prod \\int \\lim (пределы над/под),
+           греческие, \\cdot \\times \\pm \\le \\ge \\ne \\approx \\equiv \\to \\Rightarrow \\in \\subset \\cup \\infty \\partial,
+           \\sin \\log …, пробелы \\, \\; \\quad, перенос строки \\\\; size (кегль, 110), w (предел ширины 920 — длинная
+           формула ужимается), align. Пример: {{kind: formula, title: "Сложный процент", tex: "S = P\\\\left(1+\\\\frac{{r}}{{n}}\\\\right)^{{nt}}"}}
+         chart: chart bar|hbar|line|pie|donut, data [{{label, value, color?}}] ≤12, w 880, h 700, palette, showValues, centerLabel
+         diagram: nodes [{{id, label, sub?, color?, shape box|pill|circle|diamond}}] ≤12, edges [{{from, to, label?, dashed?}}] ≤16,
+           direction lr (слева направо) | tb (сверху вниз — лучше для 9:16), w 960, h 720, size (кегль подписей 40);
+           блоки появляются по уровням, стрелки дорисовываются к следующим
   callout: title, subtitle, accent, style {'|'.join(enums['callouts'])}, font, w
   social (карточка «в стиле соцсети», без логотипов): style comment|post, theme dark|light, name, handle, time, text (≤500,
          перенос по словам, сверх maxLines — «…»), avatar (эмодзи/буквы), accent, avatarImage, image (post, 5:3), likes, likesTo
@@ -336,6 +348,8 @@ props по типу:
          нет поля — по имени слоя (озвучка/голос/voice → voice, музыка → music) и длине (длинная дорожка → music, иначе sfx).
          Голос: mode track + role voice, end = длина файла (без end у audio с файлом — так и ставится) — или сразу
          add_voiceover; эффект: mode effect, volume 0.3–0.6
+На слове: at_word {{index | text + nth, edge start|end, offset}} у слоя (и until_word — конец) и у точки ключа — время
+  по слову речи, сервис пересчитывает его при смене субтитров, вырезов и кусков (t/word в якоре пишет сам).
 Все допустимые поля props (остальное отбрасывается): {fields}
 Камера: [{{t (время клипа), zoom 1..4, x, y, ease?, shake? 0..1}}] — двигает только видео (в раскладках pip_cam/split — только игру, окошко вебки на месте)
   и слои с followCamera: true (путь камеры в их ключи не копируй).
@@ -347,10 +361,12 @@ props по типу:
 
 _AT_WORD_SCHEMA = {
     "type": "object",
-    "description": "вместо времени: начало слова субтитров — {line, word} из get_clip или {text, nth}",
+    "description": ("вместо времени: начало слова субтитров — {line, word} из get_clip или {text, nth}; слой остаётся "
+                    "привязан к слову (поедет за ним при смене субтитров и вырезов)"),
     "properties": {
         "line": {"type": "integer"}, "word": {"type": "integer"},
         "text": {"type": "string"}, "nth": {"type": "integer", "description": "какое по счёту вхождение, с 1"},
+        "index": {"type": "integer", "description": "номер слова в словах субтитров клипа (с 0)"},
     },
 }
 
@@ -360,7 +376,9 @@ def _layer_schema() -> dict:
     anim = {**_obj({"type": {"type": "string", "enum": enums["anims"]}, "duration": {"type": "number"}}),
             "description": "null, type none или duration 0 — без анимации"}
     key_point = _obj({"t": {"type": "number"}, "v": {"type": "number"},
-                      "ease": {"type": "string", "enum": enums["easings"]}}, ["t", "v"])
+                      "ease": {"type": "string", "enum": enums["easings"]},
+                      "at_word": {"type": "object", "description": "t по слову: {text, nth?} или {index}, offset?"}},
+                     ["t", "v"])
     return _obj(
         {
             "id": {"type": "string", "description": "необязательно; ^[A-Za-z0-9_-]{1,32}$"},

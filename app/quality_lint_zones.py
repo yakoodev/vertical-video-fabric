@@ -253,7 +253,7 @@ def is_sticker(layer: dict) -> bool:
 
 
 ZONE_TYPES = ("text", "counter", "callout", "nameplate", "social", "emoji", "image", "bubbles", "carousel", "waveform",
-              "flow_diagram", "ui")
+              "flow_diagram", "ui", "figure")
 
 
 def layer_box(layer: dict, t: float, camera: Any = None) -> tuple[float, float, float, float] | None:
@@ -286,7 +286,7 @@ def layer_box(layer: dict, t: float, camera: Any = None) -> tuple[float, float, 
     elif kind == "carousel":
         # Соседние карточки выглядывают за край нарочно — проверяем центральную.
         w, h = _num(props.get("cardW"), 600.0), _num(props.get("cardH"), 780.0)
-    elif kind in ("bubbles", "waveform", "flow_diagram", "ui"):
+    elif kind in ("bubbles", "waveform", "flow_diagram", "ui", "figure"):
         from app.aspect import layer_size
 
         if kind == "ui" and props.get("component") == "hook" and props.get("variant") == "fill":

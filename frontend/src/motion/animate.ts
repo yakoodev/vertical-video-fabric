@@ -89,6 +89,9 @@ function defaultProgress(type: LayerType, local: number, dur: number): number {
       return ease("outCubic", local / (dur * 0.5));
     case "chart":
       return ease("outCubic", local / (dur * 0.4));
+    case "figure":
+      // Формула/схема/график: ход ровный (кривые — у элементов, layers/figure.ts), за половину слоя, не дольше 2.5 с.
+      return clamp01(local / Math.max(0.5, Math.min(2.5, dur * 0.5)));
     case "social":
       // Карточка: лайки считают вверх за первые 60 % слоя.
       return ease("outCubic", local / (dur * 0.6));

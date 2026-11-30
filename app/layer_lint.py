@@ -173,6 +173,10 @@ def _layer_box(layer: dict, ref_h: float = 1920.0) -> tuple[float, float]:
         height = _num(props.get("size"), 160.0) or 160.0
     elif kind in ("shape", "progress", "chart"):
         height = _num(props.get("h"), 120.0) or 120.0
+    elif kind == "figure":
+        from app.motion_schema_figure import figure_size
+
+        height = figure_size(props)[1]
     elif kind == "callout":
         height = 180.0
     elif kind == "nameplate":
@@ -429,6 +433,11 @@ def lint_layers(layers: list[dict], duration: float | None = None, only_ids: set
             warnings.append(f"{lid}: на {t:.1f} с на экране {len(together)} слоя графики — перегруз "
                             f"(≤ {limits['max_graphics']})")
     warnings.extend(caption_overlap_warnings(visible, only_ids, ref_h))
+    if only_ids is not None:
+        # Раскладка новых/правленых слоёв (app/layout_lint.py): наложения, за кадром, мелкий текст — ✗ / !.
+        from app.layout_lint import layout_warnings
+
+        warnings.extend(layout_warnings(layers, fmt, only_ids, camera, duration))
     promo = promo_warnings(layers, duration, only_ids, canvas=canvas, backdrop=backdrop, camera=camera, sizes=sizes,
                            fmt=fmt)
     if promo:

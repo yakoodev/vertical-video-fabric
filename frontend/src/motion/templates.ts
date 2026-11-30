@@ -29,6 +29,7 @@ import { FLAT_TEMPLATES } from "./templates/flat";
 import { logoIntro, logoOutro } from "./templates/logo";
 import { proofCard } from "./templates/proof";
 import { attachPitfalls } from "./templates/pitfalls";
+import { diagramCard, figureChart, formulaCard } from "./templates/figure";
 
 export { TEMPLATE_CATEGORIES, newLayerId } from "./templates/kit";
 export type { TemplateParamType, TemplateParam, TemplateParams, TemplateResult, MotionTemplate } from "./templates/kit";
@@ -52,6 +53,10 @@ export const TEMPLATES: MotionTemplate[] = [
   barChart,
   donutChart,
   pieChart,
+  // Объяснялки: формула, схема, график слоем figure.
+  formulaCard,
+  diagramCard,
+  figureChart,
   proofCard,
   subscribe,
   lookHere,

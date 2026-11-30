@@ -85,6 +85,8 @@ def _layer_summary(layer: dict) -> str:
         "counter": lambda: f"счётчик {props.get('from', 0)}→{props.get('to', '')}",
         "progress": lambda: "шкала",
         "chart": lambda: f"график {props.get('kind') or ''}",
+        "figure": lambda: {"formula": f"формула «{_short(props.get('tex'))}»", "chart": f"график {props.get('chart') or 'bar'}",
+                           "diagram": f"схема из {len(props.get('nodes') or [])} блоков"}.get(props.get("kind") or "formula", "формула"),
         "callout": lambda: f"плашка «{_short(props.get('title'))}»",
         "nameplate": lambda: f"плашка канала {props.get('platform') or ''} «{_short(props.get('handle'))}»",
         "social": lambda: ("пост" if props.get("style") == "post" else "комментарий")
@@ -145,6 +147,8 @@ def _place_on_word(ctx: ToolContext, item: dict) -> dict:
     — раньше конец приходилось считать руками."""
     if item.get("at_word") is None and item.get("until_word") is None:
         return item
+    from app.word_anchor import anchor_from_found
+
     item = dict(item)
     until = item.pop("until_word", None)
     if item.get("at_word") is None:
@@ -152,13 +156,22 @@ def _place_on_word(ctx: ToolContext, item: dict) -> dict:
     else:
         found = word_at(ctx, item.pop("at_word"))
         item["_on_word"] = found  # какое слово на деле под слоем — в ответ add_layers (QA 4: звук не на том слове)
-        start = round(found["t"] + float(item.pop("word_offset", 0) or 0), 3)
+        offset = float(item.pop("word_offset", 0) or 0)
+        start = round(found["t"] + offset, 3)
+        # Якорь остаётся в слое (app/word_anchor.py): поменяются субтитры или вырезы — слой поедет за словом.
+        anchor = anchor_from_found(ctx.store, ctx.plan_id, found, offset)
+        if anchor:
+            item["at_word"] = anchor
     if until is not None:
-        end = word_time(ctx, until)
+        found_until = word_at(ctx, until)
+        end = found_until["t"]
         if end <= start + 0.1:
             raise ToolError("until_word: это слово раньше начала слоя — выбери более позднее")
         item.pop("duration", None)
         item["start"], item["end"] = max(0.0, start), round(end, 3)
+        anchor = anchor_from_found(ctx.store, ctx.plan_id, found_until)
+        if anchor:
+            item["until_word"] = anchor
         return item
     if item.get("duration") is not None:
         length = float(item.pop("duration"))
@@ -345,3 +358,20 @@ def _label_camera(args: dict) -> str:
         return "Убираю наезды камеры"
     peak = max(keys, key=lambda k: _num(k.get("zoom"), 1.0) or 1.0)
     return f"Наезд камеры до {(_num(peak.get('zoom'), 1.0) or 1.0):.2f}× на {(_num(peak.get('t'), 0.0) or 0.0):.1f} с"
+
+def _anchor_patch(ctx: ToolContext, layer: dict, patch: dict) -> dict:
+    """update_layer с at_word / until_word ({line, word}, {text, nth} или строка): слово → якорь и новое время;
+    at_word: null — отвязать от слова (слой остаётся на месте)."""
+    if patch.get("at_word") is None and patch.get("until_word") is None:
+        return patch
+    keep = ("at_word", "until_word", "word_offset", "duration", "start", "end")
+    item = {**{k: v for k, v in layer.items() if k not in ("at_word", "until_word")},
+            **{k: v for k, v in patch.items() if k in keep and v is not None}}
+    if "duration" not in item and "end" not in patch:
+        item["duration"] = float(layer.get("end") or 0) - float(layer.get("start") or 0)
+    placed = _place_on_word(ctx, item)
+    out = {k: v for k, v in patch.items() if k not in ("word_offset", "duration")}
+    for k in ("at_word", "until_word", "start", "end"):
+        if k in placed and placed[k] is not None:
+            out[k] = placed[k]
+    return out

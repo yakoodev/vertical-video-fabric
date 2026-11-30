@@ -263,7 +263,7 @@ MODULES: list[Module] = [
         "jump_cuts", "Джамп-каты", "montage",
         "Найти паузы и слова-паразиты и вырезать их из клипа.",
         cost=("cpu",), cost_note="анализ звука клипа",
-        tools=("suggest_cuts", "apply_cuts"),
+        tools=("suggest_cuts", "apply_cuts", "voice_trim"),
         routes=("/api/clip-plans/{id}/cuts/*",),
         ui=("панель ✂ Вырезы в редакторе",),
     ),

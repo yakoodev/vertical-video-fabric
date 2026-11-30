@@ -179,6 +179,19 @@ DECLICK_SEC = 0.03
 # Джамп-кат (вырезанная пауза внутри куска, app/cuts.py): склейка посреди
 # речи — фейд короче, чтобы не «проглотить» начало слога, но щелчка нет.
 JUMP_DECLICK_SEC = 0.018
+# Своё сглаживание стыков вырезов (voice_trim, app/voice_trim.py): transition.jump_fade, с — затухание и нарастание
+# звука на стыке джамп-ката вместо 18 мс (стык лежит в тишине между словами — не слышно ни щелчка, ни провала).
+JUMP_FADE_RANGE = (0.005, 0.12)
+
+
+def jump_fade(transition: object) -> float:
+    """Длина фейда звука на стыке джамп-ката: своя ``transition.jump_fade`` или JUMP_DECLICK_SEC."""
+    value = transition.get("jump_fade") if isinstance(transition, dict) else None
+    try:
+        sec = float(value) if value is not None else 0.0
+    except (TypeError, ValueError):
+        sec = 0.0
+    return min(JUMP_FADE_RANGE[1], max(JUMP_FADE_RANGE[0], sec)) if sec > 0 else JUMP_DECLICK_SEC
 
 
 def normalize_transition(raw: object) -> dict:
@@ -220,6 +233,9 @@ def normalize_transition(raw: object) -> dict:
     joins = _join_overrides(src.get("joins"))
     if joins:
         out["joins"] = joins
+    if src.get("jump_fade") not in (None, "", 0):
+        # Только если задано (voice_trim): прежние настройки перехода остаются ровно прежними.
+        out["jump_fade"] = round(jump_fade(src), 3)
     return out
 
 
@@ -801,7 +817,7 @@ def build_join_args(
                 if overlap > 0:
                     filters.append(f"[{previous}][n{k}]acrossfade=d={overlap:.3f}:c1=tri:c2=tri[{label}]")
                 else:
-                    fade = JUMP_DECLICK_SEC if _is_jump(jump_joins, k - 1) else DECLICK_SEC
+                    fade = jump_fade(transition) if _is_jump(jump_joins, k - 1) else DECLICK_SEC
                     filters.append(
                         f"[{previous}]afade=t=out:st={max(0.0, _elapsed(durations, overlaps, k) - fade):.3f}:"
                         f"d={fade}[{label}f]"
@@ -824,10 +840,10 @@ def build_join_args(
                 jump_in = k > 0 and _is_jump(jump_joins, k - 1)
                 jump_out = k < n - 1 and _is_jump(jump_joins, k)
                 if k > 0 and (declick or jump_in):
-                    fade = JUMP_DECLICK_SEC if jump_in else DECLICK_SEC
+                    fade = jump_fade(transition) if jump_in else DECLICK_SEC
                     chain += f",afade=t=in:st=0:d={fade}"
                 if k < n - 1 and (declick or jump_out):
-                    fade = JUMP_DECLICK_SEC if jump_out else DECLICK_SEC
+                    fade = jump_fade(transition) if jump_out else DECLICK_SEC
                     if length > fade:
                         chain += f",afade=t=out:st={length - fade:.3f}:d={fade}"
                 pieces.append(f"{chain}[p{k}]")

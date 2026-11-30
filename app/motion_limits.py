@@ -45,6 +45,8 @@ LAYER_TYPES = (
     "tracked_text", "trail",
     # Физика твёрдых тел (frontend/src/motion/physics.ts, matter.js; app/physics_tools.py).
     "physics",
+    # Формула / график / схема для объяснялок (frontend/src/motion/layers/figure.ts; app/motion_schema_figure.py).
+    "figure",
 )
 VISUAL_TYPES = tuple(t for t in LAYER_TYPES if t not in ("audio", "transition"))
 # logo_reveal: как открывается логотип и как уходит (LOGO_REVEALS / LOGO_EXITS в logoreveal.ts).

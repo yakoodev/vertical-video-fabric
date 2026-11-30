@@ -212,6 +212,11 @@ def _normalize_layer(raw: Any, index: int, taken: set[str], rep: _Report) -> dic
     _unescape_props(layer["props"], ltype)
     _marker_text_color(layer, props_raw)
     layer["keys"] = _norm_keys(raw.get("keys"), rep, f"{where}.keys", ltype)
+    if raw.get("at_word") is not None or raw.get("until_word") is not None or isinstance(raw.get("keys"), dict):
+        # Якорь «на слове» (app/word_anchor.py): время пересчитывает сервис по словам субтитров клипа.
+        from app.word_anchor import normalize_layer_anchors
+
+        normalize_layer_anchors(layer, raw)
     layer["in"] = _norm_anim(raw.get("in"), rep, f"{where}.in", layer)
     layer["out"] = _norm_anim(raw.get("out"), rep, f"{where}.out", layer)
     layer["loop"] = _norm_loop(raw.get("loop"), rep, f"{where}.loop", ltype)
@@ -233,6 +238,10 @@ def _normalize_layer(raw: Any, index: int, taken: set[str], rep: _Report) -> dic
         _fx_rules(layer, raw, rep, where)
     if ltype == "transition":
         _transition_rules(layer, rep, where)
+    if ltype == "figure":
+        from app.motion_schema_figure import figure_rules
+
+        figure_rules(layer, props_raw, rep, where)
     _check_required(layer, rep, where)
     _clamp_effect_volume(layer, rep, where)
     return layer
@@ -388,6 +397,7 @@ TEXT_FIELDS: dict[str, tuple[str, ...]] = {
     "counter": ("prefix", "suffix"),
     "callout": ("title", "subtitle"),
     "chart": ("title", "centerLabel"),
+    "figure": ("title", "centerLabel"),
     "nameplate": ("handle",),
     "social": ("name", "text", "handle", "time"),
     "ui": ("label", "title", "text", "unit", "delta", "markerLabel"),
@@ -409,7 +419,7 @@ def _unescape_props(props: dict, ltype: str) -> None:
     for key in TEXT_FIELDS.get(ltype, ()):
         if isinstance(props.get(key), str):
             props[key] = unescape_text(props[key])
-    if ltype == "chart":
+    if ltype in ("chart", "figure"):
         for item in props.get("data") or []:
             if isinstance(item, dict) and isinstance(item.get("label"), str):
                 item["label"] = unescape_text(item["label"])
@@ -438,6 +448,12 @@ def _check_required(layer: dict, rep: _Report, where: str) -> None:
                                      "картинки/GIF из «Файлов для монтажа»")
     elif ltype == "chart" and not props["data"]:
         rep(f"{where}.props.data", "у графика нет данных")
+    elif ltype == "figure":
+        from app.motion_schema_figure import figure_required
+
+        missing = figure_required(props)
+        if missing:
+            rep(f"{where}.props", missing)
     elif ltype == "callout" and not props["title"].strip() and not props["subtitle"].strip():
         rep(f"{where}.props", "у плашки пустые title и subtitle")
     elif ltype == "scene" and not props["scene"].get("nodes"):

@@ -36,7 +36,39 @@ export type CutApplyResult = {
   render_settings: RenderSettings | null;
 };
 
+/** Чистка голоса (app/voice_trim.py): что уйдёт и почему. */
+export type VoiceTrimKind = "filler" | "false_start" | "extra" | "pause";
+export type VoiceTrimItem = CutItem & { kind: VoiceTrimKind; words: string; risky?: boolean };
+export type VoiceTrimRequest = {
+  /** Текст, который диктор должен был сказать (необязательно). */
+  script?: string;
+  apply?: boolean;
+  /** С apply: свой выбор вырезов (иначе — рекомендованные). */
+  cuts?: JumpCut[];
+  merge?: boolean;
+  fillers?: boolean;
+  false_starts?: boolean;
+  pauses?: boolean;
+  max_pause?: number;
+  keep_pad?: number;
+  /** Сглаживание звука на стыках, мс. */
+  fade_ms?: number;
+};
+export type VoiceTrimResult = {
+  cuts: JumpCut[];
+  items: VoiceTrimItem[];
+  saved_sec: number;
+  before_sec: number;
+  after_sec: number;
+  counts: Record<VoiceTrimKind, number>;
+  script?: { words: number; matched: number; missing: string[] };
+  applied?: CutApplyResult & { jump_fade?: number };
+};
+
 export const cutsApi = {
+  /** Почистить голос: паразиты, фальстарты, длинные паузы. Без apply — только предпросмотр. */
+  voiceTrim: (clipPlanId: number, body: VoiceTrimRequest = {}) =>
+    api.post<VoiceTrimResult>(`/api/clip-plans/${clipPlanId}/cuts/voice-trim`, body),
   /** Что вырезать — по сохранённым словам субтитров клипа. Ничего не сохраняет. */
   suggest: (clipPlanId: number, body: CutSuggestRequest = {}) =>
     api.post<CutSuggestion>(`/api/clip-plans/${clipPlanId}/cuts/suggest`, body),

@@ -394,6 +394,12 @@ def lint_clip(store: Any, clip_plan_id: int, checks: Any = None, platforms: Any 
 
             findings += subtitle_cover_findings(layers, pages_by_layer, ass, camera)
 
+    if "layout" in wanted:
+        # Раскладка графики до рендера: наложения, за кадром, зоны площадок, мелкий текст (✗ / ! / ✓).
+        from app.layout_lint import layout_findings
+
+        findings += layout_findings(rs, clock, out)
+
     mode = _media_flag(media)
     clip, path = (None, None)
     if mode != "no" and any(c in wanted for c in ("flashes", "loop", "freezes", "frame0", "dead")):

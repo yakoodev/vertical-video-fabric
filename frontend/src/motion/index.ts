@@ -78,6 +78,10 @@ export { collectImageRefs, collectAudioRefs, collectVideoLayers, collectAnimRefs
 export { animFrameIndex, voiceStateAt, voiceLevelAt, type VoiceState } from "./anim";
 export * from "./scene/index";
 export { sceneRenderer, sceneViewport } from "./layers/scene";
+export { figureRenderer, figureSize, formulaReveal } from "./layers/figure";
+export { parseTex, layoutTex, unknownCommands, TEX_COMMANDS, FORMULA_FONT } from "./figure/tex";
+export { diagramRanks, diagramNodes, DIAGRAM_MAX_NODES, DIAGRAM_MAX_EDGES } from "./figure/diagram";
+export { figureBox, texEstimate } from "./figure/size";
 export { pngtuberRenderer, pngtuberStateRef, pngtuberSize, PIXEL_ART_MAX, PNGTUBER_DEFAULT_W } from "./layers/pngtuber";
 export {
   invalidateTextCache,

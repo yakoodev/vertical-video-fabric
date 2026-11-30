@@ -64,8 +64,15 @@ export type NamedEasing =
 /** Имя кривой или CSS cubic-bezier строкой: "bezier(x1,y1,x2,y2)", x ∈ [0,1], y — любые (перелёт). */
 export type Easing = NamedEasing | `bezier(${string})`;
 
-/** Точка ключа: `t` — локальное время слоя (0 = `start`), ease действует до следующей точки. */
-export type KeyPoint = { t: number; v: number; ease?: Easing };
+/**
+ * Якорь «на слове» (app/word_anchor.py): время слоя/ключа — по слову речи клипа. index — номер в словах субтитров,
+ * text + nth — по тексту, edge — начало (по умолчанию) или конец слова, offset — сдвиг, с. t / word / lost пишет сервис
+ * (секунда слова на шкале clip, каким словом оказалось, слово не нашлось). Движок поле не читает — время уже в start.
+ */
+export type WordAnchor = { index?: number; text?: string; nth?: number; edge?: "start" | "end"; offset?: number; t?: number; word?: string; lost?: boolean };
+
+/** Точка ключа: `t` — локальное время слоя (0 = `start`), ease действует до следующей точки; at_word — t по слову. */
+export type KeyPoint = { t: number; v: number; ease?: Easing; at_word?: WordAnchor };
 
 /**
  * cropX/cropY/cropW/cropH — окно `crop` картинки (image) и видео (video) в долях: скролл
@@ -444,6 +451,52 @@ export type ChartProps = {
   centerLabel?: string;
 };
 
+/** Слой «формула / график / схема» для объяснялок (layers/figure.ts, figure/tex.ts, figure/diagram.ts). */
+export type FigureKind = "formula" | "chart" | "diagram";
+
+export type FigureNode = {
+  id: string;
+  label: string;
+  /** Вторая строка мельче. */
+  sub?: string;
+  color?: string | null;
+  shape?: "box" | "pill" | "circle" | "diamond";
+};
+
+export type FigureEdge = { from: string; to: string; label?: string; dashed?: boolean };
+
+export type FigureProps = {
+  kind: FigureKind;
+  /** Подпись над содержимым (в карточке). */
+  title?: string;
+  /** Рамка: у формулы — предел ширины (формула ужимается), у графика и схемы — размер. */
+  w?: number;
+  h?: number;
+  /** Чернила и акцент (маркер \hl, рамка \boxed, стрелки и обводка блоков). */
+  color?: string;
+  accent?: string;
+  font?: string;
+  weight?: number;
+  /** Подложка-карточка: цвет или null (по умолчанию тёмное стекло). */
+  panel?: string | null;
+  /** Появление по progress: write — по элементам (формула пишется, схема по шагам, график растёт), fade — целиком, none — сразу. */
+  build?: "write" | "fade" | "none";
+  /** formula: строка TeX (подмножество, figure/tex.ts), кегль px, выравнивание строк (\\). */
+  tex?: string;
+  size?: number;
+  align?: "left" | "center" | "right";
+  /** chart: вид, данные (как у слоя chart). */
+  chart?: ChartKind;
+  data?: ChartDatum[];
+  palette?: string[];
+  showValues?: boolean;
+  centerLabel?: string;
+  glow?: boolean;
+  /** diagram: блоки, стрелки, направление раскладки. */
+  nodes?: FigureNode[];
+  edges?: FigureEdge[];
+  direction?: "lr" | "tb";
+};
 export type CalloutStyle = "bar" | "box" | "pill" | "neon";
 
 export type CalloutProps = {
@@ -948,6 +1001,8 @@ export type LayerPropsMap = {
   counter: CounterProps;
   progress: ProgressProps;
   chart: ChartProps;
+  /** Формула / график / схема для объяснялок (layers/figure.ts). */
+  figure: FigureProps;
   callout: CalloutProps;
   nameplate: NameplateProps;
   social: SocialProps;
@@ -1021,6 +1076,10 @@ export type LayerBase = {
    * пути движения (motionblur.ts). Нет — значение клипа `Composition.motionBlur`; 0 — резко.
    */
   motionBlur?: number;
+  /** Начало — на слове речи (app/word_anchor.py); сервис пересчитывает start при смене субтитров и вырезов. */
+  at_word?: WordAnchor | null;
+  /** Конец — на слове речи (держать до слова). */
+  until_word?: WordAnchor | null;
 };
 
 /** За чем следует слой: лицо, объект класса COCO или точка/область кадра. */
@@ -1062,6 +1121,7 @@ export type PhysicsLayer = LayerOf<"physics">;
 export type CounterLayer = LayerOf<"counter">;
 export type ProgressLayer = LayerOf<"progress">;
 export type ChartLayer = LayerOf<"chart">;
+export type FigureLayer = LayerOf<"figure">;
 export type CalloutLayer = LayerOf<"callout">;
 export type NameplateLayer = LayerOf<"nameplate">;
 export type SocialLayer = LayerOf<"social">;
@@ -1094,6 +1154,7 @@ export type Layer =
   | CounterLayer
   | ProgressLayer
   | ChartLayer
+  | FigureLayer
   | CalloutLayer
   | NameplateLayer
   | SocialLayer

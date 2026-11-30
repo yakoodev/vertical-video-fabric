@@ -65,7 +65,7 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "set_audio_chain", "auto_sfx", "audio_crossfade")),
     "cuts": ("куски и кадр: вырезы, обрезка, скорость/реверс куска, цвет куска, фокус, где аватар/вебка, раскладка, "
              "хромакей, формат, части для TikTok", (
-        "suggest_cuts", "apply_cuts", "trim_piece", "set_segment_speed", "set_piece_color", "match_piece_colors",
+        "suggest_cuts", "apply_cuts", "voice_trim", "trim_piece", "set_segment_speed", "set_piece_color", "match_piece_colors",
         "set_end_hold", "set_focus", "auto_focus",
         "auto_crop_layer", "detect_avatar",
         "set_piece_fit", "set_layout", "set_chroma_key", "set_format", "set_aspect", "plan_tiktok_parts")),
