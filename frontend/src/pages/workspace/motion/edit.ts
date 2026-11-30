@@ -20,6 +20,7 @@ import {
   type KeyPoint,
   type Layer,
   type LayerBox,
+  type MeasuredEasing,
   type RenderEnv,
 } from "@/motion";
 
@@ -141,7 +142,7 @@ const round = (v: number, digits = 4) => Number(v.toFixed(digits));
 export function setAnimated(layer: Layer, prop: AnimatableProp, value: number, localT: number): Layer {
   const keys = layer.keys?.[prop];
   if (keys?.length) {
-    return { ...layer, keys: { ...layer.keys, [prop]: upsertKey(keys, localT, value) } };
+    return { ...layer, keys: { ...layer.keys, [prop]: withDefaultEase(prop, keys, upsertKey(keys, localT, value)) } };
   }
   if (prop === "progress") return layer;
   if (isCropProp(prop)) {
@@ -150,6 +151,59 @@ export function setAnimated(layer: Layer, prop: AnimatableProp, value: number, l
     return { ...layer, props: { ...layer.props, crop } };
   }
   return { ...layer, [prop]: round(value) } as Layer;
+}
+
+/**
+ * Кривая НОВОГО отрезка по замерам профи (motionmaxxing, frontend/src/motion/measuredEasings.ts): приход из-за
+ * края или с крупного к покою — softLand (торможение), уход за край / сжатие в точку — accelExit (разгон),
+ * проявление/затухание — cruise (ровно), прочее перемещение — glide. progress (счётчик, прорисовка) — без умолчания.
+ */
+export function defaultEaseFor(prop: AnimatableProp, from: number, to: number): MeasuredEasing | undefined {
+  const off = (v: number) => v < -0.02 || v > 1.02;
+  if (prop === "progress") return undefined;
+  if (prop === "opacity") return "cruise";
+  if (prop === "x" || prop === "y") {
+    if (off(to) && !off(from)) return "accelExit";
+    if (off(from) && !off(to)) return "softLand";
+    return "glide";
+  }
+  if (prop === "scale") {
+    if (to < from && to <= 0.35) return "accelExit";
+    if (Math.abs(to - 1) < Math.abs(from - 1)) return "softLand";
+    return "glide";
+  }
+  return "glide";
+}
+
+/**
+ * Умолчание кривой только там, где движение НОВОЕ (раньше значение стояло): ключ после последнего (или правка
+ * последнего, если до него стояло то же значение) — ease прежнего последнего, если он не задан; так же ключ до
+ * первого — свой ease; ключ посреди — ease ключа слева. Сохранённые движения не трогаются.
+ */
+export function withDefaultEase(prop: AnimatableProp, before: KeyPoint[], after: KeyPoint[]): KeyPoint[] {
+  if (after.length < 2) return after;
+  const old = new Set(before);
+  const i = after.findIndex((p) => !old.has(p));
+  if (i < 0) return after;
+  const inserted = after.length === before.length + 1;
+  if (!inserted && after.length !== before.length) return after;
+  const out = [...after];
+  const cur = out[i];
+  // Правка значения: умолчание — только если до правки отрезок стоял (то же значение у соседа).
+  const flat = (j: number) => inserted || (before[j] !== undefined && before[i] !== undefined && before[j].v === before[i].v);
+  if (i === out.length - 1) {
+    const prev = out[i - 1];
+    if (prev.ease !== undefined || prev.v === cur.v || !flat(i - 1)) return out;
+    const ease = defaultEaseFor(prop, prev.v, cur.v);
+    if (ease) out[i - 1] = { ...prev, ease };
+  } else if (i === 0) {
+    if (cur.ease !== undefined || cur.v === out[1].v || !flat(1)) return out;
+    const ease = defaultEaseFor(prop, cur.v, out[1].v);
+    if (ease) out[0] = { ...cur, ease };
+  } else if (inserted && out[i - 1].ease !== undefined && cur.ease === undefined) {
+    out[i] = { ...cur, ease: out[i - 1].ease };
+  }
+  return out;
 }
 
 export function upsertKey(points: KeyPoint[], t: number, v: number): KeyPoint[] {
@@ -170,7 +224,7 @@ export function toggleKey(layer: Layer, prop: AnimatableProp, localT: number, cu
   const existing = keyAt(layer, prop, localT);
   let next: KeyPoint[];
   if (existing) next = keys.filter((p) => p !== existing);
-  else next = upsertKey(keys, localT, current);
+  else next = withDefaultEase(prop, keys, upsertKey(keys, localT, current));
   const all = { ...(layer.keys ?? {}) };
   if (next.length) all[prop] = next;
   else delete all[prop];
