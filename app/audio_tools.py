@@ -372,8 +372,11 @@ def h_auto_mix(ctx: Any, args: dict) -> dict:
         return value
 
     apply = not (args.get("dry_run") is True or args.get("apply") is False)
+    sfx_mode = str(args.get("sfx_mode") or "voice")
+    if sfx_mode not in ("voice", "band"):
+        raise at.ToolError("sfx_mode: voice (звуки под голос) | band (в своей полосе над подложкой, balance_sfx)")
     try:
-        return auto_mix(
+        out = auto_mix(
             ctx.store, ctx.plan_id, target_lufs=num("target_lufs", None, -24, -9),
             music_under_voice_db=num("music_under_voice_db", -MUSIC_UNDER_TARGET_DB, -30, -6),
             duck_db=num("duck_db", AUTO_DUCK_DB, -24, 0),
@@ -381,6 +384,47 @@ def h_auto_mix(ctx: Any, args: dict) -> dict:
             apply=apply, save=lambda render: at._save_render(ctx, render), compare=args.get("compare") is not False)
     except (ValueError, KeyError) as exc:
         raise at.ToolError(f"auto_mix: {exc}") from exc
+    if sfx_mode == "band":
+        if not apply:
+            out["changes"] = [*out["changes"], "sfx_mode band: звуки подберутся в своей полосе после записи сведения "
+                              "(dry run считает по нынешней музыке — зови balance_sfx dry_run после auto_mix)"]
+            return out
+        # Сначала музыка и ducking (подложка уже новая), потом звуки — над ней в своей полосе.
+        band = _balance(ctx, {"dry_run": False})
+        out["changes"] = [*out["changes"], *band["changes"]]
+        out["sfx_band"] = band.get("layer_gains")
+        out["mix"] = (at._current_render(ctx).get("mix") or out.get("mix"))
+    return out
+
+
+def _balance(ctx: Any, args: dict) -> dict:
+    from app.sfx_gain import CAP_DB, PEAK_CAP_DB, TARGET_DB, balance_clip
+
+    at = _at()
+
+    def num(name: str, default: float, lo: float, hi: float) -> float:
+        value = at._num(args.get(name))
+        if value is None:
+            return default
+        if not lo <= value <= hi:
+            raise at.ToolError(f"{name}: {lo:g}..{hi:g}")
+        return value
+
+    soften = args.get("soften")
+    soften = "auto" if soften is True else "off" if soften in (None, False) else str(soften)
+    if soften not in ("off", "auto", "all"):
+        raise at.ToolError("soften: off | auto (только резким) | all")
+    apply = not (args.get("dry_run") is True or args.get("apply") is False)
+    try:
+        return balance_clip(ctx.store, ctx.plan_id, target_db=num("target_db", TARGET_DB, 0, 12),
+                            cap_db=num("cap_db", CAP_DB, 0, 12), peak_cap_db=num("peak_cap_db", PEAK_CAP_DB, 0, 20),
+                            soften=soften, apply=apply, save=lambda render: at._save_render(ctx, render))
+    except (ValueError, KeyError, RuntimeError) as exc:
+        raise at.ToolError(f"balance_sfx: {str(exc)[:300]}") from exc
+
+
+def h_balance_sfx(ctx: Any, args: dict) -> dict:
+    return _balance(ctx, args)
 
 
 # --------------------------------------------------------------------------- #
@@ -761,9 +805,28 @@ def tools() -> list:
             "audio_mix_report. / Auto-mix: music level + per-phrase ducking, sfx under voice, loudness target.",
             obj({"target_lufs": {"type": "number"}, "music_under_voice_db": {"type": "number"},
                  "duck_db": {"type": "number"}, "sfx_under_voice_db": {"type": "number"},
+                 "sfx_mode": {"type": "string", "enum": ["voice", "band"],
+                              "description": "звуки слоёв: voice — под голос (по умолчанию), band — в своей полосе "
+                                             "над подложкой (как balance_sfx, после музыки)"},
                  "dry_run": {"type": "boolean"}}),
             h_auto_mix, mutating=True,
             label=lambda a: "Прикидываю сведение" if a.get("dry_run") else "Свожу звук",
+        ),
+        Tool(
+            "balance_sfx", "Выравниваю звуки",
+            "Громкость звуков-эффектов (вжухи, удары, «динь» — audio-слои с ролью sfx) в СВОЕЙ полосе частот над "
+            "подложкой (голос + исходник + музыка + звук видео), как в профи-рекламе (motion-video-kit): полоса "
+            "звука — где 20–80 % его энергии; пик в ней на target_db (+3.5 дБ) громче подложки в той же полосе; "
+            "пределы — подъём 2–8 кГц ≤ cap_db (+4: резкие тики не торчат) и общий пик ≤ peak_cap_db (+6) над "
+            "подложкой. Повторы одного файла — одинаково, звуки ближе 0.15 с — ×0.6. soften auto — смягчить резкие "
+            "записи (срез 150 Гц / 6.5 кГц, фейды 10/150 мс; all — все). Пишет mix.layer_gains (поправки sfx-слоёв; "
+            "прочие остаются). dry_run — только таблица. Ответ: rows (полоса, подъём, 2–8 кГц, чем ограничен), "
+            "changes. Музыку и ducking ставь раньше (auto_mix) — подложка должна быть финальной. / Per-band SFX gain "
+            "solver over the voice/music bed with a 2–8 kHz cap; optional softening.",
+            obj({"target_db": {"type": "number"}, "cap_db": {"type": "number"}, "peak_cap_db": {"type": "number"},
+                 "soften": {"type": "string", "enum": ["off", "auto", "all"]}, "dry_run": {"type": "boolean"}}),
+            h_balance_sfx, mutating=True,
+            label=lambda a: "Прикидываю громкость звуков" if a.get("dry_run") else "Выравниваю звуки",
         ),
         Tool(
             "set_mix", "Ручки сведения",
@@ -789,7 +852,7 @@ def tools() -> list:
             "tremolo; reverse; gain; legacy — эффекты set_audio_fx), параметры с пределами и умолчаниями, готовые "
             "пресеты (telephone, radio, underwater, muffle, megaphone, lofi, voice_clean, voice_broadcast, "
             "voice_warm, small_room, hall, cave, dream, echo, slapback, monster, chipmunk, robot, sweep_in, "
-            "sweep_out, thin_out, slowdown), где применять (слой / голос / музыка / отрезок) и звуки auto_sfx. "
+            "sweep_out, thin_out, slowdown, soft_sfx), где применять (слой / голос / музыка / отрезок) и звуки auto_sfx. "
             "/ Audio effects reference.",
             obj({}), h_audio_fx_reference, scope="global", label=lambda a: "Смотрю звуковые эффекты",
         ),

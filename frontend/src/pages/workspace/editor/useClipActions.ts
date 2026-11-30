@@ -175,6 +175,20 @@ export function useClipActions({
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Автосведение не вышло"),
   });
+  // Звуки-эффекты в своей полосе над голосом и музыкой (app/sfx_gain.py, MCP balance_sfx).
+  const balanceSfx = useMutation({
+    mutationFn: async (clipPlanId: number) => {
+      await flushSettings();
+      return audioMixApi.balanceSfx(clipPlanId, { soften: "auto" });
+    },
+    onSuccess: async (r) => {
+      toast.success(r.rows.length ? `Выровнял звуки: ${r.rows.length} — перерендерь; Ctrl+Z откатит` : r.note);
+      mixReport.reset();
+      await qc.invalidateQueries({ queryKey: qk.source(sourceId) });
+      setSettingsNonce((n) => n + 1);
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Звуки не выровнялись"),
+  });
   // 🤬 Мат (app/censor.py): середина слова глушится (стиль — тишина, писк, шум…) + звёздочки в
   // субтитрах, без рендера. Проверку рендером и Whisper (verify) зовут агенты — это минуты.
   // Стиль "" — прежний стиль клипа (хранится у отрезков), у нового клипа — по умолчанию сервера.
@@ -474,7 +488,7 @@ export function useClipActions({
   });
 
   return {
-    musicFromUrl, composeCover, compile, batchAuto, autoEdit, mixReport, autoMix, censorMat, brands, applyBrand,
+    musicFromUrl, composeCover, compile, batchAuto, autoEdit, mixReport, autoMix, balanceSfx, censorMat, brands, applyBrand,
     undoEdit, redoEdit, segmentSpeed, snapBeats, pieceColor, matchColors, batch, focusOptions, setFocus, cutStrategies,
     refineCuts, autofocus, commit, setFixedFrame, setPlanFlag, editPieces, musicUrl, setMusicUrl, coverTitle,
     setCoverTitle, coverStyle, setCoverStyle, autoProgress, censorStyle, setCensorStyle, brandPick, setBrandPick,

@@ -152,6 +152,9 @@ def _music_chain(music: dict) -> tuple[str, str, str]:
     fade_out = max(0.0, float(music.get("fade_out_sec") or 0))
     duration = max(0.0, float(music.get("duration_sec") or 0))
     hold = _music_hold(music)
+    if float(music.get("start_sec") or 0) > 0:
+        # Трек с середины (app/music_fit.py, cut_in нового подбора): короткое нарастание — без щелчка на входе.
+        fade_in = max(fade_in, float(music.get("cut_in_sec") or 0))
     voice = "[0:a]"
     voice_chain = ""
     if hold > 0:
@@ -225,4 +228,7 @@ def _music_mix_fields(mix: dict | None) -> dict:
         out["sidechain"] = False
     if mix.get("music_fx"):
         out["fx"] = mix["music_fx"]
+    if mix.get("music_cut_in"):
+        # Не ручка сведения: render_plan кладёт сюда music_fit.cut_in на время рендера (в клип не пишется).
+        out["cut_in_sec"] = float(mix["music_cut_in"])
     return out
