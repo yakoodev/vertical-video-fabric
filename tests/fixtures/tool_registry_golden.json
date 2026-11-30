@@ -1725,6 +1725,31 @@
 "module": "amv",
 "handler": "h_amv_status",
 "label": true
+},
+{
+"name": "check_render",
+"title": "Проверяю готовый файл",
+"description": "4db09e9c6945c478",
+"parameters": "744948fad29aec3b",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_check_render",
+"label": false,
+"cost": [
+"cpu"
+]
+},
+{
+"name": "gauntlet_log",
+"title": "Таблица кругов проверяющего",
+"description": "f922c52bb552056c",
+"parameters": "8536d7eef9aa8e08",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_gauntlet_log",
+"label": true
 }
 ],
 "discovery": [
