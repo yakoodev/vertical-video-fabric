@@ -208,9 +208,10 @@ _CRITICAL_RE = re.compile(r"ПЛАТН|платн|confirm|₽|\bНЕ\b|НЕЛЬ�
 def mcp_tool_list(store: Any = None) -> list[dict]:
     """Инструменты включённых модулей (app/modules.py); выключенные в tools/list не попадают. Все до одного, со
     схемами целиком; длинные описания укорочены (``short_description``) — полностью их даёт describe_tool."""
-    from app import voice_edit_mcp
+    from app import editor_pointers, voice_edit_mcp
 
     out = list(voice_edit_mcp.tool_list())  # голосовой монтаж «Claude по подписке» (очередь команд монтажки)
+    out += editor_pointers.tool_list()  # что владелец показывает в открытой монтажке
     for tool in agent_tools.list_tools(include_discovery=True, store=store):
         schema = json.loads(json.dumps(tool.parameters))
         if tool.scope == "clip":
@@ -243,11 +244,14 @@ def mcp_tool_list(store: Any = None) -> list[dict]:
 def mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | None = None) -> dict:
     """Вызов инструмента → MCP CallToolResult (text + image). ``project_hint`` — проект работы клиента
     (``/mcp?project_id=N``): списки и новые холсты — в нём."""
-    from app import voice_edit_mcp
+    from app import editor_pointers, voice_edit_mcp
     from app.clip_history import snapshot
 
-    if name in voice_edit_mcp.NAMES:
-        payload = voice_edit_mcp.call(store, name, dict(arguments or {}))
+    if name in voice_edit_mcp.NAMES or name in editor_pointers.NAMES:
+        if name in voice_edit_mcp.NAMES:
+            payload = voice_edit_mcp.call(store, name, dict(arguments or {}))
+        else:
+            payload = editor_pointers.call(name, dict(arguments or {}))
         return {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, default=str)}],
                 "structuredContent": payload, "isError": payload.get("ok") is False}
     try:
@@ -272,6 +276,8 @@ def mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | No
     routed = voice_edit_mcp.route_clip_call(store, name, clip_id, args) if clip_id else None
     # Claude Code ведёт голосовую команду этого клипа — вызов идёт её транзакцией (одна отмена, каретка, события).
     result, ok = routed if routed is not None else agent_tools.run_tool(ctx, name, args, validate=True)
+    if routed is None and clip_id:  # голосовая транзакция шлёт событие сама
+        editor_pointers.publish_change(clip_id, name, ok, "mcp")
     if isinstance(result, agent_tools.ImageResult):
         data, mime = editor_agent._shrink_frame(result)
         import base64

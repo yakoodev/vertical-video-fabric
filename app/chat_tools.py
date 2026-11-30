@@ -569,6 +569,10 @@ def run(store: Any, name: str, args: dict, *, project_id: int | None,
             return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:300]}"}, False, clip_id
         return result, not (isinstance(result, dict) and result.get("ok") is False), clip_id
     result, ok = agent_tools.run_tool(ctx, name, args, validate=True, injected=frozenset(injected))
+    if tool.scope == "clip":  # правка клипа из чата проекта — открытая монтажка этого клипа видит её сразу
+        from app.editor_pointers import publish_change
+
+        publish_change(ctx.clip_plan_id, name, ok, "chat")
     return result, ok, clip_id
 
 

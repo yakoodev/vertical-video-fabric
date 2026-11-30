@@ -114,6 +114,42 @@ export function drawSelection(ctx: Ctx2D, box: LayerBox, cssScale: number, locke
   ctx.restore();
 }
 
+/** Габарит повёрнутой рамки по осям: полуширина и полувысота. */
+export function boxExtent(box: LayerBox): { ex: number; ey: number } {
+  const a = (box.rotation * Math.PI) / 180;
+  const hw = box.w / 2;
+  const hh = box.h / 2;
+  return { ex: Math.abs(hw * Math.cos(a)) + Math.abs(hh * Math.sin(a)), ey: Math.abs(hw * Math.sin(a)) + Math.abs(hh * Math.cos(a)) };
+}
+
+/** Плашка «Ш×В px» под рамкой выделения: размер слоя в пикселях кадра (холст превью — в полном разрешении кадра). */
+export function drawSizeBadge(ctx: Ctx2D, box: LayerBox, cssScale: number): void {
+  const label = `${Math.round(box.w)}×${Math.round(box.h)}`;
+  const { ey } = boxExtent(box);
+  const font = 11 * cssScale;
+  ctx.save();
+  ctx.font = `600 ${font}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+  const padX = 6 * cssScale;
+  const w = ctx.measureText(label).width + padX * 2;
+  const h = font + 6 * cssScale;
+  const gap = 8 * cssScale;
+  const W = ctx.canvas.width;
+  const H = ctx.canvas.height;
+  // Под рамкой; у нижнего края кадра — над ней.
+  let y = box.cy + ey + gap;
+  if (y + h > H - 2) y = Math.max(2, box.cy - ey - gap - h);
+  const x = Math.max(2, Math.min(W - w - 2, box.cx - w / 2));
+  ctx.fillStyle = "rgba(139, 92, 246, 0.92)";
+  ctx.beginPath();
+  ctx.roundRect?.(x, y, w, h, h / 2);
+  if (!ctx.roundRect) ctx.rect(x, y, w, h);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, x + padX, y + h / 2 + 0.5 * cssScale);
+  ctx.restore();
+}
+
 /** Ключ окна картинки → поле `props.crop`. */
 const CROP_FIELD: Record<CropProp, "x" | "y" | "w" | "h"> = { cropX: "x", cropY: "y", cropW: "w", cropH: "h" };
 

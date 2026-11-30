@@ -43,6 +43,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 from typing import Any, Callable
 
 from app import agent_settings as S
@@ -563,9 +564,17 @@ def _run_turn(store: Any, thread: dict, message: str, *, actor: str, message_id:
 
 
 def _attachments_note(attachments: list[dict]) -> tuple[str, list[dict]]:
+    from app.editor_pointers import POINTER_KINDS, attachment_line, clean_pointer
+
     clean, lines = [], []
     for item in attachments or []:
         kind = str(item.get("kind") or "")
+        if kind in POINTER_KINDS:  # «Показать агенту» из монтажки: слой, момент, отрезок, область кадра
+            pointer = clean_pointer(item)
+            if pointer:
+                lines.append(attachment_line(pointer))
+                clean.append(pointer)
+            continue
         try:
             ident = int(item.get("id"))
         except (TypeError, ValueError):
@@ -596,7 +605,9 @@ def send_to_thread(store: Any, thread_id: int, text: str, *, origin: str = "ui",
         if _live(_RUNS.get(int(thread_id))):
             raise ChatBusy("агент ещё отвечает на прошлое сообщение")
         history = model_history(store, thread)
-        user_id = add_thread_message(store, thread_id, "user", text or "(файл)", origin=origin,
+        only_pointers = files and all(f["kind"] in ("layer", "moment", "range", "area") for f in files)
+        shown = text or ("(показал в монтажке)" if only_pointers else "(файл)")
+        user_id = add_thread_message(store, thread_id, "user", shown, origin=origin,
                                      meta={"attachments": files} if files else None)
         used_model = model or thread.get("model") or settings.gemini_agent_model
         reply_id = add_thread_message(store, thread_id, "assistant", "", status="running", origin=origin, model=used_model)
@@ -610,12 +621,17 @@ def send_to_thread(store: Any, thread_id: int, text: str, *, origin: str = "ui",
             def on_step(steps: list) -> None:
                 update_message(store, reply_id, steps=steps)
 
+            started = time.monotonic()  # «Работал 3 мин · 11 шагов» в чате
+
+            def worked() -> dict:
+                return {"worked_sec": round(time.monotonic() - started, 1)}
+
             reply = ""
             try:
                 result = run_turn(store, get_thread(store, thread_id), prompt, actor=actor, message_id=user_id,
                                   reply_id=reply_id, history=history, client=client, on_step=on_step, run=run,
                                   model=model, max_steps=max_steps)
-                meta = {"changes": result.get("changes") or [],
+                meta = {"changes": result.get("changes") or [], **worked(),
                         **({"remembered": result["remembered"]} if result.get("remembered") else {})}
                 update_message(store, reply_id, text=result["text"], steps=result["steps"],
                                learned=result.get("learned") or {}, status="done",
@@ -626,13 +642,13 @@ def send_to_thread(store: Any, thread_id: int, text: str, *, origin: str = "ui",
                 reply = (partial["text"].strip() + "\n\n" if partial["text"].strip() else "") + \
                     "Остановлено. Уже сделанные правки остались — «Откатить» в чате или Ctrl+Z в редакторе."
                 update_message(store, reply_id, text=reply, steps=partial["steps"], status="cancelled",
-                               meta={"changes": _changes_of(store, reply_id)})
+                               meta={"changes": _changes_of(store, reply_id), **worked()})
             except Exception as exc:  # noqa: BLE001 - честно: ИИ недоступен
                 _log.warning("chat thread %s failed: %s", thread_id, exc)
                 partial = run.snapshot()
                 reply = _failure_text(thread, exc)
                 update_message(store, reply_id, text=reply, status="error", steps=partial["steps"],
-                               meta={"changes": _changes_of(store, reply_id)})
+                               meta={"changes": _changes_of(store, reply_id), **worked()})
             try:
                 summarize_thread(store, thread_id, _gemini(client) if settings.gemini_api_key or client else None)
             except Exception:  # noqa: BLE001

@@ -10,7 +10,8 @@
 * ``changed`` — клип поменялся: перечитать таймлайн;
 * ``markers`` — метки поменялись;
 * ``confirm`` — опасное ждёт кнопки (``confirmation``);
-* ``open_clip`` — агент открыл другой клип по прямой команде (``clip_id``).
+* ``open_clip`` — агент открыл другой клип по прямой команде (``clip_id``);
+* ``assets`` — в «Файлах для монтажа» новый файл (общая корзина ``GLOBAL_CLIP``: её видят все монтажки).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import time
 from typing import Any
 
 KEEP = 300
+GLOBAL_CLIP = 0  # события не про один клип (новый файл в библиотеке): поток монтажки отдаёт их любому клипу
 _LOCK = threading.Condition()
 _EVENTS: dict[int, list[dict]] = {}
 _SEQ = 0
@@ -45,6 +47,14 @@ def publish(clip_id: int, kind: str, **data: Any) -> dict:
 def since(clip_id: int, seq: int) -> list[dict]:
     with _LOCK:
         return [e for e in _EVENTS.get(int(clip_id), []) if e["seq"] > seq]
+
+
+def since_with_global(clip_id: int, seq: int) -> list[dict]:
+    """События клипа и общие (``GLOBAL_CLIP``) после ``seq`` — по порядку номеров."""
+    with _LOCK:
+        mine = [e for e in _EVENTS.get(int(clip_id), []) if e["seq"] > seq]
+        shared = [e for e in _EVENTS.get(GLOBAL_CLIP, []) if e["seq"] > seq] if int(clip_id) != GLOBAL_CLIP else []
+    return sorted(mine + shared, key=lambda e: e["seq"]) if shared else mine
 
 
 def last_seq() -> int:

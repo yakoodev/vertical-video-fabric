@@ -1,5 +1,6 @@
 import { api, request } from "@/api/client";
 import type { Approval } from "@/api/autopilot";
+import type { AgentRef } from "@/lib/agentRefs";
 
 /**
  * Страница «Чат»: переписки с агентом (app/project_chat.py, app/agent_chat_api.py).
@@ -102,12 +103,15 @@ export interface ChatConfirmation {
   result: unknown;
 }
 
-export interface ChatAttachment {
+export interface ChatFileAttachment {
   kind: "asset" | "source";
   id: number;
   name: string;
   media?: string;
 }
+
+/** Файл (видео, мем, звук) или «показать агенту» из монтажки: слой, момент, отрезок, область кадра. */
+export type ChatAttachment = ChatFileAttachment | AgentRef;
 
 export interface ChatMsg {
   id: number;
@@ -123,6 +127,8 @@ export interface ChatMsg {
     changes?: unknown[];
     /** Реплика прежнего чата клипа: хранится на старом месте, только для чтения. */
     legacy?: boolean;
+    /** Сколько агент работал над ответом, с (журнал «Работал 3 мин · 11 шагов»). */
+    worked_sec?: number;
     /** Сервис записал факт из «запомни: …» (app/project_knowledge.py). */
     remembered?: { id: number; text: string; created: boolean; project_id: number };
   };

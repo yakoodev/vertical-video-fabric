@@ -3,9 +3,10 @@ import { frameSize } from "@/motion";
 import { FRAME_SEC, formatTimecode } from "@/pages/workspace/editor/editorHelpers";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
 import { MontagePlayer } from "@/pages/workspace/preview/MontagePlayer";
+import { AgentPreviewOverlay, type AgentPointers } from "@/pages/workspace/editor/agentPointers";
 
 /** Середина редактора: кадр как на телефоне и управление плеером. */
-export function EditorCenter({ session }: { session: DraftsEditorSession }) {
+export function EditorCenter({ session, pointers }: { session: DraftsEditorSession; pointers?: AgentPointers }) {
   const {
     toast, phoneRef, phoneOverlayRef, tcRef, recordMissing, proxyReady, sourceMissing, playRanges, togglePlay,
     reframedView, inlineCancelRef, planSubs, autofocus, setFixedFrame, activePlan, selectedPreset, lookCss, loop,
@@ -99,6 +100,7 @@ export function EditorCenter({ session }: { session: DraftsEditorSession }) {
               )
             ) : null}
             <span className="ed-phone-tag mono">{aspect}</span>
+            {pointers && activePlan ? <AgentPreviewOverlay session={session} pointers={pointers} /> : null}
             {/* Весь монтаж прямо здесь: ролик поверх кадра правки, пока играет; на весь экран — он же. */}
             {!sourceMissing && activePlan ? (
               <div
@@ -232,6 +234,17 @@ export function EditorCenter({ session }: { session: DraftsEditorSession }) {
         >
           ⛶
         </button>
+        {pointers && activePlan && moduleOn("editor_agent") ? (
+          <button
+            type="button"
+            className={`btn sm ghost${pointers.areaMode ? " active" : ""}`}
+            aria-pressed={pointers.areaMode}
+            onClick={() => pointers.setAreaMode(!pointers.areaMode)}
+            title="Показать ИИ область кадра: обведите её мышью на превью — она встанет плашкой в чат клипа (Esc — отмена)"
+          >
+            ▭ Область для ИИ
+          </button>
+        ) : null}
         {/* Холст — кадр 9:16 целиком: рамку двигать некуда. */}
         {activePlan && !isCanvas
           ? (() => {

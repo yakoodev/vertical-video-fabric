@@ -460,6 +460,9 @@ class RenderLibraryStore:
                 int(f["project_id"]) if f.get("project_id") is not None else None,
             ),
         )
+        from app.editor_pointers import publish_assets
+
+        publish_assets(cur.lastrowid)  # открытые монтажки сразу видят файл (сделал его агент или загрузили)
         return self.get_montage_asset(cur.lastrowid)
 
     def list_montage_assets(self, *, project_id: int | None = None, visible_to: Any = None) -> list[dict]:
