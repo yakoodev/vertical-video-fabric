@@ -62,7 +62,7 @@ from app.stream_questions_state import (  # noqa: F401
 # Что начинает новый монтаж или резку. Остальные инструменты клипа пауза не трогает. Руками владелец
 # работает мимо этих инструментов (свои маршруты REST), так что его правки сюда не попадают.
 MONTAGE_TOOLS = frozenset({"analyze_source", "create_clip", "make_compilation", "add_video_from_source", "auto_edit",
-                           "suggest_cuts", "apply_cuts", "trim_piece"})
+                           "suggest_cuts", "apply_cuts", "trim_piece", "voice_trim"})
 
 
 CLIP_PAD_SEC = 3.0

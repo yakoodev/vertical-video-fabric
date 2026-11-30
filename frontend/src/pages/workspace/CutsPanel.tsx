@@ -17,6 +17,7 @@ import {
   type CutMode,
   type CutSuggestion,
   type JumpCut,
+  type VoiceTrimResult,
 } from "@/api/cuts";
 import { useToast } from "@/components/Toast";
 
@@ -45,7 +46,12 @@ export function CutsPanel({ clipPlanId, cuts, onChange, onSeek }: Props) {
   const toast = useToast();
   const [rows, setRows] = useState<Row[]>([]);
   const [summary, setSummary] = useState<Omit<CutSuggestion, "cuts" | "items"> | null>(null);
-  const [busy, setBusy] = useState<CutMode | "apply" | null>(null);
+  const [busy, setBusy] = useState<CutMode | "voice" | "apply" | null>(null);
+  // Откуда подсказки: «Найти паузы/паразиты» (suggest) или «Почистить голос» (voice_trim — свой фейд на стыках).
+  const [source, setSource] = useState<"suggest" | "voice">("suggest");
+  const [scriptOpen, setScriptOpen] = useState(false);
+  const [script, setScript] = useState("");
+  const [voiceInfo, setVoiceInfo] = useState<Pick<VoiceTrimResult, "counts" | "script"> | null>(null);
   const [minPause, setMinPause] = useState(0.45);
   const [keepPad, setKeepPad] = useState(0.12);
   const [tuneOpen, setTuneOpen] = useState(false);
@@ -54,6 +60,7 @@ export function CutsPanel({ clipPlanId, cuts, onChange, onSeek }: Props) {
   useEffect(() => {
     setRows([]);
     setSummary(null);
+    setVoiceInfo(null);
   }, [clipPlanId]);
 
   const saved = useMemo(() => normalizeCuts(cuts), [cuts]);
@@ -70,9 +77,50 @@ export function CutsPanel({ clipPlanId, cuts, onChange, onSeek }: Props) {
       const res = await cutsApi.suggest(clipPlanId, { mode, min_pause: minPause, keep_pad: keepPad });
       setRows(res.items.map((it) => ({ ...it, on: !(it as { risky?: boolean }).risky })));
       setSummary({ saved_sec: res.saved_sec, before_sec: res.before_sec, after_sec: res.after_sec });
+      setSource("suggest");
+      setVoiceInfo(null);
       if (!res.items.length) toast.success(mode === "pauses" ? "Длинных пауз нет" : "Слов-паразитов не нашлось");
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : "Не удалось найти, что вырезать");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // Чистка голоса: паразиты, фальстарты, длинные паузы — по словам субтитров и (если вставлен) сценарию.
+  const voiceTrim = async () => {
+    setBusy("voice");
+    try {
+      const res = await cutsApi.voiceTrim(clipPlanId, { script: script.trim() || undefined, max_pause: minPause, keep_pad: keepPad });
+      setRows(res.items.map((it) => ({ ...it, on: !it.risky })));
+      setSummary({ saved_sec: res.saved_sec, before_sec: res.before_sec, after_sec: res.after_sec });
+      setSource("voice");
+      setVoiceInfo({ counts: res.counts, script: res.script });
+      if (!res.items.length) toast.success("Голос и так чистый: паразитов, фальстартов и длинных пауз нет");
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Не удалось почистить голос");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveVoice = async (chosenCuts: JumpCut[], done: string) => {
+    setBusy("apply");
+    try {
+      const res = await cutsApi.voiceTrim(clipPlanId, {
+        script: script.trim() || undefined,
+        apply: true,
+        cuts: normalizeCuts(chosenCuts),
+        merge: true,
+        max_pause: minPause,
+        keep_pad: keepPad,
+      });
+      if (res.applied) onChange(res.applied.cuts);
+      toast.success(done);
+      return true;
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Не удалось сохранить вырезы");
+      return false;
     } finally {
       setBusy(null);
     }
@@ -95,7 +143,9 @@ export function CutsPanel({ clipPlanId, cuts, onChange, onSeek }: Props) {
 
   const cutChosen = async () => {
     if (!chosen.length) return;
-    const ok = await save([...saved, ...chosen], `Вырезано ${chosen.length} — минус ${fmtSec(chosenTotal)}`);
+    const done = `Вырезано ${chosen.length} — минус ${fmtSec(chosenTotal)}`;
+    // Чистка голоса — своим путём: вместе с прежними вырезами и со сглаживанием звука на стыках.
+    const ok = source === "voice" ? await saveVoice(chosen, `${done}; стыки сглажены`) : await save([...saved, ...chosen], done);
     if (ok) setRows((prev) => prev.filter((r) => !r.on));
   };
 
@@ -121,6 +171,24 @@ export function CutsPanel({ clipPlanId, cuts, onChange, onSeek }: Props) {
         </button>
         <button
           type="button"
+          className="btn sm"
+          disabled={busy !== null}
+          title="Паразиты («э», «ну», «как бы», «типа», «короче»), фальстарты и длинные паузы живой записи — по словам субтитров и сценарию"
+          onClick={() => void voiceTrim()}
+        >
+          {busy === "voice" ? "Чищу…" : "🎙 Почистить голос"}
+        </button>
+        <button
+          type="button"
+          className={`btn ghost sm${scriptOpen ? " on" : ""}`}
+          aria-expanded={scriptOpen}
+          title="Текст, который диктор должен был сказать: дубли фраз и оговорки найдутся точнее"
+          onClick={() => setScriptOpen((v) => !v)}
+        >
+          📝{script.trim() ? " ✓" : ""}
+        </button>
+        <button
+          type="button"
           className={`btn ghost sm cut-tune-toggle${tuneOpen ? " on" : ""}`}
           aria-expanded={tuneOpen}
           title="Порог паузы и запас тишины у слов"
@@ -129,6 +197,22 @@ export function CutsPanel({ clipPlanId, cuts, onChange, onSeek }: Props) {
           ⚙
         </button>
       </div>
+
+      {scriptOpen && (
+        <div className="cut-tune">
+          <label className="cut-tune-row" style={{ display: "block" }}>
+            <span>Сценарий (что должно прозвучать) — необязательно</span>
+            <textarea
+              className="input"
+              rows={4}
+              value={script}
+              placeholder="Вставьте текст озвучки: дубли фраз, оговорки и вставки не из текста найдутся точнее"
+              onChange={(e) => setScript(e.target.value)}
+              style={{ width: "100%" }}
+            />
+          </label>
+        </div>
+      )}
 
       {tuneOpen && (
         <div className="cut-tune">
@@ -158,6 +242,21 @@ export function CutsPanel({ clipPlanId, cuts, onChange, onSeek }: Props) {
           </label>
         </div>
       )}
+
+      {source === "voice" && voiceInfo && fresh.length > 0 ? (
+        <p className="cut-dim">
+          Паразитов {voiceInfo.counts.filler ?? 0}, фальстартов {(voiceInfo.counts.false_start ?? 0) + (voiceInfo.counts.extra ?? 0)}, пауз{" "}
+          {voiceInfo.counts.pause ?? 0}
+          {voiceInfo.script ? (
+            <>
+              {" "}
+              · по сценарию {voiceInfo.script.matched} из {voiceInfo.script.words} слов
+              {voiceInfo.script.missing.length ? <> · не слышно: «{voiceInfo.script.missing.slice(0, 8).join(" ")}»</> : null}
+            </>
+          ) : null}
+          . Не отмеченные — проверьте сами (▶ послушать).
+        </p>
+      ) : null}
 
       {fresh.length > 0 && (
         <div className="cut-found">

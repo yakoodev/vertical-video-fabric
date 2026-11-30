@@ -17,6 +17,7 @@ from app.tool_core import _current_render, _layers_of, _num, _obj, _save_render,
 from app.cut_tools_cuts import (  # noqa: F401
     TIME_SCALES_NOTE, plain_cuts_to_clip, _cuts_view, MIN_FINISHED_SEC, short_clip_warning, h_freeze_frame,
     h_suggest_cuts, clip_cuts_to_plain, _plain_span_to_clip, h_apply_cuts, h_auto_edit, h_make_compilation,
+    h_voice_trim,
 )
 from app.cut_tools_beats import (  # noqa: F401
     _color_entries, h_set_piece_color, _source_has_key, h_match_piece_colors, _beat_grid, h_snap_to_beats,
@@ -157,6 +158,26 @@ def tools() -> list[Tool]:
                   "merge_short_islands": {"type": "boolean", "description": "вырезать обрывки вместе с соседними вырезами"}},
                  ["cuts"]),
             h_apply_cuts, mutating=True, label=lambda a: f"Вырезаю {len(a.get('cuts') or [])} кусочков",
+        ),
+        Tool(
+            "voice_trim", "Чищу голос",
+            "Почистить живую запись голоса по словам субтитров клипа и (если есть) сценарию script — тексту, который "
+            "диктор должен был сказать: слова-паразиты («э», «ну», «как бы», «типа», «короче», «в общем»), фальстарты "
+            "(«я пошёл в… я пошёл в магазин» — режется первый дубль, «мага… магазин», заикание; со сценарием — дубли "
+            "фраз и вставки не из текста: короткие режутся, длинные — risky, только показать), длинные паузы (длиннее "
+            "max_pause 0.6 с ужимаются до keep_pad 0.12 с у слов) и тишина по краям. Без apply — предпросмотр: items "
+            "(что уйдёт, kind filler|false_start|extra|pause, reason, words), saved_sec, script.missing (слова "
+            "сценария, которых не слышно). apply: true — вырезать cuts (не трогает файл, вместе с прежними вырезами "
+            "— merge; Ctrl+Z вернёт), стыки сглажены фейдом fade_ms (40 мс). Шкала clip. "
+            "/ Trim filler words, false starts and long pauses from a voice recording.",
+            _obj({"script": {"type": "string", "description": "текст, который должен был прозвучать (необязательно)"},
+                  "apply": {"type": "boolean", "description": "true — вырезать; нет — только предпросмотр"},
+                  "fillers": {"type": "boolean"}, "false_starts": {"type": "boolean"}, "pauses": {"type": "boolean"},
+                  "max_pause": {"type": "number"}, "keep_pad": {"type": "number"},
+                  "fade_ms": {"type": "number", "description": "фейд звука на стыках, мс (0 — как было)"},
+                  "merge": {"type": "boolean", "description": "вместе с прежними вырезами клипа (по умолчанию да)"}}),
+            h_voice_trim, mutating=True,
+            label=lambda a: "Чищу голос" + (" по сценарию" if a.get("script") else "") + ("" if a.get("apply") else " (предпросмотр)"),
         ),
         Tool(
             "auto_edit", "Автомонтаж",
