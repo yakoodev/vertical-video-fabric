@@ -5,6 +5,9 @@ import { BackdropLive, canvasLabel } from "@/pages/workspace/canvasClip";
 import { GeneratePanel, MemesPanel, SoundsPanel, StickersPanel, TemplatesPanel, TextPanel } from "@/pages/workspace/motion/LibraryPanels";
 import { AssetDrawer } from "@/pages/workspace/AssetDrawer";
 import { PagesPanel } from "@/pages/workspace/motion/PagesPanel";
+import { StylesPanel } from "@/pages/workspace/motion/StyleGallery";
+import { ApiError } from "@/api/client";
+import { stylesApi } from "@/api/styles";
 import { formatDuration } from "@/components/ui";
 import { clipTimeOf, LIB_TABS } from "@/pages/workspace/editor/editorHelpers";
 import { CropFrame } from "@/pages/workspace/editor/CropFrame";
@@ -170,6 +173,26 @@ export function EditorLibrary({ session }: { session: DraftsEditorSession }) {
             clipDuration={clipDuration}
             images={pickableAssets.filter((a) => a.kind === "image" || a.kind === "gif")}
             format={layers.length || camera.length ? layersFmt : aspect}
+          />
+        ) : null}
+        {libTab === "styles" ? (
+          <StylesPanel
+            clipPlanId={activePlan?.id ?? null}
+            onApplyCard={
+              activePlan
+                ? async (cardId) => {
+                    await flushSettings();
+                    try {
+                      const r = await stylesApi.apply(activePlan.id, cardId);
+                      toast.success(`Оформление «${r.style.short}»: ${r.changes.join(", ") || "без изменений"} — Ctrl+Z откатит`);
+                      await qc.invalidateQueries({ queryKey: qk.source(sourceId) });
+                      setSettingsNonce((n) => n + 1);
+                    } catch (e) {
+                      toast.error(e instanceof ApiError ? e.message : "Оформление не применилось");
+                    }
+                  }
+                : undefined
+            }
           />
         ) : null}
         {libTab === "text" ? (

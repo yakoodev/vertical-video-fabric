@@ -45,13 +45,14 @@ export { clipTimeOf } from "@/pages/workspace/editor/clipTime";
 
 // Вкладки левой панели студии. Порядок — по частоте: клипы проекта, кадрирование,
 // файлы для монтажа; графика, звуки и ИИ встают сюда же по мере готовности.
-export type LibTab = "moments" | "frame" | "ai" | "templates" | "text" | "stickers" | "sounds" | "memes" | "generate" | "pages" | "media";
+export type LibTab = "moments" | "frame" | "ai" | "templates" | "styles" | "text" | "stickers" | "sounds" | "memes" | "generate" | "pages" | "media";
 // modules — вкладка видна, если включён хотя бы один из модулей (app/modules.py).
 export const LIB_TABS: { key: LibTab; icon: string; label: string; hint: string; modules?: string[] }[] = [
   { key: "moments", icon: "🎬", label: "Черновики", hint: "Другие клипы этого видео" },
   { key: "frame", icon: "⛶", label: "Кадр", hint: "Видео и рамка формата клипа: кадрирование и фокус" },
   { key: "ai", icon: "🤖", label: "ИИ", hint: "ИИ-ассистент: опишите словами, он сам смонтирует", modules: ["editor_agent"] },
   { key: "templates", icon: "✦", label: "Шаблоны", hint: "Готовая анимированная графика: титры, плашки, инфографика, призывы" },
+  { key: "styles", icon: "◈", label: "Стили", hint: "Каталог стилей ролика: вид и звук, правила, промпт; выбрать для клипа или проекта" },
   { key: "text", icon: "T", label: "Текст", hint: "Стили текста и фигуры: стрелки, обводки, плашки" },
   { key: "stickers", icon: "✳", label: "Стикеры", hint: "Паки стикеров: искры, дым, вспышки, значки" },
   { key: "sounds", icon: "♪", label: "Звуки", hint: "Звуковые эффекты: whoosh, boom, pop, ding…" },

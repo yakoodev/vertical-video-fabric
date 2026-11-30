@@ -42,6 +42,12 @@ proxy_config.register(lambda: store)
 seed_default_pack(store)
 seed_music(store)
 seed_default_brand(store)
+try:  # каталог стилей (app/style_catalog.py): встроенное проверено, папка своих стилей есть; своё не трогается
+    from app.style_catalog import seed_style_catalog
+
+    seed_style_catalog(store)
+except Exception:  # noqa: BLE001 - старт сервиса важнее
+    logging.getLogger(__name__).warning("style catalog seed failed", exc_info=True)
 try:  # голос рассказчика Витубики (Aoede) — в бриф проекта 9, если поле пусто
     from app.projects_brief import seed_narrator_voices
 
@@ -323,6 +329,10 @@ app.include_router(build_torrents_router(AuthDep, lambda: torrent_service))
 from app.render_library_api import build_render_library_router  # noqa: E402
 
 app.include_router(build_render_library_router(AuthDep, lambda: store))
+
+from app.style_catalog_api import build_style_catalog_router  # noqa: E402
+
+app.include_router(build_style_catalog_router(AuthDep, lambda: store))
 
 from app.clip_plans_api import build_clip_plans_router  # noqa: E402
 

@@ -229,26 +229,6 @@ def apply_style(store: Any, clip_plan_id: int, style_id: str, *, before_change: 
 def tools() -> list:
     from app.tool_core import _obj, Tool, ToolError
 
-    def h_list(ctx: Any, args: dict) -> dict:
-        sid = str(args.get("id") or "").strip()
-        if sid:
-            try:
-                card = get_style(sid)
-            except KeyError as exc:
-                raise ToolError(str(exc)) from exc
-            return {"style": {**brief(card), "card": card["card"], "apply": card["apply"]}}
-        out: dict = {"styles": [brief(c) for c in styles()],
-                     "next": "list_styles(id) — карточка целиком; apply_style(clip_id, style) — оформить клип"}
-        clip_id = getattr(ctx, "clip_plan_id", None) or args.get("clip_id")
-        if clip_id:
-            try:
-                plan = ctx.store.get_clip_plan(int(clip_id), include_segments=False)
-                out["clip_style"] = (plan.get("render_settings") or {}).get("style")
-                out["project_style"] = project_style(ctx.store, plan_project(ctx.store, int(clip_id)))
-            except (KeyError, TypeError, ValueError):
-                pass
-        return out
-
     def h_apply(ctx: Any, args: dict) -> dict:
         sid = str(args.get("style") or "").strip()
         if not sid:
@@ -256,30 +236,35 @@ def tools() -> list:
         if not sid:
             raise ToolError("нужен style — id из list_styles (у проекта клипа своего стиля нет)")
         try:
+            get_style(sid)
+        except KeyError:  # стиль каталога (app/style_catalog.py): оформление — по его пометке apply
+            from app.style_catalog import get_style as catalog_style
+
+            try:
+                card = catalog_style(sid)
+            except KeyError as exc:
+                raise ToolError(str(exc).strip("'\"")) from exc
+            if not card.get("apply"):
+                raise ToolError(f"у стиля «{card['name']}» нет оформления одним вызовом — это карточка вида и звука: "
+                                f"get_style(\"{card['id']}\") и монтаж по ней")
+            sid = card["apply"]
+        try:
             return apply_style(ctx.store, ctx.plan_id, sid, before_change=ctx.before_change,
                                project_default=bool(args.get("project_default")))
         except (KeyError, ValueError) as exc:
             raise ToolError(str(exc)) from exc
 
+    from app.style_catalog import tools as catalog_tools
+
+    # list_styles / get_style — каталог стилей (app/style_catalog.py): эти карточки в нём категорией «оформление».
     return [
-        Tool(
-            "list_styles", "Смотрю стили ролика",
-            "Карточки стилей ролика (одна карточка — один вид): «новостные крупные титры поверх видео», «маркер на "
-            "бумаге», «рисограф», «1-бит», «чертёж». Без id — список с сутью (и стиль клипа/проекта, если дан "
-            "clip_id); id — карточка целиком: суть и чем НЕ является, материалы, движение и камера, звуки пака, "
-            "родные приёмы (шаблоны, переходы, входы — к какому содержанию), грабли, что варьировать, и что ставит "
-            "apply_style. / List video style cards.",
-            _obj({"id": {"type": "string", "description": "id стиля: news, marker, riso, onebit, blueprint"},
-                  "clip_id": {"type": "integer"}}),
-            h_list, scope="global",
-            label=lambda a: f"Смотрю стиль {a.get('id')}" if a.get("id") else "Смотрю стили ролика",
-        ),
+        *catalog_tools(),
         Tool(
             "apply_style", "Оформляю клип стилем",
             "Оформить клип по карточке стиля одним вызовом: образ рендера, стиль субтитров (дорожкой и слоем), переход "
             "на склейках, анимированный фон холста/за персонажем, эффект на весь ролик (две краски, растр), входы "
             "новых текстов и шаблоны-предпочтения (ответ prefer). Повтор не плодит дублей, Ctrl+Z откатит. "
-            "style — id из list_styles (нет — стиль проекта клипа); project_default — сделать стилем проекта. "
+            "style — id из list_styles с пометкой apply (нет — стиль проекта клипа); project_default — сделать стилем проекта. "
             "Делай в начале монтажа, потом проверь кадр. / Apply a video style card to the clip.",
             _obj({"style": {"type": "string", "description": "id стиля из list_styles"},
                   "project_default": {"type": "boolean", "description": "запомнить стилем проекта клипа"}}),
