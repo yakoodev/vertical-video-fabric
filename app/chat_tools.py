@@ -82,9 +82,9 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "get_source_transcript", "get_shots", "source_contact_sheet", "chat_activity", "get_chat", "create_clip",
         "make_compilation", "import_local_window", "add_torrent_source", "torrent_status", "start_torrent", "cancel_torrent")),
     "feed": ("лента готовых работ: сдать версию с файлами, вердикт владельца, отметка «выложено»; сводка сервиса; "
-             "независимый критик готового ролика перед сдачей", (
+             "независимый критик готового ролика перед сдачей, проверка готового файла ✗/!/✓ и круги проверяющего", (
         "feed_create_work", "feed_add_version", "feed_set_status", "feed_mark_posted", "feed_list", "home_summary",
-        "critique_render")),
+        "critique_render", "check_render", "gauntlet_log")),
     # До 17.11 эти лежали в «other», и агент их не находил: реклама сайта (плейбук ad-voiceover) без web_search и
     # page_*, мувик (frag-movie) без game_events — первое задание карточки так и писало «группа other».
     "web": ("сайты как материал: поиск в интернете, снимок страницы, правка копии, слой page, блоки страницы слоями", (

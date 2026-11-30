@@ -710,12 +710,14 @@ def registry() -> dict[str, Tool]:
         from app.world_track_tools import tools as world_track_tools
         # AMV: песня, сцены исходников, план по приоритетам референса, рендер в клип — app/amv_tools.py.
         from app.amv_tools import tools as amv_tools
+        # Проверка готового файла ✗/!/✓ и круги независимого проверяющего — app/clip_qc_tools.py.
+        from app.clip_qc_tools import tools as clip_qc_tools
 
         _REGISTRY = {tool.name: tool for tool in [*_build_registry(), *audio_tools(), *cover_tools(), *lint_tools(),
                                                   *render_tools(), *webpage_tools(), *voice_tools(),
                                                   *video_meme_tools(), *meme_edit_tools(), *tiktok_parts_tools(),
                                                   *game_events_tools(), *lyrics_tools(), *world_track_tools(),
-                                                  *amv_tools()]}
+                                                  *amv_tools(), *clip_qc_tools()]}
     return _REGISTRY
 
 

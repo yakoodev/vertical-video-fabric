@@ -1,0 +1,36 @@
+/* «Проверка» редактора: готовый файл ✗/!/✓ и круги проверяющего (pages/workspace/editor/inspector/ClipQcSection.tsx). */
+.qc-panel { display: grid; gap: 8px; }
+.qc-counts { display: inline-flex; gap: 4px; }
+.qc-count { padding: 1px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 700; }
+.qc-count.qc-fail { color: var(--danger); background: var(--danger-soft); }
+.qc-count.qc-warn { color: var(--warn); background: var(--warn-soft); }
+.qc-count.qc-ok { color: var(--success); background: var(--success-soft); }
+.qc-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.qc-item { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 2px 7px; padding: 5px 6px; border-radius: 7px; font-size: 12px; }
+.qc-item:hover { background: var(--surface-3); }
+.qc-mark { font-weight: 700; line-height: 1.35; text-align: center; }
+.qc-item.qc-fail .qc-mark { color: var(--danger); }
+.qc-item.qc-warn .qc-mark { color: var(--warn); }
+.qc-item.qc-ok .qc-mark { color: var(--success); }
+.qc-text { color: var(--text); line-height: 1.35; overflow-wrap: anywhere; }
+.qc-text b { font-weight: 600; }
+.qc-item .lint-meta { grid-column: 2; }
+.qc-block { font-size: 12px; color: var(--text-dim); }
+.qc-block > summary { cursor: pointer; padding: 3px 0; line-height: 1.5; }
+.qc-plat { margin-right: 6px; white-space: nowrap; }
+.qc-plat.qc-fail, .qc-table .qc-fail { color: var(--danger); }
+.qc-plat.qc-warn, .qc-table .qc-warn { color: var(--warn); }
+.qc-plat.qc-ok, .qc-table .qc-ok { color: var(--success); }
+.qc-table-wrap { overflow-x: auto; }
+.qc-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.qc-table th, .qc-table td { padding: 3px 5px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.qc-table thead th { color: var(--text-faint); font-weight: 600; white-space: nowrap; }
+.qc-table tbody th { color: var(--text-dim); font-weight: 500; white-space: nowrap; }
+.qc-table td { color: var(--text); overflow-wrap: anywhere; }
+.qc-rounds tr.qc-done td { color: var(--text-faint); }
+.qc-regress { color: var(--danger); font-weight: 600; font-size: 11px; }
+.qc-sheet { margin: 0; display: grid; gap: 4px; }
+.qc-sheet img { width: 100%; height: auto; display: block; border-radius: 7px; border: 1px solid var(--border); background: #000; }
+.qc-sheet figcaption { font-size: 11px; color: var(--text-faint); line-height: 1.4; }
+.qc-gauntlet { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+.qc-gauntlet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
