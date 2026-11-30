@@ -24,6 +24,7 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { EmptyState, ErrorState, Loading, PageHead, formatBytes, formatDuration, plural } from "@/components/ui";
 import { clipPath, projectPath } from "@/lib/paths";
+import { AbPendingBanner, AbView, AbWorkSection } from "@/pages/feed/FeedAb";
 import "@/styles/feed.css";
 
 const FILTERS: { key: FeedFilter; label: string; countKey: string }[] = [
@@ -333,7 +334,7 @@ function VersionBlock({ version, latest }: { version: FeedVersion; latest: boole
   );
 }
 
-function WorkView({ workId, onBack }: { workId: number; onBack: () => void }) {
+function WorkView({ workId, onBack, onOpenAb }: { workId: number; onBack: () => void; onOpenAb: (abId: number) => void }) {
   const work = useQuery({
     queryKey: feedKeys.work(workId),
     queryFn: () => feedApi.work(workId),
@@ -368,6 +369,7 @@ function WorkView({ workId, onBack }: { workId: number; onBack: () => void }) {
           <PlatformBadges platforms={w.posted_platforms} />
         </div>
       </header>
+      <AbWorkSection work={w} onOpen={onOpenAb} />
       {versions.length ? (
         versions.map((v, i) => <VersionBlock key={v.id} version={v} latest={i === 0} />)
       ) : (
@@ -381,6 +383,7 @@ function WorkView({ workId, onBack }: { workId: number; onBack: () => void }) {
 export function FeedPage() {
   const [params, setParams] = useSearchParams();
   const workId = Number(params.get("work") || 0);
+  const abId = Number(params.get("ab") || 0);
   const filter = (params.get("f") ?? "") as FeedFilter;
   const kind = params.get("kind") ?? "";
   const project = params.get("project") ?? "";
@@ -388,30 +391,40 @@ export function FeedPage() {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
-    setParams(next, { replace: key !== "work" });
+    setParams(next, { replace: key !== "work" && key !== "ab" });
+  };
+  // Открыть одно: работу или сравнение вслепую (второе из адреса снимаем).
+  const openOnly = (key: "work" | "ab", value: string) => {
+    const next = new URLSearchParams(params);
+    next.delete(key === "work" ? "ab" : "work");
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next);
   };
   const list = useQuery({
     queryKey: feedKeys.list({ filter, kind, project_id: project ? Number(project) : null }),
     queryFn: () => feedApi.list({ filter, kind, project_id: project ? Number(project) : null, limit: 200 }),
-    enabled: !workId,
+    enabled: !workId && !abId,
     refetchInterval: 60_000,
   });
   // Проекты для фильтра — из самой ленты (все работы без фильтра проекта).
-  const all = useQuery({ queryKey: feedKeys.list({ limit: 200 }), queryFn: () => feedApi.list({ limit: 200 }), enabled: !workId });
+  const all = useQuery({ queryKey: feedKeys.list({ limit: 200 }), queryFn: () => feedApi.list({ limit: 200 }), enabled: !workId && !abId });
   const projects = Array.from(
     new Map((all.data?.items ?? []).filter((w) => w.project_id).map((w) => [w.project_id as number, w.project_name])).entries(),
   );
 
   useEffect(() => {
-    if (workId) window.scrollTo({ top: 0 });
-  }, [workId]);
+    if (workId || abId) window.scrollTo({ top: 0 });
+  }, [workId, abId]);
 
-  if (workId) return <WorkView workId={workId} onBack={() => set("work", "")} />;
+  if (abId) return <AbView abId={abId} onBack={() => openOnly("ab", "")} onOpenWork={(id) => openOnly("work", String(id))} />;
+  if (workId) return <WorkView workId={workId} onBack={() => set("work", "")} onOpenAb={(id) => openOnly("ab", String(id))} />;
 
   const counts = list.data?.counts ?? {};
   return (
     <div className="feed-page">
       <PageHead title="Лента" sub={SECTION_SUBS.feed} />
+      <AbPendingBanner onOpen={(id) => openOnly("ab", String(id))} />
       <div className="feed-filters">
         <div className="feed-chips">
           {FILTERS.map((f) => (

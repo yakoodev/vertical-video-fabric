@@ -81,10 +81,11 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
                 "новый источник из торрента или окном локальной записи", (
         "get_source_transcript", "get_shots", "source_contact_sheet", "chat_activity", "get_chat", "create_clip",
         "make_compilation", "import_local_window", "add_torrent_source", "torrent_status", "start_torrent", "cancel_torrent")),
-    "feed": ("лента готовых работ: сдать версию с файлами, вердикт владельца, отметка «выложено»; сводка сервиса; "
+    "feed": ("лента готовых работ: сдать версию с файлами, вердикт владельца, отметка «выложено», сравнение вслепую "
+             "двух версий; сводка сервиса; "
              "независимый критик готового ролика перед сдачей, проверка готового файла ✗/!/✓ и круги проверяющего", (
-        "feed_create_work", "feed_add_version", "feed_set_status", "feed_mark_posted", "feed_list", "home_summary",
-        "critique_render", "check_render", "gauntlet_log")),
+        "feed_create_work", "feed_add_version", "feed_set_status", "feed_mark_posted", "feed_list", "feed_request_ab",
+        "home_summary", "critique_render", "check_render", "gauntlet_log")),
     # До 17.11 эти лежали в «other», и агент их не находил: реклама сайта (плейбук ad-voiceover) без web_search и
     # page_*, мувик (frag-movie) без game_events — первое задание карточки так и писало «группа other».
     "web": ("сайты как материал: поиск в интернете, снимок страницы, правка копии, слой page, блоки страницы слоями", (
@@ -93,7 +94,7 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "game_events", "meme_edit")),
     "motion": ("шаблоны моушна и 3D-пресеты слоя scene: галерея шаблонов, вставка, графика по типу фразы, стили ролика "
                "(карточки), 3D-стиль/свет/камера, анимации", (
-        "list_motion_templates", "add_motion_template", "suggest_graphics", "list_styles", "apply_style",
+        "list_motion_templates", "add_motion_template", "suggest_graphics", "list_styles", "get_style", "apply_style",
         "list_3d_presets", "check_3d_plan", "list_animations")),
     # 3D-серии были в базе (9 объявлений в каждом ходе любого проекта) — теперь группа: по словам и у проекта series3d.
     "series3d": ("3D-серии своим движком: эпизоды, шаблоны, план по сценарию, правка плана, рендер, библиотека", (

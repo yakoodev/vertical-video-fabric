@@ -197,13 +197,18 @@
 /* «✍ логотипом» на своей картинке во вкладке «Мемы»: тот же кружок, что ⚙ у шаблонов. */
 .lib-logo-add { top: 4px; right: 4px; width: 24px; height: 24px; font-size: 13px; cursor: pointer; }
 .lib-sticker:hover .lib-logo-add { opacity: 1; }
-.tpl-dialog { width: min(760px, 96vw); }
+.tpl-dialog { width: min(760px, 96vw); max-width: none; }
 .tpl-dialog-body { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; padding: 4px 0 12px; }
 .tpl-dialog-preview .lib-tpl-canvas { border-radius: 14px; }
 .tpl-dialog-fields { display: grid; gap: 10px; align-content: start; max-height: 60vh; overflow-y: auto; }
 .tpl-dialog-fields input[type="color"] { width: 56px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 8px; background: none; }
 .tpl-dialog-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
 @media (max-width: 640px) { .tpl-dialog-body { grid-template-columns: 1fr; } }
+/* «Известные грабли» шаблона: значок на карточке и блок в настройке. */
+.lib-tpl-pit { position: absolute; top: 10px; left: 10px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgba(10, 8, 20, 0.75); color: var(--warn); font-size: 12px; }
+.tpl-pitfalls { border: 1px solid var(--warn); background: var(--warn-soft); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; }
+.tpl-pitfalls strong { color: var(--warn); font-size: 12px; }
+.tpl-pitfalls ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
 
 /* ------------------------------------------------------------------ */
 /* Раскладка стрима (LayoutPanel): вебка сверху + игра, окошко вебки   */

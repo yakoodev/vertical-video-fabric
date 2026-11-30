@@ -123,7 +123,7 @@ export interface FeedQuery {
   offset?: number;
 }
 
-function qs(params: FeedQuery): string {
+function qs(params: object): string {
   const out = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== null && value !== "") out.set(key, String(value));
@@ -132,10 +132,46 @@ function qs(params: FeedQuery): string {
   return text ? `?${text}` : "";
 }
 
+/** Сторона сравнения вслепую: до выбора — без подписи (side/label появляются после). */
+export interface FeedAbSide {
+  variant_id: number | null;
+  missing?: boolean;
+  preview_url?: string | null;
+  preview_status?: string;
+  poster_url?: string | null;
+  file_url?: string | null;
+  duration_sec?: number | null;
+  orientation?: "vertical" | "horizontal";
+  side?: "A" | "B";
+  label?: string;
+}
+
+/** Сравнение вслепую двух вариантов ленты (app/feed_ab.py). */
+export interface FeedAb {
+  id: number;
+  work_id: number | null;
+  work_title?: string;
+  question: string;
+  status: "pending" | "decided";
+  requested_by: "owner" | "agent";
+  created_at: string;
+  decided_at: string | null;
+  link: string;
+  left: FeedAbSide;
+  right: FeedAbSide;
+  winner?: "a" | "b" | "same";
+  winner_label?: string;
+  picked?: "left" | "right" | "same";
+  result?: string;
+  note?: string;
+}
+
 export const feedKeys = {
   all: ["feed"] as const,
   list: (params: FeedQuery) => ["feed", "list", params] as const,
   work: (id: number) => ["feed", "work", id] as const,
+  ab: (id: number) => ["feed", "ab", id] as const,
+  abList: (params: { work_id?: number; status?: string }) => ["feed", "ab-list", params] as const,
 };
 
 export const feedApi = {
@@ -147,4 +183,11 @@ export const feedApi = {
     api.post<FeedPosting>(`/api/feed/variants/${variantId}/postings`, body),
   unmark: (postingId: number) => api.del<{ deleted: boolean }>(`/api/feed/postings/${postingId}`),
   rebuildPreview: (variantId: number) => api.post<FeedVariant>(`/api/feed/variants/${variantId}/preview`),
+  abList: (params: { work_id?: number; status?: string }) =>
+    api.get<{ items: FeedAb[] }>(`/api/feed/ab${qs(params)}`),
+  ab: (id: number) => api.get<FeedAb>(`/api/feed/ab/${id}`),
+  createAb: (body: { variant_a: number; variant_b: number; question?: string }) => api.post<FeedAb>("/api/feed/ab", body),
+  pickAb: (id: number, body: { choice: "left" | "right" | "same"; note?: string }) =>
+    api.post<FeedAb>(`/api/feed/ab/${id}/pick`, body),
+  deleteAb: (id: number) => api.del<{ deleted: boolean }>(`/api/feed/ab/${id}`),
 };

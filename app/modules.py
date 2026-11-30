@@ -518,7 +518,7 @@ CORE_TOOLS: frozenset[str] = frozenset({
     # рендер клипа заданием (app/render_tools.py): без него нечего сдавать
     "render_clip", "render_status",
     # «Лента» готовых работ (app/feed_tools.py): сдать версию, вердикт владельца, отметка «выложено»
-    "feed_create_work", "feed_add_version", "feed_set_status", "feed_mark_posted", "feed_list",
+    "feed_create_work", "feed_add_version", "feed_set_status", "feed_mark_posted", "feed_list", "feed_request_ab",
     # независимый критик готового ролика перед сдачей (app/critique_tools.py)
     "critique_render",
     # «Главная» (app/home_tools.py): сводка сервиса одним вызовом
@@ -533,7 +533,7 @@ CORE_TOOLS: frozenset[str] = frozenset({
     "get_motion_reference", "get_motion_rules", "get_scene_reference", "preview_scene_frame", "add_layers", "update_layer", "remove_layers", "clear_layers", "set_camera",
     "camera_preset", "flow_transition", "add_annotation", "add_physics", "add_glitch", "list_motion_templates", "add_motion_template", "list_3d_presets",
     # графика по типу фразы и карточки стилей ролика (app/phrase_graphics.py, app/style_cards.py)
-    "suggest_graphics", "list_styles", "apply_style",
+    "suggest_graphics", "list_styles", "get_style", "apply_style",
     "check_3d_plan", "list_animations",
     "list_fonts", "upload_font", "search_emoji", "list_packs", "search_pack", "list_assets",
     "upload_image", "upload_video", "add_video_from_source", "freeze_frame", "set_backdrop", "add_insert",

@@ -109,6 +109,9 @@ def ensure_feed_schema(conn) -> None:
     """Таблицы ленты (вызывается из ``Database.init`` после проектов: отметки — их ``project_publications``)."""
     for sql in SCHEMA_SQL:
         conn.execute(sql)
+    from app.feed_ab import ensure_ab_schema  # сравнения вслепую (app/feed_ab.py) — пары вариантов ленты
+
+    ensure_ab_schema(conn)
 
 
 # --------------------------------------------------------------------------- #

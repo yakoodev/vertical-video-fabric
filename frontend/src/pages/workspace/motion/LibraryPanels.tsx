@@ -183,6 +183,27 @@ function TemplatePreview({
 
 const NEWLINE = String.fromCharCode(10);
 
+/** «Известные грабли» шаблона (templates/pitfalls.ts): на чём он уже ломал ролик. Нет — ничего не рисуем. */
+function TemplatePitfalls({ template }: { template: MotionTemplate }) {
+  if (!template.pitfalls?.length) return null;
+  return (
+    <div className="tpl-pitfalls">
+      <strong>⚠ Известные грабли</strong>
+      <ul>
+        {template.pitfalls.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Подсказка карточки: описание, грабли и как вставить. */
+function templateTitle(t: MotionTemplate): string {
+  const pits = t.pitfalls?.length ? `${NEWLINE}${NEWLINE}⚠ Грабли:${NEWLINE}${t.pitfalls.map((p) => `• ${p}`).join(NEWLINE)}` : "";
+  return `${t.description}${pits}${NEWLINE}Клик — в момент курсора, или перетащите на дорожку`;
+}
+
 /** Настройка шаблона перед вставкой: поля параметров и живое превью. */
 function TemplateDialog({
   template,
@@ -215,6 +236,7 @@ function TemplateDialog({
           </div>
           <div className="tpl-dialog-fields">
             <p className="muted">{template.description}</p>
+            <TemplatePitfalls template={template} />
             {template.params.map((p) => {
               const v = params[p.name] ?? p.default;
               if (p.type === "bool")
@@ -344,7 +366,7 @@ export function TemplatesPanel({
             key={t.id}
             type="button"
             className="lib-tpl"
-            title={`${t.description}\nКлик — в момент курсора, или перетащите на дорожку`}
+            title={templateTitle(t)}
             draggable
             onDragStart={(e) => {
               const r = buildFor(t, defaultsOf(t), format);
@@ -372,6 +394,11 @@ export function TemplatesPanel({
                 }}
               >
                 ⚙
+              </span>
+            ) : null}
+            {t.pitfalls?.length ? (
+              <span className="lib-tpl-pit" title={`Известные грабли: ${t.pitfalls.length} — наведи на карточку или открой ⚙`}>
+                ⚠
               </span>
             ) : null}
             <span className="lib-tpl-name">{t.name}</span>

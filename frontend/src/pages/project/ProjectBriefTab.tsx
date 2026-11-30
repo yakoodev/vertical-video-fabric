@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
 import { Loading, formatDuration, plural } from "@/components/ui";
 import { videoPath } from "@/lib/paths";
+import { ProjectStylePicker } from "@/pages/workspace/motion/StyleGallery";
 
 /** Подвкладка «Резюме» в «Лор и правила»: о проекте, его видео, лор и что уже нарезано. */
 
@@ -128,6 +129,12 @@ export function ProjectBriefTab({ project }: { project: ChannelProject }) {
     <div className="series-grid">
       <div className="series-col">
         <ProjectSettings project={project} />
+        <section className="panel series-panel">
+          <div className="series-panel-head">
+            <h3>Стиль роликов</h3>
+          </div>
+          <ProjectStylePicker projectId={id} />
+        </section>
         <SourcesPanel project={project} />
         <section className="panel series-panel">
           <div className="series-panel-head">

@@ -28,6 +28,7 @@ import { dealFlow, karaokeCard, screenTilt, tileWallTpl, voiceWave } from "./tem
 import { FLAT_TEMPLATES } from "./templates/flat";
 import { logoIntro, logoOutro } from "./templates/logo";
 import { proofCard } from "./templates/proof";
+import { attachPitfalls } from "./templates/pitfalls";
 
 export { TEMPLATE_CATEGORIES, newLayerId } from "./templates/kit";
 export type { TemplateParamType, TemplateParam, TemplateParams, TemplateResult, MotionTemplate } from "./templates/kit";
@@ -95,6 +96,9 @@ export const TEMPLATES: MotionTemplate[] = [
   // Движок сцен (scene/): настоящий 3D/2D одним слоем scene.
   ...sceneTemplates(newLayerId),
 ];
+
+// «Известные грабли» (templates/pitfalls.ts) — в карточки галереи и агенту (--list-templates).
+attachPitfalls(TEMPLATES);
 
 export function getTemplate(id: string): MotionTemplate | undefined {
   return TEMPLATES.find((t) => t.id === id);

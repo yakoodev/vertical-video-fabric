@@ -352,6 +352,11 @@ def run_agent(
     mascots = mascot_block_for_plan(store, clip_plan_id)
     if mascots:
         first += f"\n\n---\n{mascots}"
+    from app.style_catalog import block_for_plan as style_block
+
+    style = style_block(store, clip_plan_id)  # стиль клипа или проекта из каталога (app/style_catalog.py)
+    if style:
+        first += f"\n\n---\n{style}"
     contents = _history_contents(history or []) + [{"role": "user", "parts": [{"text": first}]}]
     if len(contents) > 1 and contents[-2]["role"] == "user":  # история кончилась вопросом без ответа
         contents[-2]["parts"][0]["text"] += "\n\n(ответа не было)"
