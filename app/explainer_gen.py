@@ -44,6 +44,7 @@ from app import autopilot as A
 from app import clip_groups as CG
 from app import explainer as E
 from app import explainer_gates as GT
+from app import explainer_vox as VX
 from app import projects as P
 from app import word_fixes as WF
 from app.settings import settings
@@ -150,8 +151,10 @@ def write_script(store: Any, video_id: int, client: Any = None) -> dict:
     if client is None:
         raise E.ExplError("Gemini не настроен (GEMINI_API_KEY) — напиши текст сам: explainer_set_script(video_id, "
                           "hook, intro, points [{title, body}], cta)")
-    data = _ask(client, SCRIPT_RULES, script_context(store, video), script_schema(), 0.9)
-    return set_script(store, video_id, data, source="gemini")
+    vox = VX.wants_vox(video)  # скелет «вокс» (app/explainer_vox.py): свои правила и схема
+    data = _ask(client, VX.VOX_RULES if vox else SCRIPT_RULES, script_context(store, video),
+                VX.vox_schema() if vox else script_schema(), 0.9)
+    return set_script(store, video_id, {**data, "skeleton": VX.SKELETON} if vox else data, source="gemini")
 
 
 PLAN_RULES = """\
@@ -671,7 +674,8 @@ def assemble(store: Any, video_id: int) -> dict:
                 "beats": [{k: p.get(k) for k in ("i", "start", "end", "text", "pose_id", "pose_title", "badge", "chip",
                                                   "graphic", "variant")} for p in placed],
                 "emphasis_words": len(marks), "layers": len(layers), "music_track_id": track,
-                **({"mix": mixed} if mixed else {})}
+                **({"mix": mixed} if mixed else {}),  # скелет «вокс»: план битов против замеренного голоса
+                **({"vox": fit} if (fit := VX.fit_report(video.get("script") or {}, words, video["beats"])) else {})}
     E.update_video(store, video_id, clip_id=clip_id, words=words, timeline=timeline, notes=notes, error="")
     out = {"ok": True, "clip_id": clip_id, "duration": total, "beats": len(placed), "layers": len(layers),
            "editor_url": timeline["editor_url"], "notes": notes, "voice": timeline["voice"],

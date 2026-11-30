@@ -23,6 +23,11 @@ _VOICE = _obj({"provider": {"type": "string", "enum": ["gemini", "polza"],
                "voice": {"type": "string", "description": "gemini: Puck, Kore, Charon…; polza: liam, brian…"},
                "model": {"type": "string"},
                "style": {"type": "string", "description": "не используется: Gemini зачитывает указание вслух"}})
+_VOX = {"type": "array", "description": "скелет «вокс»: 5 битов по 25–35 слов, по порядку — cold_open (факт), "
+                                          "go_back («чтобы понять…, вернёмся»), build_up, complication, resolution; "
+                                          "числа словами (цифры перепишутся сами)",
+        "items": _obj({"kind": {"type": "string", "enum": ["cold_open", "go_back", "build_up", "complication",
+                                                         "resolution"]}, "text": {"type": "string"}}, ["text"])}
 _NEW_POSE = _obj({"description": {"type": "string", "description": "по-английски: эмоция, жест, 0–2 предмета"},
                   "title": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}},
                   "emotion": {"type": "string"}, "number_shown": {"type": "integer"}}, ["description"])
@@ -132,11 +137,16 @@ def h_regenerate_pose(ctx: ToolContext, args: dict) -> dict:
 
 def h_create(ctx: ToolContext, args: dict) -> dict:
     script = None
-    if args.get("points") or args.get("text"):
-        script = {k: args.get(k) for k in ("title", "hook", "intro", "points", "cta", "text")}
-    options = {k: args[k] for k in ("render", "cover", "music_track_id") if args.get(k) is not None}
+    if args.get("points") or args.get("text") or args.get("vox"):
+        script = {k: args.get(k) for k in ("title", "hook", "intro", "points", "cta", "text", "vox")}
+        if args.get("vox"):
+            script["skeleton"] = "vox"
+    options = {k: args[k] for k in ("render", "cover", "music_track_id", "skeleton") if args.get(k) is not None}
+    if args.get("vox"):
+        options["skeleton"] = "vox"
     video = _call(X.create, ctx.store, _need(args, "mascot_id", "explainer_overview"), str(args.get("topic") or ""),
-                  args.get("duration") or 45, str(args.get("tone") or ""), script, options, "agent",
+                  args.get("duration") or (70 if options.get("skeleton") == "vox" else 45), str(args.get("tone") or ""),
+                  script, options, "agent",
                   bool(args.get("wait")))
     return {"ok": True, "video_id": video["id"], "status": video["status"], "video": _video_brief(ctx.store,
                                                                                                  int(video["id"])),
@@ -151,7 +161,9 @@ def h_status(ctx: ToolContext, args: dict) -> dict:
 
 def h_set_script(ctx: ToolContext, args: dict) -> dict:
     vid = _need(args, "video_id", "explainer_create")
-    data = {k: args.get(k) for k in ("title", "hook", "intro", "points", "cta", "text")}
+    data = {k: args.get(k) for k in ("title", "hook", "intro", "points", "cta", "text", "vox")}
+    if args.get("vox"):
+        data["skeleton"] = "vox"
     _call(X.set_script, ctx.store, vid, data, "agent")
     if args.get("continue", True):
         _call(X.advance, ctx.store, vid)
@@ -258,7 +270,10 @@ def tools() -> list[Tool]:
              "только это. Свой текст вместо Gemini — hook, intro, points [{title, body}], cta (или text). "
              "Согласование владельца (новые ролики): тема и ресерч → текст до озвучки → раскадровка → готовый ролик, на "
              "каждом шаге ролик стоит до «Одобрить» — explainer_gates (что ждём), explainer_set_research, "
-             "explainer_mark_claims. render=true — после сборки рендер, обложки и заголовок. wait=true — вести шаги сразу в этом "
+             "explainer_mark_claims. skeleton \"vox\" — сценарий скелетом документальной объяснялки (холодный старт с "
+             "фактом → «чтобы понять, вернёмся…» → нарастание → осложнение → развязка, 25–35 слов на бит, до 90 с, по "
+             "умолчанию 70; vox — свой текст скелетом). "
+             "render=true — после сборки рендер, обложки и заголовок. wait=true — вести шаги сразу в этом "
              "вызове (до карточки/сборки). / Make an explainer short from a topic.",
              _obj({"mascot_id": {"type": "integer"}, "topic": {"type": "string"}, "duration": {"type": "number"},
                    "tone": {"type": "string"}, "title": {"type": "string"}, "hook": {"type": "string"},
@@ -266,7 +281,8 @@ def tools() -> list[Tool]:
                    "points": {"type": "array", "items": _obj({"title": {"type": "string"},
                                                               "body": {"type": "string"}}, ["title"])},
                    "cta": {"type": "string"}, "text": {"type": "string"}, "render": {"type": "boolean"},
-                   "cover": {"type": "boolean"}, "music_track_id": {"type": "integer"}, "wait": {"type": "boolean"}},
+                   "cover": {"type": "boolean"}, "music_track_id": {"type": "integer"}, "wait": {"type": "boolean"},
+                   "skeleton": {"type": "string", "enum": ["vox"]}, "vox": _VOX},
                   ["mascot_id", "topic"]),
              h_create, mutating=True, scope="project",
              label=lambda a: f"Объяснялка: {str(a.get('topic') or '')[:60]}"),
@@ -280,13 +296,15 @@ def tools() -> list[Tool]:
              _obj({"video_id": {"type": "integer"}}, ["video_id"]), h_status, scope="project"),
         Tool("explainer_set_script", "Пишу текст объяснялки",
              "Свой сценарий (Gemini недоступен или текст не понравился): hook (≤30 символов), intro, points "
-             "[{title «Ошибка номер один: …», body 2–3 короткие фразы}], cta; или text целиком. Числа словами. "
+             "[{title «Ошибка номер один: …», body 2–3 короткие фразы}], cta; или text целиком; или vox — скелет «вокс» (5 битов "
+             "по 25–35 слов, проверка — в explainer_gates). Числа словами. "
              "Биты и позы подберутся заново (continue=false — не продолжать сразу). / Set the explainer script.",
              _obj({"video_id": {"type": "integer"}, "title": {"type": "string"}, "hook": {"type": "string"},
                    "intro": {"type": "string"},
                    "points": {"type": "array", "items": _obj({"title": {"type": "string"},
                                                               "body": {"type": "string"}}, ["title"])},
-                   "cta": {"type": "string"}, "text": {"type": "string"}, "continue": {"type": "boolean"}},
+                   "cta": {"type": "string"}, "text": {"type": "string"}, "vox": _VOX,
+                   "continue": {"type": "boolean"}},
                   ["video_id"]),
              h_set_script, mutating=True, scope="project"),
         Tool("explainer_update_beats", "Правлю биты объяснялки",

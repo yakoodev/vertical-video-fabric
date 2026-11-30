@@ -174,6 +174,16 @@ def _content(store: Any, video: dict, gate: str, rows: dict) -> Any:
     return _final_of(store, video)
 
 
+def skeleton_check(video: dict) -> dict | None:
+    """Скелет «вокс» (app/explainer_vox.py): слова по битам, пропуски, порядок — находки шага «Текст до озвучки»."""
+    script = video.get("script") or {}
+    if script.get("skeleton") != "vox" or not script.get("sections"):
+        return None
+    from app import explainer_vox as VX
+
+    return VX.check(script)
+
+
 def sources_check(store: Any, video: dict, rows: dict | None = None) -> dict:
     rows = rows if rows is not None else _rows(store, int(video["id"]))
     beats = video.get("beats") if video.get("status") not in ("new", "scripted") else []
@@ -200,6 +210,7 @@ def view(store: Any, video_id: int, video: dict | None = None, qc: dict | None =
     rows = _rows(store, int(video["id"]))
     gated = is_gated(video)
     check = sources_check(store, video, rows)
+    skeleton = skeleton_check(video)
     if qc is None and video.get("status") == "done":
         from app import explainer_qc as Q
 
@@ -239,6 +250,8 @@ def view(store: Any, video_id: int, video: dict | None = None, qc: dict | None =
                 item["note"] = "карточка закрылась без ответа — одобрить можно на панели ролика"
         if state == "approved" and row.get("comment"):
             item["comment"] = row["comment"]
+        if gate == "script" and skeleton is not None:
+            item["findings"] = skeleton["findings"]  # не держат шаг: видит владелец в карточке и агент
         gates.append(item)
         prev_ok = state == "approved"
     waiting = next((g for g in gates if g["state"] not in ("approved",)), None)
@@ -246,6 +259,8 @@ def view(store: Any, video_id: int, video: dict | None = None, qc: dict | None =
            "all_approved": all(g["state"] == "approved" for g in gates)}
     if qc is not None:
         out["qc"] = qc
+    if skeleton is not None:
+        out["skeleton"] = skeleton
     out["waiting_for"] = waiting["gate"] if (gated and waiting) else None
     out["next"] = _next_text(video, waiting, check, qc) if gated else "согласование выключено: ролик идёт сам"
     return out
@@ -296,6 +311,10 @@ def _question(store: Any, video: dict, item: dict, check: dict, qc: dict | None)
     elif item["gate"] == "script":
         body = (f"Текст (озвучки ещё нет — после неё время слов не поменять):\n{str(content.get('text') or '')[:1500]}\n"
                 f"Источники чисел и терминов: {check['summary']}")
+        skeleton = skeleton_check(video)
+        if skeleton is not None:
+            body += f"\nСкелет «вокс»: {skeleton['summary']}" + "".join(
+                f"\n· {f['message']}" for f in skeleton["findings"][:6])
     elif item["gate"] == "storyboard":
         lines = [f"{b['i']}. {b['text']} — {b['pose_title'] or 'поза'}" + (f" · {b['badge']}" if b["badge"] else "")
                  + (f" · чип «{b['chip']}»" if b["chip"] else "") for b in content[:24]]
@@ -548,7 +567,8 @@ def wait(store: Any, video_id: int, timeout: Any = 0, poll: float = 1.0) -> dict
 def brief(state: dict) -> dict:
     """Коротко для explainer_status: шаг → состояние, чего ждём, что дальше."""
     return {"enabled": state["enabled"], "waiting_for": state["waiting_for"], "next": state["next"],
-            "steps": {g["gate"]: g["state"] for g in state["gates"]}, "sources_ok": state["sources"]["ok"]}
+            "steps": {g["gate"]: g["state"] for g in state["gates"]}, "sources_ok": state["sources"]["ok"],
+            **({"skeleton": state["skeleton"]["summary"]} if state.get("skeleton") else {})}
 
 
 def sync_done(store: Any, limit: int = 40) -> int:

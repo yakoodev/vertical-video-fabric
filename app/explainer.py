@@ -143,6 +143,7 @@ STATUS_LABELS = {"new": "пишу сценарий", "scripted": "подбира
 TONES = ("дружелюбно", "энергично", "с юмором", "серьёзно", "спокойно")
 DURATION_MIN = 30.0
 DURATION_MAX = 60.0
+VOX_DURATION_MAX = 90.0
 
 
 DEFAULT_BG = "#2a1b47"
@@ -252,8 +253,10 @@ def create_video(store: Any, mascot_id: int, topic: str, duration: Any = 45, ton
         seconds = float(duration or 45)
     except (TypeError, ValueError) as exc:
         raise ExplError("duration — секунды 30–60") from exc
-    if not DURATION_MIN <= seconds <= DURATION_MAX:
-        raise ExplError(f"duration {seconds:g} с: объяснялка {DURATION_MIN:.0f}–{DURATION_MAX:.0f} с")
+    # Скелет «вокс» (app/explainer_vox.py): пять битов по 25–35 слов — это 55–80 с голоса.
+    top = VOX_DURATION_MAX if str((options or {}).get("skeleton") or "").lower() == "vox" else DURATION_MAX
+    if not DURATION_MIN <= seconds <= top:
+        raise ExplError(f"duration {seconds:g} с: объяснялка {DURATION_MIN:.0f}–{top:.0f} с")
     if sheet_path(store, mascot) is None:
         raise ExplError(f"у маскота «{mascot['name']}» нет листа (sheet) — загрузи картинку "
                         "(explainer_save_mascot sheet_asset_id) или нарисуй (explainer_generate_sheet)")

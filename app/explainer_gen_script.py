@@ -77,7 +77,15 @@ def _sentence(text: Any) -> str:
 
 
 def normalize_script(data: dict) -> dict:
-    """Сценарий (Gemini или агент) → разделы и полный текст. ``text`` без пунктов — один раздел."""
+    """Сценарий (Gemini или агент) → разделы и полный текст. ``text`` без пунктов — один раздел. Скелет «вокс»
+    (``skeleton: "vox"`` или ``vox [{kind, text}]``) — разделы-биты скелета (app/explainer_vox.py)."""
+    from app import explainer_vox as VX
+
+    if VX.is_vox_data(data):
+        try:
+            return VX.normalize_vox(data)
+        except ValueError as exc:
+            raise E.ExplError(str(exc)) from exc
     sections: list[dict] = []
     if P._text(data.get("hook")):
         sections.append({"kind": "hook", "text": _sentence(data["hook"])})
@@ -110,7 +118,14 @@ def set_script(store: Any, video_id: int, data: dict, source: str = "agent") -> 
     video = E.get_video(store, video_id)
     if video["status"] in ("assembling",):
         raise E.ExplError("ролик собирается — дождись сборки")
-    script = normalize_script(data or {})
+    from app import explainer_vox as VX
+
+    data = dict(data or {})
+    if VX.wants_vox(video) and isinstance(data.get("beats"), list) and not data.get("points"):
+        data["skeleton"] = VX.SKELETON  # ответ Gemini по схеме скелета или агент прислал beats
+    if VX.is_vox_data(data) and isinstance(data.get("claims"), list):
+        data["claims"] = VX.spell_claims(data["claims"])  # числа в тексте словами — и в утверждениях так же
+    script = normalize_script(data)
     script["source"] = source
     target = float(video["duration_target"])
     if abs(script["est_sec"] - target) > target * 0.25:

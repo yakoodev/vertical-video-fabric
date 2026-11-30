@@ -712,12 +712,16 @@ def registry() -> dict[str, Tool]:
         from app.amv_tools import tools as amv_tools
         # Проверка готового файла ✗/!/✓ и круги независимого проверяющего — app/clip_qc_tools.py.
         from app.clip_qc_tools import tools as clip_qc_tools
+        # Архивные фото CC0/PD (Commons, NASA) и бриф стиля перед новым клипом — app/archive_photos.py, app/style_brief.py.
+        from app.archive_photos import tools as archive_photo_tools
+        from app.style_brief import tools as style_brief_tools
 
         _REGISTRY = {tool.name: tool for tool in [*_build_registry(), *audio_tools(), *cover_tools(), *lint_tools(),
                                                   *render_tools(), *webpage_tools(), *voice_tools(),
                                                   *video_meme_tools(), *meme_edit_tools(), *tiktok_parts_tools(),
                                                   *game_events_tools(), *lyrics_tools(), *world_track_tools(),
-                                                  *amv_tools(), *clip_qc_tools()]}
+                                                  *amv_tools(), *clip_qc_tools(), *archive_photo_tools(),
+                                                  *style_brief_tools()]}
     return _REGISTRY
 
 

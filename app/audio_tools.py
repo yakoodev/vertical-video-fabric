@@ -375,13 +375,17 @@ def h_auto_mix(ctx: Any, args: dict) -> dict:
     sfx_mode = str(args.get("sfx_mode") or "voice")
     if sfx_mode not in ("voice", "band"):
         raise at.ToolError("sfx_mode: voice (звуки под голос) | band (в своей полосе над подложкой, balance_sfx)")
+    duck_mode = str(args.get("duck_mode") or "spans")
+    if duck_mode not in ("spans", "sidechain"):
+        raise at.ToolError("duck_mode: spans (отрезки по фразам) | sidechain (компрессор по голосу)")
     try:
         out = auto_mix(
             ctx.store, ctx.plan_id, target_lufs=num("target_lufs", None, -24, -9),
             music_under_voice_db=num("music_under_voice_db", -MUSIC_UNDER_TARGET_DB, -30, -6),
             duck_db=num("duck_db", AUTO_DUCK_DB, -24, 0),
             sfx_under_voice_db=num("sfx_under_voice_db", AUTO_SFX_UNDER_VOICE_DB, -20, 3),
-            apply=apply, save=lambda render: at._save_render(ctx, render), compare=args.get("compare") is not False)
+            apply=apply, save=lambda render: at._save_render(ctx, render), compare=args.get("compare") is not False,
+            duck_mode=duck_mode, sidechain_params=args.get("sidechain_params"))
     except (ValueError, KeyError) as exc:
         raise at.ToolError(f"auto_mix: {exc}") from exc
     if sfx_mode == "band":
@@ -657,8 +661,19 @@ def h_set_mix(ctx: Any, args: dict) -> dict:
     if "sidechain" in args:
         if args["sidechain"] is False:
             mix["sidechain"] = False
+            if mix.get("duck_mode") == "sidechain":
+                mix.pop("duck_mode", None)  # «без sidechain» снимает и компрессор
         else:
             mix.pop("sidechain", None)
+    if "duck_mode" in args:
+        if args["duck_mode"] in (None, "", "auto"):
+            mix.pop("duck_mode", None)
+        elif args["duck_mode"] not in ("spans", "sidechain"):
+            raise at.ToolError("duck_mode: spans (отрезки по фразам) | sidechain (компрессор по голосу) | null — как было")
+        else:
+            mix["duck_mode"] = args["duck_mode"]
+    if isinstance(args.get("sidechain_params"), dict):
+        mix["sidechain_params"] = {**(mix.get("sidechain_params") or {}), **args["sidechain_params"]}
     for key in ("groups", "layer_gains"):
         if isinstance(args.get(key), dict):
             merged = dict(mix.get(key) or {})
@@ -694,6 +709,12 @@ def tools() -> list:
                "ease": {"type": "string", "enum": ["linear", "smooth", "in", "out", "step"]}}, ["t", "gain_db"])
     span = obj({"start": {"type": "number"}, "end": {"type": "number"}, "gain_db": {"type": "number"}},
                ["start", "end"])
+    _SIDECHAIN = obj({"threshold_db": {"type": "number", "description": "порог по голосу, −60..0 (−26)"},
+                      "ratio": {"type": "number", "description": "1..20 (6)"},
+                      "attack_ms": {"type": "number", "description": "мс (20)"},
+                      "release_ms": {"type": "number", "description": "мс (300)"},
+                      "knee": {"type": "number", "description": "1..8 (2.8)"},
+                      "makeup": {"type": "number", "description": "1..64 (1 — без подъёма)"}})
     return [
         Tool(
             "audio_map", "Смотрю карту звука",
@@ -801,10 +822,16 @@ def tools() -> list:
             "удары) — под голос (пик на sfx_under_voice_db −6 ниже речи там, где говорят; в паузе чуть громче), "
             "звук видео-слоёв — фоном, цель ролика target_lufs (−14 TikTok/Reels/Shorts) с true peak ≤ −1 dBTP в "
             "финальном проходе. Считает заново от исходной громкости (повтор не накапливает). dry_run=true — только "
-            "прогноз. Ответ: changes, before/after (голос над музыкой, LUFS, пик, предупреждения). Потом — рендер и "
-            "audio_mix_report. / Auto-mix: music level + per-phrase ducking, sfx under voice, loudness target.",
+            "прогноз. duck_mode sidechain — вместо отрезков компрессор по голосу (ffmpeg sidechaincompress: ratio 6, "
+            "атака 20 мс, отпускание 300 мс, порог −26 дБ; свои — sidechain_params): живее на коротких паузах. "
+            "Ответ: changes, before/after (голос над музыкой, LUFS, пик, предупреждения). Потом — рендер и "
+            "audio_mix_report. / Auto-mix: music level + per-phrase ducking (or a voice-keyed sidechain compressor), "
+            "sfx under voice, loudness target.",
             obj({"target_lufs": {"type": "number"}, "music_under_voice_db": {"type": "number"},
                  "duck_db": {"type": "number"}, "sfx_under_voice_db": {"type": "number"},
+                 "duck_mode": {"type": "string", "enum": ["spans", "sidechain"],
+                               "description": "spans — отрезки по фразам (по умолчанию), sidechain — компрессор по голосу"},
+                 "sidechain_params": _SIDECHAIN,
                  "sfx_mode": {"type": "string", "enum": ["voice", "band"],
                               "description": "звуки слоёв: voice — под голос (по умолчанию), band — в своей полосе "
                                              "над подложкой (как balance_sfx, после музыки)"},
@@ -834,9 +861,13 @@ def tools() -> list:
             "(−40..+12, null — снова подгонка под голос), sidechain false/true — автоматический ducking музыки под "
             "речью, duck_attack/duck_release — рампы ручного ducking (с), groups {voice, sfx, music, video: дБ} и "
             "layer_gains {id слоя: дБ} — поправки поверх громкости слоёв (null — снять), target_lufs — громкость "
-            "ролика (−24..−9), reset=true — сначала всё снять. Переданные поля меняются, остальные остаются. "
-            "Проверь audio_mix_report. / Manual mix knobs.",
+            "ролика (−24..−9), reset=true — сначала всё снять. duck_mode — способ ducking музыки: spans (отрезки по "
+            "фразам), sidechain (компрессор по голосу, ручки sidechain_params), null — как было. Переданные поля "
+            "меняются, остальные остаются. Проверь audio_mix_report. / Manual mix knobs.",
             obj({"music_db": {"type": ["number", "null"]}, "target_lufs": {"type": ["number", "null"]},
+                 "duck_mode": {"type": "string", "enum": ["spans", "sidechain", "auto"],
+                               "description": "auto — как было (мягкий sidechain рендера или отрезки)"},
+                 "sidechain_params": _SIDECHAIN,
                  "sidechain": {"type": "boolean"}, "duck_attack": {"type": ["number", "null"]},
                  "duck_release": {"type": ["number", "null"]},
                  "groups": {"type": "object", "additionalProperties": {"type": ["number", "null"]}},

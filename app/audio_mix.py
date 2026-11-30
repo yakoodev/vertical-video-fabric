@@ -181,9 +181,11 @@ def duck_spans(mask: list[bool], duration: float, depth_db: float, attack: float
 
 def plan_auto_mix(model: dict, target_lufs: float = TARGET_LUFS, music_under_voice_db: float = -MUSIC_UNDER_TARGET_DB,
                   duck_db: float = AUTO_DUCK_DB, sfx_under_voice_db: float = AUTO_SFX_UNDER_VOICE_DB,
-                  attack: float = AUTO_ATTACK_SEC, release: float = AUTO_RELEASE_SEC) -> dict:
+                  attack: float = AUTO_ATTACK_SEC, release: float = AUTO_RELEASE_SEC, duck_mode: str = "spans",
+                  sidechain_params: dict | None = None) -> dict:
     """Что выставить по замеру «нейтральной» модели (музыка без ducking и sidechain, слои без
-    поправок): ``{mix, music_duck, changes, speech_lufs}``."""
+    поправок): ``{mix, music_duck, changes, speech_lufs}``. ``duck_mode`` sidechain — вместо отрезков компрессор по
+    голосу (app/audio_duck.py): громкость трека — как без ducking, глубину под речью поправит прогноз auto_mix."""
     duration = float(model["duration"])
     n = max(1, int(round(duration / FRAME_SEC)))
     stems = model["stems"]
@@ -211,22 +213,34 @@ def plan_auto_mix(model: dict, target_lufs: float = TARGET_LUFS, music_under_voi
         elif raw <= SILENT + 1:
             changes.append("музыка под речью не звучит (тишина в треке) — громкость не трогаю")
         else:
-            spans = duck_spans(mask, duration, depth, attack, release)
+            compressor = duck_mode == "sidechain"
+            spans = [] if compressor else duck_spans(mask, duration, depth, attack, release)
             share = sum(b["end"] - b["start"] for b in spans) / duration if duration else 0.0
-            eff_depth = depth if share < AUTO_DUCK_FULL_SHARE else 0.0
+            eff_depth = depth if spans and share < AUTO_DUCK_FULL_SHARE else 0.0
             if eff_depth == 0.0:
                 spans = []
             want = current + (speech + under) - raw - eff_depth
             fixed = round(_clamp(want, *MIX_DB_RANGE), 1)
             mix["music_db"] = fixed
-            mix["sidechain"] = False
+            if compressor:
+                from app.audio_duck import sidechain_params as _params
+
+                mix["duck_mode"] = "sidechain"
+                mix["sidechain_params"] = _params(sidechain_params)
+            else:
+                mix["sidechain"] = False
             if spans:
                 mix["duck_attack"], mix["duck_release"] = round(attack, 3), round(release, 3)
             out["music_duck"] = spans
             changes.append(f"музыка: {current:+.1f} → {fixed:+.1f} дБ к файлу трека — под речью на {-under:g} дБ "
                            "тише голоса" + (f", между фразами — на {-under + eff_depth:g}" if spans else "")
                            + (" (упёрлась в предел громкости)" if fixed != round(want, 1) else ""))
-            if spans:
+            if compressor:
+                p = mix["sidechain_params"]
+                changes.append(f"ducking музыки под речью компрессором sidechain по голосу: порог {p['threshold_db']:g} дБ, "
+                               f"ratio {p['ratio']:g}, атака {p['attack_ms']:g} мс, отпускание {p['release_ms']:g} мс; "
+                               "отрезков нет")
+            elif spans:
                 changes.append(f"ducking музыки под речью: {len(spans)} отрезков по {depth:g} дБ (атака {attack:g} с, "
                                f"отпускание {release:g} с); автоматический sidechain выключен — ducking по фразам")
             else:
@@ -270,13 +284,14 @@ def plan_auto_mix(model: dict, target_lufs: float = TARGET_LUFS, music_under_voi
 def auto_mix(store: Any, plan_id: int, target_lufs: float | None = None,
              music_under_voice_db: float = -MUSIC_UNDER_TARGET_DB, duck_db: float = AUTO_DUCK_DB,
              sfx_under_voice_db: float = AUTO_SFX_UNDER_VOICE_DB, apply: bool = True, save: Any = None,
-             compare: bool = True) -> dict:
+             compare: bool = True, duck_mode: str = "spans", sidechain_params: dict | None = None) -> dict:
     """Автосведение по замеру: громкость музыки и ducking под речью, звуки слоёв под голос, цель LUFS.
 
     ``save(render_settings)`` — как записать (инструмент — через историю правок); None — прямо в
     хранилище. ``apply`` false — только прогноз (dry run); ``compare`` false — без замера «до»
     (конвейеры: на один прогон модели меньше). Повторный вызов считает заново от
-    «нейтрального» звука: прежние поправки auto_mix не накапливаются."""
+    «нейтрального» звука: прежние поправки auto_mix не накапливаются. ``duck_mode`` — spans (отрезки по фразам, как
+    было) | sidechain (компрессор по голосу, ``sidechain_params`` — app/audio_duck.py)."""
     from datetime import datetime, timezone
 
     from app.audio_edit import normalize_audio
@@ -294,13 +309,15 @@ def auto_mix(store: Any, plan_id: int, target_lufs: float | None = None,
     try:
         model = build_model(store, plan_id, work, {"mix": neutral_mix, "audio": {**audio, "music_duck": []}})
         model["mix"] = current_mix
-        planned = plan_auto_mix(model, target, music_under_voice_db, duck_db, sfx_under_voice_db)
+        planned = plan_auto_mix(model, target, music_under_voice_db, duck_db, sfx_under_voice_db,
+                                duck_mode=duck_mode, sidechain_params=sidechain_params)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     new_mix = dict(planned["mix"])
     new_mix["auto"] = {"at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                        "music_under_voice_db": -abs(float(music_under_voice_db)), "duck_db": -abs(float(duck_db)),
                        "sfx_under_voice_db": float(sfx_under_voice_db),
+                       **({"duck_mode": "sidechain"} if duck_mode == "sidechain" else {}),
                        **({"speech_lufs": planned["speech_lufs"]} if planned["speech_lufs"] is not None else {})}
     new_mix = normalize_mix(new_mix)
     new_audio = dict(audio)
