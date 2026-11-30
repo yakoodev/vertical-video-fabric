@@ -1414,8 +1414,8 @@
 {
 "name": "lint_clip",
 "title": "Проверяю клип перед сдачей",
-"description": "6e2ad1f9b68adb1e",
-"parameters": "bf783675d8f2aea8",
+"description": "ec663626081ed708",
+"parameters": "ce7115b9c8620ae1",
 "mutating": false,
 "scope": "clip",
 "module": null,
@@ -1765,8 +1765,8 @@
 {
 "name": "gauntlet_log",
 "title": "Таблица кругов проверяющего",
-"description": "d8059438d634d92d",
-"parameters": "4d3de6e79be817e3",
+"description": "50648a5ea2ada227",
+"parameters": "7388e0cf9946dde7",
 "mutating": false,
 "scope": "clip",
 "module": null,
@@ -3269,8 +3269,8 @@
 {
 "name": "critique_render",
 "title": "Зову независимого критика",
-"description": "f05f01781bae717c",
-"parameters": "910eb9a4de8ba888",
+"description": "0c6487e32d4d68a0",
+"parameters": "0bafad934e4fee25",
 "mutating": false,
 "scope": "global",
 "module": null,

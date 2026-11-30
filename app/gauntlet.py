@@ -10,6 +10,11 @@ t, status fixed|partial|not_fixed, regression}`` — первый круг пи�
 отмечает прошлые пункты и добавляет новые; ``regression: true`` — сломалось правкой прошлого круга. Больше
 ``MAX_ROUNDS`` кругов — сигнал: нести владельцу как есть, с остатком.
 
+Формат пункта (идея bang-motion): «проблема → правка с числами» — ``finding`` со стрелкой или ``problem`` + ``fix``;
+правка без чисел («поднять» вместо «поднять на 140 px») — подсказка в ``format_notes`` ответа. Режим «один дефект
+за круг» (``one_defect``): в круг идёт только самый тяжёлый новый пункт, остальное — в ``deferred``; правится по
+одному, и следующий свежий проверяющий ищет следующий худший.
+
 Хранится файлом ``runtime/gauntlet/clip_<id>.json`` (не в спеке клипа: история правок и откат клипа его не
 трогают). HTTP — ``app/clip_qc_api.py``, MCP — ``gauntlet_log`` (``app/clip_qc_tools.py``).
 """
@@ -17,6 +22,7 @@ t, status fixed|partial|not_fixed, regression}`` — первый круг пи�
 from __future__ import annotations
 
 import json
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -67,6 +73,46 @@ def _text(value: Any, limit: int = MAX_TEXT) -> str:
     return str(value or "").strip()[:limit]
 
 
+def split_defect(text: str) -> tuple[str, str]:
+    """«что не так → что поменять» → (проблема, правка); без стрелки — правки нет."""
+    for arrow in ("→", "->", "=>"):
+        if arrow in text:
+            problem, _, fix = text.partition(arrow)
+            return problem.strip(" ·—-"), fix.strip()
+    return text.strip(), ""
+
+
+def defect_line(problem: str, fix: str) -> str:
+    """Формат пункта проверяющего: «проблема → правка с числами»."""
+    return f"{problem} → {fix}" if fix else problem
+
+
+def has_numbers(text: str) -> bool:
+    """В правке есть числа (px, с, %, кадры, ×1.2): «поднять» — не правка, «поднять на 140 px» — правка."""
+    return bool(re.search(r"\d", text or ""))
+
+
+def format_notes(items: list[dict]) -> list[str]:
+    """Пункты, где правка без чисел или её нет вовсе (только открытые: у исправленных правка уже не нужна)."""
+    out = []
+    for i, item in enumerate(items):
+        if item.get("status") == "fixed":
+            continue
+        if not item.get("fix"):
+            out.append(f"пункт {item.get('id') or i + 1}: нет правки — пиши «что не так → что поменять» с числами "
+                       "(px, с, %, кадры)")
+        elif not has_numbers(item["fix"]):
+            out.append(f"пункт {item.get('id') or i + 1}: в правке «{item['fix'][:60]}» нет чисел — на сколько? "
+                       "(px, с, %, кадры, ×)")
+    return out
+
+
+def worst_first(items: list[dict]) -> list[dict]:
+    """Порядок важности: P0 → P2, регрессия раньше, потом как написал проверяющий."""
+    rank = {s: i for i, s in enumerate(SEVERITIES)}
+    return sorted(items, key=lambda it: (rank.get(it.get("severity"), 9), not it.get("regression")))
+
+
 def normalize_item(raw: Any, index: int) -> dict:
     if isinstance(raw, str):
         raw = {"finding": raw}
@@ -75,6 +121,10 @@ def normalize_item(raw: Any, index: int) -> dict:
     text = _text(raw.get("finding") or raw.get("problem") or raw.get("text"))
     if not text:
         raise GauntletError(f"пункт {index + 1}: пустой finding — что не так")
+    problem, fix = split_defect(text)
+    fix = _text(raw.get("fix") or raw.get("change")) or fix
+    if fix and not split_defect(text)[1]:
+        text = _text(defect_line(problem, fix))
     severity = str(raw.get("severity") or raw.get("priority") or "P1").strip().upper()
     if severity not in SEVERITIES:
         raise GauntletError(f"пункт {index + 1}: severity — {'/'.join(SEVERITIES)}")
@@ -82,38 +132,72 @@ def normalize_item(raw: Any, index: int) -> dict:
     if status is None:
         raise GauntletError(f"пункт {index + 1}: status — fixed / partial / not_fixed")
     item = {"id": _text(raw.get("id") or index + 1, 20), "finding": text, "severity": severity, "status": status,
-            "regression": bool(raw.get("regression"))}
+            "regression": bool(raw.get("regression")), "problem": problem}
+    if raw.get("id") not in (None, ""):
+        item["own_id"] = True
     if raw.get("t") not in (None, ""):
         item["t"] = _text(raw.get("t"), 30)
-    if raw.get("fix"):
-        item["fix"] = _text(raw.get("fix"))
+    if fix:
+        item["fix"] = fix
+        item["numbers"] = has_numbers(fix)
     return item
 
 
+def one_defect_items(items: list[dict], previous_ids: set[str]) -> tuple[list[dict], list[dict]]:
+    """Режим «один дефект за круг»: отметки прошлых пунктов (статус или id прошлого круга) — все, из новых открытых —
+    только самый тяжёлый. → (оставленные, отложенные)."""
+    marks = {id(i) for i in items if i["status"] != "not_fixed" or (i.get("own_id") and i["id"] in previous_ids)}
+    new = [i for i in items if id(i) not in marks]
+    if len(new) <= 1:
+        return items, []
+    keep = worst_first(new)[0]
+    return [i for i in items if id(i) in marks or i is keep], [i for i in new if i is not keep]
+
+
 def add_round(clip_plan_id: int, *, items: Any, verdict: Any = None, reviewer: Any = None, brief: Any = None,
-              render_clip_id: Any = None, note: Any = None, measures: Any = None, chapter: Any = None) -> dict:
-    """Дописать круг → {round, entry, rounds, warning?}. Пункты без статуса — ``not_fixed`` (открытые).
-    ``chapter`` — глава объяснялки (app/explainer_qc.py): круги считаются по главе, своя тройка на главу."""
+              render_clip_id: Any = None, note: Any = None, measures: Any = None, chapter: Any = None,
+              one_defect: Any = None) -> dict:
+    """Дописать круг → {round, entry, rounds, warning?, format_notes?, deferred?}. Пункты без статуса — ``not_fixed``
+    (открытые). ``chapter`` — глава объяснялки (app/explainer_qc.py): круги считаются по главе, своя тройка на главу.
+
+    Пункт — «проблема → правка с числами» (``finding`` со стрелкой или ``problem`` + ``fix``); правка без чисел —
+    строка в ``format_notes``. ``one_defect`` — режим «один дефект за круг»: из новых открытых пунктов в круг идёт
+    только самый тяжёлый (P0 → P2, регрессия раньше), остальные — в ``deferred`` ответа; отметки прошлых пунктов
+    остаются все. Режим запоминается у клипа (``one_defect: false`` — выключить)."""
     if not isinstance(items, list) or not items:
         raise GauntletError("items — непустой список пунктов {finding, severity P0|P1|P2, status, t, regression}")
     if len(items) > MAX_ITEMS:
         raise GauntletError(f"items — до {MAX_ITEMS} пунктов")
     normalized = [normalize_item(raw, i) for i, raw in enumerate(items)]
+    data = load(clip_plan_id)
+    chapter = _text(chapter, 40) or None
+    if one_defect is not None:
+        data["one_defect"] = bool(one_defect)
+    deferred: list[dict] = []
+    if data.get("one_defect"):
+        previous = {str(it.get("id")) for r in data["rounds"] if (r.get("chapter") or None) == chapter
+                    for it in r.get("items") or []}
+        normalized, deferred = one_defect_items(normalized, previous)
+    for item in normalized + deferred:
+        item.pop("own_id", None)
+    notes = format_notes(normalized)
     open_items = [i for i in normalized if i["status"] != "fixed"]
     if verdict in (None, ""):
         verdict = "ещё проход" if any(i["severity"] in ("P0", "P1") for i in open_items) else "сдавать"
     verdict = _VERDICT_ALIASES.get(str(verdict).strip().lower())
     if verdict is None:
         raise GauntletError(f"verdict — {' / '.join(VERDICTS)}")
-    data = load(clip_plan_id)
+    if deferred and verdict == "сдавать" and any(i["severity"] in ("P0", "P1") for i in deferred):
+        verdict = "ещё проход"
     if brief:
         data["brief"] = _text(brief, 3000)
-    chapter = _text(chapter, 40) or None
     entry = {"round": sum(1 for r in data["rounds"] if (r.get("chapter") or None) == chapter) + 1,
              "at": time.strftime("%Y-%m-%d %H:%M:%S"),
              "reviewer": _text(reviewer or "проверяющий", 80), "verdict": verdict, "items": normalized}
     if chapter:
         entry["chapter"] = chapter
+    if data.get("one_defect"):
+        entry["mode"] = "one_defect"
     try:
         if render_clip_id not in (None, ""):
             entry["render_clip_id"] = int(render_clip_id)
@@ -130,6 +214,12 @@ def add_round(clip_plan_id: int, *, items: Any, verdict: Any = None, reviewer: A
     if entry["round"] > MAX_ROUNDS:
         out["warning"] = (f"это круг {entry['round']}" + (f" главы {chapter}" if chapter else "")
                           + f" — больше {MAX_ROUNDS}: дальше не крути, неси владельцу как есть и назови, что осталось")
+    if notes:
+        out["format_notes"] = notes
+    if deferred:
+        out["deferred"] = [defect_line(i["problem"], i.get("fix", "")) for i in deferred]
+        out["one_defect_note"] = (f"режим «один дефект за круг»: в круг взят самый тяжёлый, ещё {len(deferred)} "
+                                  "отложено — следующий проверяющий найдёт их сам, если они останутся")
     return out
 
 
@@ -143,7 +233,8 @@ def table(clip_plan_id: int, data: dict | None = None) -> dict:
                          "finding": item.get("finding"),
                          "severity": item.get("severity"), "status": item.get("status"),
                          "status_label": STATUS_LABELS.get(item.get("status"), item.get("status")),
-                         "regression": bool(item.get("regression")), "t": item.get("t")})
+                         "regression": bool(item.get("regression")), "t": item.get("t"),
+                         **({"fix": item["fix"]} if item.get("fix") else {})})
     last = data["rounds"][-1] if data["rounds"] else None
     summary = None
     if last:
@@ -162,4 +253,5 @@ def table(clip_plan_id: int, data: dict | None = None) -> dict:
             "lines": lines, "summary": summary, "max_rounds": MAX_ROUNDS}
 
 
-__all__ = ["MAX_ROUNDS", "SEVERITIES", "STATUSES", "GauntletError", "add_round", "load", "table"]
+__all__ = ["MAX_ROUNDS", "SEVERITIES", "STATUSES", "GauntletError", "add_round", "load", "table", "defect_line",
+           "split_defect", "has_numbers", "format_notes", "worst_first", "one_defect_items"]

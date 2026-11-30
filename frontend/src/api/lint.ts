@@ -28,7 +28,12 @@ export type LintCheck =
   | "assertions"
   | "direction"
   // Раскладка графики до рендера (app/layout_lint.py): наложения, за кадром, зоны, мелкий текст — ✗ / ! / ✓.
-  | "layout";
+  | "layout"
+  // Моушн по плану (app/motion_lint*.py): анти-презентация, кегль на телефоне, названное — показано, живость.
+  | "anti_ppt"
+  | "phone_text"
+  | "entities"
+  | "liveness";
 export type LintSeverity = "warn" | "info";
 /** P0 — брак, сдавать нельзя; P1 — поправить до сдачи; P2 — шлифовка. */
 export type LintPriority = "P0" | "P1" | "P2";
@@ -70,6 +75,10 @@ export type LintResult = {
   flashes?: { max_per_sec: { general: number; red: number }; seconds: number; limit_per_sec: number };
   /** Итог проверки раскладки: ✗ брак · ! предупреждения · ✓ в норме. */
   layout?: { mark: string; layers: number; fail: number; warn: number };
+  /** Сцены плана (app/motion_lint.py): сколько, холст ли, виды переходов между ними. */
+  scenes?: { count: number; canvas: boolean; transitions: string[] };
+  /** Названное голосом: сколько упоминаний, сколько видно в кадре. */
+  entities?: { named: number; shown: number; missing: number };
 };
 
 export const LINT_CHECK_LABELS: Record<LintCheck, string> = {
@@ -94,6 +103,10 @@ export const LINT_CHECK_LABELS: Record<LintCheck, string> = {
   assertions: "Проверки клипа",
   direction: "Направление на склейках",
   layout: "Раскладка графики",
+  anti_ppt: "Не презентация",
+  phone_text: "Текст на телефоне",
+  entities: "Названное — показано",
+  liveness: "Живость кадра",
 };
 
 export const lintApi = {
