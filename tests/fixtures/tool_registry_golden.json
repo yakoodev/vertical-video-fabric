@@ -311,7 +311,7 @@
 {
 "name": "list_motion_templates",
 "title": "Смотрю шаблоны графики",
-"description": "8e4731cffb41f017",
+"description": "8714c6a178438e1a",
 "parameters": "19b3c8b4a8bc6337",
 "mutating": false,
 "scope": "clip",
@@ -344,8 +344,8 @@
 {
 "name": "list_styles",
 "title": "Смотрю стили ролика",
-"description": "ade58002973316ff",
-"parameters": "c718df2bf7cf967f",
+"description": "55b05b1fba68fb5e",
+"parameters": "2e95dcde050415b4",
 "mutating": false,
 "scope": "global",
 "module": null,
@@ -353,9 +353,20 @@
 "label": true
 },
 {
+"name": "get_style",
+"title": "Читаю карточку стиля",
+"description": "322c257bcd2cfe55",
+"parameters": "79d312d6f123d182",
+"mutating": false,
+"scope": "global",
+"module": null,
+"handler": "h_get",
+"label": true
+},
+{
 "name": "apply_style",
 "title": "Оформляю клип стилем",
-"description": "c68e717f050ca4fc",
+"description": "fd1c546663e63ac7",
 "parameters": "9c2e9494386cbb26",
 "mutating": true,
 "scope": "clip",
@@ -2994,6 +3005,17 @@
 "scope": "global",
 "module": null,
 "handler": "h_feed_list",
+"label": true
+},
+{
+"name": "feed_request_ab",
+"title": "Прошу сравнить вслепую",
+"description": "864f2d41f3f2995c",
+"parameters": "bc6a7c5c4d3606f5",
+"mutating": true,
+"scope": "global",
+"module": null,
+"handler": "h_feed_request_ab",
 "label": true
 },
 {

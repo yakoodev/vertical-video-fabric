@@ -61,6 +61,19 @@ class PostingCreate(BaseModel):
     posted_by: str | None = Field(default=None, description="owner | agent; нет — кто прислал запрос")
 
 
+class AbCreate(BaseModel):
+    variant_a: int | None = Field(default=None, description="вариант ленты A")
+    variant_b: int | None = Field(default=None, description="вариант ленты B")
+    version_a: int | None = Field(default=None, description="или версия A (вариант с той же подписью, что у B)")
+    version_b: int | None = Field(default=None, description="или версия B")
+    question: str = Field(default="", description="что сравнить: «где хук сильнее?»")
+
+
+class AbPick(BaseModel):
+    choice: str = Field(description="left | right | same")
+    note: str = Field(default="", description="почему (необязательно)")
+
+
 def _who(request: Request) -> str:
     return "agent" if is_agent_request(request) else "owner"
 
@@ -177,6 +190,41 @@ def build_feed_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRouter:
     @router.delete("/api/feed/postings/{posting_id}", tags=["Feed"], summary="Снять отметку ленты")
     def api_unmark_posted(posting_id: int, _auth: auth_dep) -> dict:
         return _call(FEED.unmark_posted, get_store(), posting_id)
+
+    # ------------------------------------------------------- сравнение вслепую (app/feed_ab.py)
+
+    @router.get("/api/feed/ab", tags=["Feed"], summary="Сравнения вслепую: ждут выбора / решённые, по работе")
+    def api_ab_list(_auth: auth_dep, work_id: int | None = None, status: str = "", limit: int = 50) -> dict:
+        from app import feed_ab
+
+        return {"items": _call(feed_ab.list_ab, get_store(), work_id=work_id, status=status, limit=limit)}
+
+    @router.post("/api/feed/ab", tags=["Feed"], summary="Новое сравнение вслепую двух вариантов (стороны — случайно)")
+    def api_ab_create(payload: AbCreate, request: Request, _auth: auth_dep) -> dict:
+        from app import feed_ab
+
+        return _call(feed_ab.create, get_store(), payload.variant_a, payload.variant_b, payload.version_a,
+                     payload.version_b, payload.question, _who(request))
+
+    @router.get("/api/feed/ab/{ab_id}", tags=["Feed"], summary="Сравнение: до выбора — без подписей")
+    def api_ab_get(ab_id: int, _auth: auth_dep) -> dict:
+        from app import feed_ab
+
+        return _call(feed_ab.get, get_store(), ab_id)
+
+    @router.post("/api/feed/ab/{ab_id}/pick", tags=["Feed"], summary="Выбор владельца: left | right | same")
+    def api_ab_pick(ab_id: int, payload: AbPick, request: Request, _auth: auth_dep) -> dict:
+        from app import feed_ab
+
+        if _who(request) == "agent":
+            raise HTTPException(status_code=403, detail="сравнение вслепую решает владелец")
+        return _call(feed_ab.pick, get_store(), ab_id, payload.choice, payload.note, "owner")
+
+    @router.delete("/api/feed/ab/{ab_id}", tags=["Feed"], summary="Удалить сравнение")
+    def api_ab_delete(ab_id: int, _auth: auth_dep) -> dict:
+        from app import feed_ab
+
+        return _call(feed_ab.delete, get_store(), ab_id)
 
     # ------------------------------------------------------------------ файлы
 

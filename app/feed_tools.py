@@ -147,6 +147,22 @@ def h_feed_list(ctx: ToolContext, args: dict) -> dict:
             "hint": "подробно (версии, варианты, отметки) — feed_list(work_id)"}
 
 
+def h_feed_request_ab(ctx: ToolContext, args: dict) -> dict:
+    from app import feed_ab
+
+    if args.get("ab_id") not in (None, ""):
+        return {"ok": True, **feed_ab.brief(_call(feed_ab.get, ctx.store, _int(args, "ab_id", "feed_request_ab")))}
+    if args.get("work_id") not in (None, "") and not any(args.get(k) for k in ("variant_a", "variant_b", "version_a",
+                                                                                   "version_b")):
+        items = _call(feed_ab.list_ab, ctx.store, work_id=_int(args, "work_id", "feed_list"))
+        return {"ok": True, "comparisons": [feed_ab.brief(i) for i in items]}
+    item = _call(feed_ab.create, ctx.store, args.get("variant_a"), args.get("variant_b"), args.get("version_a"),
+                 args.get("version_b"), str(args.get("question") or ""), "agent")
+    return {"ok": True, **feed_ab.brief(item),
+            "hint": ("владельцу — одна строка со ссылкой (link): он смотрит оба варианта без подписей и выбирает. "
+                     "Итог — feed_request_ab(ab_id); сам не выбирай и не подсказывай, где какая версия")}
+
+
 def tools() -> list[Tool]:
     return [
         Tool(
@@ -222,5 +238,20 @@ def tools() -> list[Tool]:
                   "q": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 200}}),
             h_feed_list, scope="global",
             label=lambda a: f"Смотрю работу {a['work_id']} в ленте" if a.get("work_id") else "Смотрю ленту",
+        ),
+        Tool(
+            "feed_request_ab", "Прошу сравнить вслепую",
+            "Сравнение вслепую двух вариантов из ленты: владелец видит их без подписей, стороны случайны, выбирает "
+            "лучший или «одинаково». Заказать — variant_a + variant_b (id вариантов из feed_list(work_id)) или "
+            "version_a + version_b (возьмётся вариант с одинаковой подписью), question — что сравнить. Ответ — "
+            "ссылка для владельца. ab_id — итог сравнения; work_id без вариантов — все сравнения работы. Выбирает "
+            "только владелец. / Request a blind A/B comparison of two feed variants, or read its result.",
+            _obj({"variant_a": {"type": "integer"}, "variant_b": {"type": "integer"},
+                  "version_a": {"type": "integer"}, "version_b": {"type": "integer"},
+                  "question": {"type": "string", "description": "что сравнить: «где хук сильнее?»"},
+                  "ab_id": {"type": "integer", "description": "прочитать итог сравнения"},
+                  "work_id": {"type": "integer", "description": "все сравнения работы"}}),
+            h_feed_request_ab, mutating=True, scope="global",
+            label=lambda a: (f"Смотрю сравнение {a['ab_id']}" if a.get("ab_id") else "Прошу владельца сравнить вслепую"),
         ),
     ]

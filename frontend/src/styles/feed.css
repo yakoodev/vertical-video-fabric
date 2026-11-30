@@ -429,3 +429,120 @@
     grid-template-columns: 240px 1fr;
   }
 }
+
+/* ---------- Сравнение вслепую (pages/feed/FeedAb.tsx) ---------- */
+.feed-ab-banner {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r);
+  background: var(--accent-soft);
+}
+.feed-ab-banner-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.feed-ab-question {
+  margin: 6px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.feed-ab-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.feed-ab-side {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+.feed-ab-side.won {
+  border-color: var(--success);
+  box-shadow: 0 0 0 1px var(--success) inset;
+}
+.feed-ab-side video,
+.feed-ab-side .feed-player-wait {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 58vh;
+  border-radius: var(--r-sm);
+  background: #000;
+}
+.feed-ab-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.feed-ab-win {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 600;
+}
+.feed-ab-pick {
+  display: grid;
+  gap: 8px;
+}
+.feed-ab-btns {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+}
+.feed-ab-result {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--success);
+  border-radius: var(--r);
+  background: var(--success-soft);
+}
+.feed-ab-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.feed-ab-work-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.feed-ab-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.feed-ab-form > .feed-ab-q,
+.feed-ab-form > button {
+  grid-column: 1 / -1;
+}
+.feed-ab-results {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .feed-ab-btns { grid-template-columns: 1fr; }
+  .feed-ab-form { grid-template-columns: 1fr; }
+}
