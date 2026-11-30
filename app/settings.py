@@ -257,6 +257,9 @@ class Settings:
         # Голосовой монтаж: команда — 1–5 вызовов, важна скорость (замер 29.11 в docs/specs/voice-editing.md).
         self.gemini_voice_model = os.getenv("GEMINI_VOICE_MODEL", "gemini-3.1-flash-lite").strip() or "gemini-3.1-flash-lite"
         self.agent_max_steps = int(os.getenv("AGENT_MAX_STEPS", "25"))
+        # MCP tools/list (app/mcp_catalog.py): core — основа + find_tools/call_tool (по умолчанию), all — все
+        # инструменты, или «core,группа,имя» через запятую. Вызвать по имени можно любой — список ни при чём.
+        self.mcp_tools = os.getenv("MCP_TOOLS", "core").strip() or "core"
         # Рисует недостающие стикеры для «Файлов для монтажа» (только оригинальные).
         self.gemini_image_model = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image").strip()
         self.gemini_transcribe_model = os.getenv(

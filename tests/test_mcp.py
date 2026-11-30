@@ -53,10 +53,14 @@ def test_mcp_protocol_basics(tmp_path, monkeypatch):
     assert client.get("/mcp", headers=HEADERS).status_code == 405
 
     tools = {t["name"]: t for t in _rpc(client, "tools/list").json()["result"]["tools"]}
-    assert {"list_projects", "list_clips", "get_clip", "add_layers", "view_frame", "set_camera"} <= set(tools)
+    assert {"list_projects", "list_clips", "get_clip", "add_layers", "view_frame", "find_tools", "call_tool"} <= set(tools)
+    assert "set_camera" not in tools  # короткий список по умолчанию (app/mcp_catalog.py)
     assert tools["add_layers"]["inputSchema"]["required"][0] == "clip_id"
     assert tools["get_clip"]["annotations"]["readOnlyHint"] is True
     assert "clip_id" not in tools["list_projects"]["inputSchema"].get("properties", {})
+    full = {t["name"]: t for t in client.post("/mcp?tools=all", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+                                               headers=HEADERS).json()["result"]["tools"]}
+    assert "set_camera" in full and full["set_camera"]["inputSchema"]["required"][0] == "clip_id"
 
 
 def test_mcp_tools_call_edits_the_clip_and_shows_a_frame(tmp_path, monkeypatch):

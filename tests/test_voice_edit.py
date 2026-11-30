@@ -163,9 +163,12 @@ def test_dangerous_actions_wait_for_the_editor_button(tmp_path, monkeypatch):
 def test_claude_subscription_queue_over_mcp(tmp_path, monkeypatch):
     _require_ffmpeg()
     client, store, _source, plan, _a, _b = _setup(tmp_path, monkeypatch)
-    tools = {t["name"] for t in client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+    # Очередь — не в основе короткого tools/list: подключение /mcp?tools=core,voice_edit (или всё — tools=all);
+    # с основой зовут по имени / call_tool (ниже — по имени).
+    tools = {t["name"] for t in client.post("/mcp?tools=core,voice_edit", json={"jsonrpc": "2.0", "id": 1,
+                                                                                "method": "tools/list"},
                                             headers=HEADERS).json()["result"]["tools"]}
-    assert {"voice_edit_next", "voice_edit_progress", "voice_edit_done"} <= tools
+    assert {"voice_edit_next", "voice_edit_progress", "voice_edit_done", "get_clip"} <= tools
     assert _rpc(client, "voice_edit_next", {})["structuredContent"]["command"] is None
 
     queued = client.post("/api/voice-edit/text", json={"clip_id": plan["id"], "text": "титр БАМ на второй метке",

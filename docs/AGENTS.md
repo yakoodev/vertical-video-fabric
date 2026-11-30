@@ -37,6 +37,22 @@ bearer_token_env_var = "VVF_TOKEN"
 Сервер stateless: отвечает на POST обычным JSON (GET `/mcp` → 405, SSE-потока нет) —
 это допустимый режим Streamable HTTP, все клиенты с ним работают.
 
+**Короткий `tools/list`** (`app/mcp_catalog.py`, идея kajisho5/ffmpeg-skill, MIT). По умолчанию в списке ~17
+основных инструментов (`MCP_CORE_TOOLS`: найти клип, посмотреть, слои, рендер, проверки, плейбук, правила движения,
+указатели монтажки, сдача в ленту, `describe_tool`) и два мета-инструмента: `find_tools(query | group)` — поиск по
+остальным ~260 (без аргументов — группы), `call_tool(name, arguments)` — вызвать найденный. Вызвать по имени можно
+любой инструмент, даже не из списка: клиент со старым полным списком работает как раньше. Полный список —
+`/mcp?tools=all` (или заголовок `X-VVF-Tools: all`, env `MCP_TOOLS=all`, `params._meta["vvf/tools"]` у
+`tools/list`); основа плюс группы или имена — `/mcp?tools=core,voice_edit,set_camera` (сессия голосового монтажа —
+`core,voice_edit`). Встроенного чата и монтажёра в редакторе это не касается: у них свои группы (`app/chat_tools.py`).
+
+**Сценарии** — MCP prompts `scenario-*` (`app/mcp_prompts.py`, с аргументами): рилс из момента стрима, проверка
+перед выкладкой, мем по шаблону, объяснялка с маскотом, перемонтаж по комментариям владельца. Плейбуки — тоже prompts.
+
+**`not_checked`.** Ответы правок, звука и рендера (`add_layers`, `update_layer`, `set_camera`, `set_music`,
+`auto_mix`, `balance_sfx`, `render_status` done…) несут список «что инструмент НЕ проверял → чем проверить»
+(`app/tool_honesty.py`). Это не ошибка, а то, что осталось на тебе: проверь или скажи владельцу.
+
 ### Клип и его версии
 
 Один клип для владельца — это группа планов одного момента и одного формата (`clip_group_id`, `app/clip_groups.py`). `clip_id` инструментов и REST — по-прежнему id плана: старые вызовы работают как раньше. Вертикаль и горизонталь одного момента — разные клипы. Экран клипа: `/clips/<clip_id>`, подходит id любого плана группы; правит и откатывает он самый новый план группы. REST: `GET /api/clip-cards?source_id=N` или `?project_id=N` (один элемент на клип), `GET /api/clip-view/N`, `POST /api/clip-view/N/rollback`, `/new-version`, `/merge`, `/split`, `PUT /api/clip-view/N/meta`. Связать старые версии: `tools/group_clip_versions.py` (без `--apply` только показывает).

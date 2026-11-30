@@ -9,7 +9,9 @@ JSON-RPC, а не официальный SDK ``mcp``: SDK тянет десят�
 встроить свой менеджер сессий в lifespan приложения (main.py), а авторизация
 у нас — тот же Bearer-токен, что и у всего API. Нам нужен ровно stateless-срез
 протокола: ``initialize``, ``ping``, ``tools/list``, ``tools/call``, ``prompts/list``,
-``prompts/get`` (плейбуки docs/playbooks, app/playbooks.py) и уведомления.
+``prompts/get`` (сценарии app/mcp_prompts.py и плейбуки docs/playbooks, app/playbooks.py) и уведомления.
+``tools/list`` по умолчанию короткий — основа + find_tools/call_tool (app/mcp_catalog.py), ``/mcp?tools=all`` — весь
+каталог; ``tools/call`` принимает любой инструмент каталога.
 Спецификация разрешает серверу отвечать на POST обычным ``application/json`` и не
 открывать SSE-поток (GET → 405), так что любой клиент Streamable HTTP с этим работает.
 """
@@ -72,6 +74,14 @@ add_layers; ключевой экран — page_to_layers: фон и блоки
 Каждая правка делает снимок истории: владелец откатит её Ctrl+Z в редакторе.
 Голосовой монтаж «Claude по подписке»: voice_edit_next(wait_sec) берёт команду из монтажки, правь этот clip_id обычными
 инструментами (пока команда взята, они идут одной транзакцией), voice_edit_progress — журнал и каретка, voice_edit_done.
+Их нет в основе tools/list: сессию голосового монтажа подключай адресом /mcp?tools=core,voice_edit (или зови по имени /
+через call_tool).
+В tools/list — только основа (~17 инструментов) и find_tools / call_tool. Остальные (~250, в том числе все названные
+здесь и в плейбуках) — find_tools(query | group) → call_tool(name, arguments) или tools/call по имени: вызвать можно
+любой. Полный список — адрес /mcp?tools=all; основа плюс группы — /mcp?tools=core,voice_edit (группы — find_tools()).
+Ответы правок, звука и рендера несут not_checked — чего инструмент НЕ проверял: проверь сам или скажи владельцу.
+Готовые сценарии — MCP prompts scenario-* (рилс из стрима, проверка перед выкладкой, мем по шаблону, объяснялка с
+маскотом, перемонтаж по комментариям владельца).
 Длинные описания инструментов здесь укорочены («… Полностью — describe_tool»): правила и примеры — describe_tool(name).
 Аргументы сверяются со схемой: лишний или пропущенный — ошибка с ожидаемыми именами и «может, …?».
 «Готово»/«отрендерено» — только после render_status со status done.
@@ -207,9 +217,20 @@ _CRITICAL_RE = re.compile(r"ПЛАТН|платн|confirm|₽|\bНЕ\b|НЕЛЬ�
                           r"только по «да»|не публикуй|не обходи|сам не", re.UNICODE)
 
 
+def mcp_listed_tools(store: Any = None, mode: Any = None) -> list[dict]:
+    """Что отдаёт ``tools/list``: по умолчанию основа + find_tools/call_tool (app/mcp_catalog.py), ``all`` — весь
+    каталог. ``mode`` — строка («core», «all», «core,audio») или ``mcp_catalog.ToolsMode``; None — settings.mcp_tools."""
+    from app import mcp_catalog
+
+    if not isinstance(mode, mcp_catalog.ToolsMode):
+        mode = mcp_catalog.resolve_mode(mode)
+    return mcp_catalog.listed_tools(mcp_tool_list(store), mode)
+
+
 def mcp_tool_list(store: Any = None) -> list[dict]:
-    """Инструменты включённых модулей (app/modules.py); выключенные в tools/list не попадают. Все до одного, со
-    схемами целиком; длинные описания укорочены (``short_description``) — полностью их даёт describe_tool."""
+    """Каталог: все инструменты включённых модулей (app/modules.py) в форме MCP Tool; выключенные не попадают. Со
+    схемами целиком; длинные описания укорочены (``short_description``) — полностью их даёт describe_tool. В
+    ``tools/list`` идёт не он целиком, а ``mcp_listed_tools`` (основа по умолчанию); вызвать можно любой отсюда."""
     from app import editor_pointers, voice_edit_mcp
 
     out = list(voice_edit_mcp.tool_list())  # голосовой монтаж «Claude по подписке» (очередь команд монтажки)
@@ -243,12 +264,40 @@ def mcp_tool_list(store: Any = None) -> list[dict]:
     return out
 
 
-def mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | None = None) -> dict:
+def _json_result(payload: Any, is_error: bool) -> dict:
+    out: dict = {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, default=str)}],
+                 "isError": is_error}
+    if isinstance(payload, dict):
+        out["structuredContent"] = json.loads(json.dumps(payload, ensure_ascii=False, default=str))
+    return out
+
+
+def mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | None = None,
+                  tools_mode: Any = None) -> dict:
     """Вызов инструмента → MCP CallToolResult (text + image). ``project_hint`` — проект работы клиента
-    (``/mcp?project_id=N``): списки и новые холсты — в нём."""
-    from app import editor_pointers, voice_edit_mcp
+    (``/mcp?project_id=N``): списки и новые холсты — в нём. Вызвать можно ЛЮБОЙ инструмент каталога, даже не
+    перечисленный в tools/list; ``tools_mode`` — режим списка клиента (для поля ``listed`` у find_tools)."""
+    from app import editor_pointers, mcp_catalog, voice_edit_mcp
     from app.clip_history import snapshot
 
+    if name == mcp_catalog.FIND_TOOLS:
+        catalog = mcp_tool_list(store)
+        listed = {t["name"] for t in mcp_listed_tools(store, tools_mode)}
+        payload = mcp_catalog.find_tools(catalog, dict(arguments or {}), listed)
+        return _json_result(payload, payload.get("ok") is False)
+    if name == mcp_catalog.CALL_TOOL:
+        args = dict(arguments or {})
+        inner = args.get("name")
+        inner_args = args.get("arguments") if isinstance(args.get("arguments"), dict) else {}
+        extra = sorted(set(args) - {"name", "arguments"})
+        if not isinstance(inner, str) or not inner.strip():
+            return _json_result({"ok": False, "error": "нужен name — имя инструмента (find_tools)"}, True)
+        if inner in mcp_catalog.META_NAMES:
+            return _json_result({"ok": False, "error": f"{inner} зови напрямую, не через call_tool"}, True)
+        if extra and not inner_args:
+            # Модель положила аргументы рядом с name, а не в arguments — так тоже поймём.
+            inner_args = {k: args[k] for k in extra}
+        return mcp_call_tool(store, inner.strip(), inner_args, project_hint, tools_mode)
     if name in voice_edit_mcp.NAMES or name in editor_pointers.NAMES:
         if name in voice_edit_mcp.NAMES:
             payload = voice_edit_mcp.call(store, name, dict(arguments or {}))
@@ -259,7 +308,11 @@ def mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | No
     try:
         tool = agent_tools.get_tool(name)
     except KeyError:
-        return {"content": [{"type": "text", "text": f"нет инструмента {name}"}], "isError": True}
+        import difflib
+
+        near = difflib.get_close_matches(str(name), sorted(agent_tools.callable_tool_names()), n=3, cutoff=0.6)
+        hint = (f" — может, {', '.join(near)}?" if near else "") + " Поиск — find_tools(query)."
+        return {"content": [{"type": "text", "text": f"нет инструмента {name}{hint}"}], "isError": True}
     args = dict(arguments or {})
     clip_id = None
     if tool.scope == "clip":
@@ -291,27 +344,27 @@ def mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | No
             ],
             "isError": False,
         }
-    payload = agent_tools.result_for_json(result)
-    out: dict = {
-        "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False, default=str)}],
-        "isError": not ok,
-    }
-    if isinstance(payload, dict):
-        out["structuredContent"] = json.loads(json.dumps(payload, ensure_ascii=False, default=str))
-    return out
+    return _json_result(agent_tools.result_for_json(result), not ok)
 
 
 def mcp_prompt_list() -> list[dict]:
-    """Плейбуки (docs/playbooks/*.md) как MCP prompts: тот же текст, что у get_playbook."""
-    from app import playbooks
+    """MCP prompts: готовые сценарии (app/mcp_prompts.py, с аргументами) и плейбуки (docs/playbooks/*.md — тот же
+    текст, что у get_playbook)."""
+    from app import mcp_prompts, playbooks
 
-    return [{"name": p["name"], "title": p["title"], "description": p["description"]}
-            for p in playbooks.list_playbooks()]
+    return [*mcp_prompts.prompt_list(),
+            *({"name": p["name"], "title": p["title"], "description": p["description"]}
+              for p in playbooks.list_playbooks())]
 
 
-def mcp_get_prompt(name: str) -> dict | None:
-    from app import playbooks
+def mcp_get_prompt(name: str, arguments: dict | None = None) -> dict | None:
+    """GetPromptResult: сценарий (аргументы подставлены; нет обязательного — ``mcp_prompts.MissingArguments``) или
+    плейбук; None — нет такого."""
+    from app import mcp_prompts, playbooks
 
+    scenario = mcp_prompts.render(name, arguments)
+    if scenario is not None:
+        return scenario
     try:
         book = playbooks.get_playbook(name)
     except KeyError:
@@ -326,8 +379,11 @@ def _rpc_error(request_id: Any, code: int, message: str) -> dict:
     return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
 
 
-def mcp_handle(store: Any, message: Any, project_hint: int | None = None) -> dict | None:
-    """Один JSON-RPC объект → ответ (None для уведомлений и ответов клиента)."""
+def mcp_handle(store: Any, message: Any, project_hint: int | None = None, tools_mode: Any = None) -> dict | None:
+    """Один JSON-RPC объект → ответ (None для уведомлений и ответов клиента). ``tools_mode`` — режим tools/list
+    клиента (``/mcp?tools=…`` / ``X-VVF-Tools``; None — settings.mcp_tools)."""
+    from app import mcp_catalog, mcp_prompts
+
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return _rpc_error(None, -32600, "Invalid Request")
     method = message.get("method")
@@ -342,29 +398,43 @@ def mcp_handle(store: Any, message: Any, project_hint: int | None = None) -> dic
         if method == "initialize":
             asked = str(params.get("protocolVersion") or "")
             version = asked if asked in MCP_PROTOCOL_VERSIONS else MCP_PROTOCOL_VERSIONS[0]
+            mode = mcp_catalog.resolve_mode(tools_mode)
             result: dict = {
                 "protocolVersion": version,
-                "capabilities": {"tools": {"listChanged": False}, "prompts": {"listChanged": False}},
+                "capabilities": {
+                    "tools": {"listChanged": False}, "prompts": {"listChanged": False},
+                    # Режим короткого списка: что перечислено и как получить всё (сервер stateless — адресом).
+                    "experimental": {"vvf/tools": {
+                        "mode": mode.label, "core": list(mcp_catalog.MCP_CORE_TOOLS),
+                        "meta": list(mcp_catalog.META_NAMES),
+                        "full_list": "/mcp?tools=all (или заголовок X-VVF-Tools: all, env MCP_TOOLS=all)",
+                        "call_any": True,
+                    }},
+                },
                 "serverInfo": MCP_SERVER_INFO,
                 "instructions": MCP_INSTRUCTIONS,
             }
         elif method == "ping":
             result = {}
         elif method == "tools/list":
-            result = {"tools": mcp_tool_list(store)}
+            result = {"tools": mcp_listed_tools(store, mcp_catalog.resolve_mode(tools_mode, params))}
         elif method == "tools/call":
             name = params.get("name")
             if not isinstance(name, str) or not name:
                 return _rpc_error(request_id, -32602, "params.name is required")
             arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
-            result = mcp_call_tool(store, name, arguments, project_hint)
+            result = mcp_call_tool(store, name, arguments, project_hint, tools_mode)
         elif method == "prompts/list":
             result = {"prompts": mcp_prompt_list()}
         elif method == "prompts/get":
             name = params.get("name")
             if not isinstance(name, str) or not name:
                 return _rpc_error(request_id, -32602, "params.name is required")
-            prompt = mcp_get_prompt(name)
+            arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+            try:
+                prompt = mcp_get_prompt(name, arguments)
+            except mcp_prompts.MissingArguments as exc:
+                return _rpc_error(request_id, -32602, str(exc))
             if prompt is None:
                 return _rpc_error(request_id, -32602, f"Unknown prompt: {name}")
             result = prompt
@@ -404,6 +474,12 @@ def mcp_project(request: Request) -> int | None:
     return value if value > 0 else None
 
 
+def mcp_tools_request(request: Request) -> str | None:
+    """Режим tools/list клиента: ``/mcp?tools=all`` (или ``core,audio``) или заголовок ``X-VVF-Tools``; нет — None."""
+    raw = request.query_params.get("tools") or request.headers.get("x-vvf-tools") or ""
+    return raw.strip() or None
+
+
 @router.post("/mcp", include_in_schema=False)
 async def mcp_post(request: Request) -> Response:
     if not _mcp_authorized(request):
@@ -414,10 +490,12 @@ async def mcp_post(request: Request) -> Response:
         return JSONResponse(_rpc_error(None, -32700, "Parse error"), status_code=400)
     store = _store()
     project = mcp_project(request)
+    tools_mode = mcp_tools_request(request)
     if isinstance(message, list):  # пакет (старые версии протокола)
-        replies = [r for r in [await run_in_threadpool(mcp_handle, store, m, project) for m in message] if r is not None]
+        replies = [r for r in [await run_in_threadpool(mcp_handle, store, m, project, tools_mode) for m in message]
+                   if r is not None]
         return JSONResponse(replies) if replies else Response(status_code=202)
-    reply = await run_in_threadpool(mcp_handle, store, message, project)
+    reply = await run_in_threadpool(mcp_handle, store, message, project, tools_mode)
     if reply is None:
         return Response(status_code=202)
     return JSONResponse(reply)

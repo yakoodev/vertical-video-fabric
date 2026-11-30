@@ -179,8 +179,9 @@ def test_relink_script_writes_absolute_paths(tmp_path, monkeypatch):
 def test_mcp_tool_builds_the_package(tmp_path, monkeypatch):
     _require_ffmpeg()
     client, _store, _source, plan = _prepared(tmp_path, monkeypatch)
-    tools = {t["name"] for t in _rpc(client, "tools/list").json()["result"]["tools"]}
-    assert "export_timeline_package" in tools
+    # Не в основе короткого tools/list (app/mcp_catalog.py): находится find_tools, зовётся по имени.
+    found = _rpc(client, "tools/call", {"name": "find_tools", "arguments": {"query": "export_timeline_package"}})
+    assert found.json()["result"]["structuredContent"]["tools"][0]["name"] == "export_timeline_package"
     out = _rpc(client, "tools/call", {"name": "export_timeline_package", "arguments": {"clip_id": plan["id"]}}).json()["result"]
     assert not out.get("isError"), out
     body = json.loads(out["content"][0]["text"])
