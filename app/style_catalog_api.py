@@ -79,6 +79,13 @@ def build_style_catalog_router(auth_dep: Any, get_store: Callable[[], Any]) -> A
             raise HTTPException(status_code=404, detail="кадра нет")
         return FileResponse(path, media_type=SC.frame_media_type(path), headers={"Cache-Control": "private, max-age=86400"})
 
+    @router.get("/media/style-catalog/{style_id}/demo", include_in_schema=False)
+    def media_demo(style_id: str, _auth: auth_dep) -> FileResponse:
+        path = _call(SC.demo_path, style_id)
+        if path is None:
+            raise HTTPException(status_code=404, detail="демо нет")
+        return FileResponse(path, media_type=SC.demo_media_type(path), headers={"Cache-Control": "private, max-age=86400"})
+
     @router.get("/api/clip-plans/{clip_plan_id}/catalog-style", tags=["Brands"],
                 summary="Стиль клипа: свой, проекта и действующий")
     def api_clip_style(clip_plan_id: int, _auth: auth_dep) -> dict:

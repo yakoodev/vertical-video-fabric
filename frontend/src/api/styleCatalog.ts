@@ -17,6 +17,10 @@ export interface CatalogStyle {
   prompt: string;
   /** Карточка оформления (app/style_cards.json) — ставится одним нажатием «Применить оформление». */
   apply: string | null;
+  /** Необязательные разделы: чем стиль НЕ является, камера можно/нельзя, грабли «проблема → исправление». */
+  not?: string[];
+  camera?: { allowed?: string[]; forbidden?: string[] };
+  pitfalls?: string[];
   builtin: boolean;
   based_on?: string | null;
   updated_at?: string | null;
