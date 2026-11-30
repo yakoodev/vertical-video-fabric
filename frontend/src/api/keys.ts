@@ -25,6 +25,7 @@ export const qk = {
   recentTasks: ["tasks", "recent"] as const,
 
   accounts: ["accounts"] as const,
+  accountHealth: ["accounts", "health"] as const,
   settings: ["settings"] as const,
   ffmpegPresets: ["ffmpeg-presets"] as const,
   banners: ["banners"] as const,

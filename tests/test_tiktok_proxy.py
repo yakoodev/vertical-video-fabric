@@ -335,13 +335,20 @@ def test_stats_of_a_proxied_account_use_only_that_proxy(tmp_path, monkeypatch):
     assert calls == ["http://u:p@10.9.8.7:3128"]  # ни напрямую, ни через запасной прокси загрузок
 
 
-def test_stats_of_an_account_without_proxy_keep_the_direct_then_download_order(tmp_path, monkeypatch):
+def test_stats_of_an_account_without_proxy_use_only_the_address_the_owner_allowed(tmp_path, monkeypatch):
+    """Без своего прокси — только разрешённый адрес аккаунта (здесь — сервера), без запасного прокси загрузок;
+    не разрешён никакой — пропуск (app/account_session.py)."""
     store = _store(tmp_path)
     account = store.upsert_account("tiktok", "tt", "sessionid=a")
     calls = _stats_attempts(monkeypatch)
     target = {"remote_url": f"https://www.tiktok.com/@/video/{ITEM_ID}", "account_id": account["id"], "remote_id": ITEM_ID}
 
+    monkeypatch.setenv("ACCOUNT_PROXY_FALLBACK", "direct")
     with pytest.raises(RuntimeError):
         platform_stats._fetch_one(store, target, {})
+    assert calls == [None]
 
-    assert calls == [None, "http://download:p@10.0.0.9:1"]
+    monkeypatch.setenv("ACCOUNT_PROXY_FALLBACK", "")
+    with pytest.raises(platform_stats.StatsSkipped):
+        platform_stats._fetch_one(store, target, {})
+    assert calls == [None]

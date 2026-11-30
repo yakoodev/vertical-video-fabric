@@ -45,8 +45,8 @@ def alert_text(account: dict, state: str) -> str:
     label = account.get("label") or f"#{account.get('id')}"
     if state == "captcha":
         return (f"Аккаунт «{label}» просит проверку (капча) — зайди в него в браузере, пройди её и обнови куки "
-                "расширением")
-    return f"Аккаунт «{label}» вылетел — обнови куки расширением"
+                "расширением (или «Войти в браузере сервиса» в карточке аккаунта)")
+    return f"Аккаунт «{label}» вылетел — обнови куки расширением или войди в браузере сервиса (карточка аккаунта)"
 
 
 def _send_telegram(store: Any, text: str) -> bool:
@@ -75,9 +75,11 @@ def record(store: Any, account_id: int, state: str, reason: str = "", source: st
             log.info("session alert to telegram failed: account=%s %s", account_id, type(exc).__name__)
         if not sent:
             alerted = row["session_alerted"] or ""  # не ушло — попробуем при следующей проверке
+    # Последний удачный вход — для экрана здоровья сессии (app/account_session.py).
+    ok_at = ", session_ok_at = CURRENT_TIMESTAMP" if state == "ok" else ""
     store.db.execute(
         "UPDATE accounts SET session_state = ?, session_reason = ?, session_checked_at = CURRENT_TIMESTAMP, "
-        "session_alerted = ? WHERE id = ?",
+        f"session_alerted = ?{ok_at} WHERE id = ?",
         (step["state"], str(reason or "")[:REASON_MAX], alerted, int(account_id)))
     if step["state"] != (row["session_state"] or ""):
         log.info("account session: account=%s %s -> %s (%s)%s", account_id, row["session_state"] or "-",

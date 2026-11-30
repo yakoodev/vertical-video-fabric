@@ -66,6 +66,9 @@ WORKDIR /app
 # своих SVG вне них без системного шрифта рисовались бы квадратами.
 # aria2 — источники из торрентов (app/torrents.py, app/aria2.py): отдельная программа aria2c (GPL-2.0+, ~2 МБ),
 # сервис говорит с ней по JSON-RPC на 127.0.0.1 и в свой код не линкует.
+# xvfb — виртуальный экран для «Войти в браузере сервиса» (app/browser_login.py): Chromium с настоящим окном, владелец
+# видит его кадрами CDP screencast на странице сервиса (без VNC). Поднимается только на время входа, ~5–15 МБ к образу
+# (библиотеки X/mesa уже тянет chromium). Нет xvfb — вход идёт без окна, хуже для площадок.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         aria2 \
@@ -78,6 +81,7 @@ RUN apt-get update \
         python3 \
         python3-pip \
         python3-venv \
+        xvfb \
     && rm -rf /var/lib/apt/lists/*
 
 # Content packs for motion layers (Twemoji, stickers, SFX, meme templates) and CC0 3D models for

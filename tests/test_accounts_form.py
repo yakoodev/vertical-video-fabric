@@ -96,10 +96,15 @@ def test_fresh_cookies_keep_the_proxy_unless_asked_to_clear(api):
     assert store.get_account_proxy_url(account["id"]) == ""
 
 
-def test_proxy_display_tells_about_the_service_wide_proxy(api):
+def test_proxy_display_tells_about_the_service_wide_proxy(api, monkeypatch):
+    """Общий прокси сервиса — только если владелец разрешил его аккаунту (app/account_session.py)."""
     client, store = api
+    monkeypatch.setenv("ACCOUNT_PROXY_FALLBACK", "")
     store.set_app_setting("global_proxy_url", "http://g:g@9.9.9.9:1", encrypted=True)
-    assert _add(client).json()["proxy_display"] == "global proxy"
+    account = _add(client).json()
+    assert account["proxy_display"] == "no proxy"
+    store.db.execute("UPDATE accounts SET proxy_policy = 'global' WHERE id = ?", (account["id"],))
+    assert store.list_accounts()[0]["proxy_display"] == "global proxy"
 
 
 def test_secrets_never_come_back(api):
