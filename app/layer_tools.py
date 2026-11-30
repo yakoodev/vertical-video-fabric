@@ -31,6 +31,7 @@ from app.layer_tools_camera import (  # noqa: F401
 )
 from app.layer_tools_reference import (  # noqa: F401
     SCENE_TEMPLATES, h_get_scene_reference, _scene_times, h_preview_scene_frame, h_get_motion_reference,
+    h_get_motion_rules,
     motion_enums, motion_reference, _motion_reference_text, _AT_WORD_SCHEMA, _layer_schema,
 )
 from app.layer_tools_flow import flow_tools, h_flow_transition  # noqa: F401
@@ -327,6 +328,17 @@ def tools() -> list[Tool]:
             _obj({"format": {"type": "string", "enum": ["9:16", "1:1", "4:5", "16:9"]},
                   "layers_format": {"type": "string", "enum": ["9:16", "1:1", "4:5", "16:9"]}}),
             h_get_motion_reference, scope="global",
+        ),
+        Tool(
+            "get_motion_rules", "Правила движения",
+            "Правила движения по замерам профи-роликов (motionmaxxing, motion-video-kit): topic easing — 12 замеренных "
+            "кривых (softLand, accelExit, snapSettle, glide, cruise, popOver…) с длиной в кадрах и ролью; rules — "
+            "«когда → делай — потому что» (вход, уход, стаггер, перелёт, камера, нажатие, концовка); pacing — темп "
+            "(такты, склейки, стоп-кадры, доля кадра, звук); transitions — 6 правил и 16 механизмов переходов; "
+            "never_ship — что не сдавать; all (по умолчанию) — всё. Зови перед расстановкой ключей и переходов. "
+            "/ Measured motion rules: easings, WHEN/DO rules, pacing, transitions, never-ship list.",
+            _obj({"topic": {"type": "string", "enum": ["all", "easing", "rules", "pacing", "transitions", "never_ship"]}}),
+            h_get_motion_rules, scope="global", label=lambda a: "Читаю правила движения",
         ),
         Tool(
             "get_scene_reference", "Справка по 3D-сценам",

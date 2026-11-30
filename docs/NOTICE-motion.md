@@ -1,0 +1,56 @@
+# Авторство: данные движения и звука из чужих проектов
+
+Волна 2b разбора репозиториев (docs/research/repos-2026-11-30.md, -backlog.md). Сюда — что взято, откуда, на какой
+лицензии и что изменено. Код и тексты, куда это легло, ссылаются на этот файл.
+
+## motionmaxxing — Apache License 2.0
+
+- Проект: motionmaxxing — "looksmaxxing for motion graphics", автор Tejas Makwana,
+  https://github.com/Tejashmakwana/motionmaxxing (лицензия: Apache License, Version 2.0,
+  https://www.apache.org/licenses/LICENSE-2.0; из их NOTICE: "Made by Tejas Makwana · github.com/Tejashmakwana/motionmaxxing").
+- Что взято:
+  - 12 «замеренных» кривых (`crashIn, popOver, bounceHard, snapSettle, softLand, whip, glide, cruise, softInOut,
+    gentleIn, accelExit, crashOut`): формулы и параметры из `runtime/motion.js`, медианные длины (`EASE_FRAMES`) и
+    таблица форм из `references/motion.md` §2;
+  - статистика движения (медиана 10 кадров, вход ease-out / уход ease-in, перелёт < 9 % движений, вход «с
+    крупного», движение вместо проявления, концовка 0.6–1.4 с) и отобранные правила WHEN/DO/BECAUSE
+    (`references/motion.md`, `references/transitions.md`), список «Never ship» (`SKILL.md`).
+- Изменения: формулы перенесены на TypeScript/Python без изменения чисел; правила пересказаны по-русски своими
+  словами и сокращены под вертикальные шортсы, мемы и объяснялки; подписи кривых и умолчания редактора — наши.
+- Где лежит: `frontend/src/motion/measuredEasings.ts`, `app/motion_easings.py`, `node/scene3d/src/timeline.ts`
+  (`MEASURED_EASE`), `app/motion_rules.py` (MCP `get_motion_rules`), `docs/motion/spec.md` («Easing»).
+- Не взято: рантайм на GSAP (у GSAP своя несвободная лицензия), шрифты, медиа, бренды из демо.
+
+## motion-video-kit — MIT License
+
+- Проект: motion-video-kit, автор echris6, https://github.com/echris6/motion-video-kit.
+
+  > MIT License
+  >
+  > Copyright (c) 2026 echris6
+  >
+  > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  > documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  > the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+  > to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+  >
+  > The above copyright notice and this permission notice shall be included in all copies or substantial portions
+  > of the Software.
+  >
+  > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+  > THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  > AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+  > CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  > IN THE SOFTWARE.
+
+- Что взято:
+  - `business-motion-film/scripts/solve-sfx-gains.py` — подбор громкости эффекта в его полосе над музыкой с
+    пределом 2–8 кГц; `soften-sfx.sh` — срезы 150 Гц / 6.5 кГц и фейды; правила из `references/audio.md`
+    (повторы одинаково, скопления ×0.6, пол 2–8 кГц, предел пика) → `app/sfx_gain.py` (MCP `balance_sfx`,
+    `auto_mix(sfx_mode: "band")`, кнопка «Звуки по полосе» во вкладке «Звук», пресет `soft_sfx` в `app/audio_fx.py`);
+  - `backtime-music.py` — концовка трека на конец ролика (уже было в `app/music_fit.py`) и короткое нарастание
+    0.04 с на точке входа трека с середины (`music_fit.cut_in`);
+  - темп 30-секундного ролика, 6 правил и 16 механизмов переходов (`references/motion-grammar.md`), планка качества
+    (`references/quality-bar.md`) → `app/motion_rules.py`.
+- Изменения: переписано на numpy без scipy (FFT-полосы вместо фильтров Баттерворта, бисекция вместо перебора),
+  встроено в модель сведения клипа; тексты пересказаны по-русски.

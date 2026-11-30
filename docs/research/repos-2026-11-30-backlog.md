@@ -16,4 +16,5 @@
 ## Waves
 - Wave 1 (running): OpenFilm UX, overrides+locks, prompts (merged), AI video per FreeVideo.
 - Wave 2 (now): (a) unified clip check = look/QC (#3 contact sheet + safe zones + platforms, #7 detectors, #10 checks, #9 independent critic + table of rounds); (b) motion data (#10 easings/statistics, #9 pacing/transitions, #9 backtime-music + sfx gain).
+  - (b) done 30.11: 12 measured easings in 2D + scene3d + editor (`measuredEasings.ts`, `app/motion_easings.py`), MCP `get_motion_rules` (rules, pacing, transitions, never-ship), `balance_sfx` / `auto_mix(sfx_mode: band)`, music cut-in fade; credits in `docs/NOTICE-motion.md`.
 - Wave 3 (after wave 1): style catalogue (#2), MCP slimming + scenarios (#3), explainers (#4), formula layer (#6), 'pitfalls' field + at_word + voice_trim (#7), blind A/B (#10).

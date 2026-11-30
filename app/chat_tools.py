@@ -49,7 +49,7 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "auto_edit", "add_layers", "update_layer", "remove_layers", "clear_layers", "set_camera", "camera_preset",
         "flow_transition", "add_annotation", "add_physics", "set_motion_blur", "add_glitch",
         "add_insert", "remove_insert", "search_video_memes", "place_video_meme", "describe_video_meme",
-        "get_motion_reference", "add_pngtuber", "freeze_frame", "set_backdrop",
+        "get_motion_reference", "get_motion_rules", "add_pngtuber", "freeze_frame", "set_backdrop",
         "set_transition", "list_brands", "apply_brand", "compose_cover", "generate_covers", "list_covers",
         "choose_cover", "create_cover_doc", "update_cover_doc", "render_cover_doc", "share_cover_doc", "make_thumbnail", "track_layer", "untrack_layer", "snap_to_beats", "get_scene_reference",
         "preview_scene_frame", "suggest_surfaces", "track_surface", "track_object")),
@@ -61,7 +61,7 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
     "audio": ("звук: карта звука, мат, громкость, музыка, звуки, дорожки", (
         "audio_map", "listen", "find_noises", "censor_profanity", "mute_audio", "set_source_gain", "set_music",
         "list_music", "add_music_from_url", "add_sound_from_url", "set_music_duck", "set_audio_fx",
-        "set_audio_keys", "set_audio_joins", "set_source_audio", "source_loudness", "audio_mix_report", "auto_mix", "set_mix", "audio_fx_reference",
+        "set_audio_keys", "set_audio_joins", "set_source_audio", "source_loudness", "audio_mix_report", "auto_mix", "balance_sfx", "set_mix", "audio_fx_reference",
         "set_audio_chain", "auto_sfx", "audio_crossfade")),
     "cuts": ("куски и кадр: вырезы, обрезка, скорость/реверс куска, цвет куска, фокус, где аватар/вебка, раскладка, "
              "хромакей, формат, части для TikTok", (
