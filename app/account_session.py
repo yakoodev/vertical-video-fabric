@@ -67,6 +67,9 @@ COLUMNS = (
     ("proxy_checked_at", "TEXT"),
     ("browser_login_at", "TEXT"),
     ("session_ok_at", "TEXT"),  # последняя проверка/заход, где вход был живой
+    # Первый отрицательный ответ проверки YouTube (session_state = suspect): «вылетел» — только если перепроверка
+    # не раньше чем через несколько минут тоже без входа (app/session_health.py, record_negative).
+    ("session_suspect_at", "TEXT"),
     ("cookies_rotated_at", "TEXT"),  # последняя запись свежих cookie от площадки
     # TikTok Studio: «хрупкий аккаунт — не собирать», когда ходили и когда можно снова.
     ("studio_skip", "INTEGER NOT NULL DEFAULT 0"),

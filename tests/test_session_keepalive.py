@@ -623,9 +623,20 @@ def test_youtube_logged_out_marks_reauth_alerts_once_and_keeps_cookies(store, mo
     monkeypatch.setattr(H, "_send_telegram", lambda store_, text: sent.append(text) or True)
     acc = store.upsert_account("youtube", "vtubika", YT_COOKIES, proxy_url=PROXY)
     guest = {"ok": True, "loggedIn": False, "signal": "yt_li", "refreshedCookies": {"__Secure-1PSIDTS": "guest"}}
+    # Первый ответ «без входа» — только подозрение: ни сообщения, ни паузы, перепроверка через 5–7 минут.
     out = K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=guest))
-    assert out["state"] == "needs_reauth" and out["rotated"] == [] and out["telegram"] is True
+    assert out["state"] == "suspect" and out["rotated"] == [] and out["telegram"] is False and sent == []
     assert _values(store, acc["id"])["__Secure-1PSIDTS"] == "old"
+    row = _row(store, acc["id"])
+    assert row["session_state"] == "suspect" and row["session_suspect_at"] == "2026-11-11 12:00:00"
+    assert "2026-11-11 12:05:00" <= row["keepalive_next_at"] <= "2026-11-11 12:07:00"
+    # Перепроверка раньше срока — всё ещё подозрение.
+    monkeypatch.setattr(K, "now", lambda: NOW + timedelta(minutes=2))
+    assert K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=guest))["state"] == "suspect" and sent == []
+    # Через 6 минут снова без входа — подтверждено: «вылетел», одно сообщение.
+    monkeypatch.setattr(K, "now", lambda: NOW + timedelta(minutes=6))
+    out = K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=guest))
+    assert out["state"] == "needs_reauth" and out["telegram"] is True
     K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=guest))
     assert sent == ["Вход YouTube «vtubika» умер — сними новые куки в приватном окне (инструкция в Настройках)"]
     assert _row(store, acc["id"])["session_state"] == "needs_reauth"
@@ -633,13 +644,45 @@ def test_youtube_logged_out_marks_reauth_alerts_once_and_keeps_cookies(store, mo
     assert K.tick(store, runner=FakeBrowser()) is None
 
 
-def test_youtube_401_is_reauth(store, monkeypatch):
+def test_youtube_401_is_reauth_once_confirmed(store, monkeypatch):
     _enable(store)
     monkeypatch.setattr(H, "_send_telegram", lambda store_, text: True)
     acc = store.upsert_account("youtube", "yt", YT_COOKIES, proxy_url=PROXY)
     refused = {"ok": False, "error": "Request to /account/account_menu failed with status code 401",
                "refreshedCookies": {}}
+    assert K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=refused, yt_code=1))["state"] == "suspect"
+    monkeypatch.setattr(K, "now", lambda: NOW + timedelta(minutes=5))
     assert K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=refused, yt_code=1))["state"] == "needs_reauth"
+
+
+def test_youtube_suspect_cleared_by_a_live_recheck(store, monkeypatch):
+    """Одна отрицательная проверка, потом вход есть: «вылетел» не ставится, подозрение снято."""
+    _enable(store)
+    monkeypatch.setattr(H, "_send_telegram", lambda store_, text: pytest.fail("один отрицательный ответ — не случай"))
+    acc = store.upsert_account("youtube", "yt", YT_COOKIES, proxy_url=PROXY)
+    guest = {"ok": True, "loggedIn": False, "signal": "yt_li", "refreshedCookies": {}}
+    assert K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=guest))["state"] == "suspect"
+    # Сбой сети между ними подозрение не стирает и не подтверждает.
+    failed = {"ok": False, "error": "fetch failed: ECONNRESET", "refreshedCookies": {}}
+    assert K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=failed, yt_code=1))["state"] == "error"
+    assert _row(store, acc["id"])["session_state"] == "suspect"
+    monkeypatch.setattr(K, "now", lambda: NOW + timedelta(minutes=6))
+    assert K.visit(store, acc["id"], runner=FakeBrowser())["state"] == "ok"
+    row = _row(store, acc["id"])
+    assert row["session_state"] == "ok" and row["session_suspect_at"] is None and row["session_alerted"] == ""
+
+
+@pytest.mark.parametrize("answer,handle,state", [
+    # Аккаунт «для скачивания» (30.11): вход есть, у аккаунта Google нет канала YouTube — жив.
+    ({"menuChannel": False, "channels": {"count": 0}}, "", "ok"),
+    ({"menuChannel": None, "channels": {"count": 0}}, "", "ok"),
+    # Канал должен быть (виден в шапке меню или задан у аккаунта), а у входа ни одного — признак смерти (12–16.11).
+    ({"menuChannel": True, "channels": {"count": 0}}, "", "needs_reauth"),
+    ({"menuChannel": None, "channels": {"count": 0}}, "@vtubika", "needs_reauth"),
+])
+def test_youtube_empty_channel_list_is_dead_only_when_a_channel_is_expected(answer, handle, state):
+    data = {"ok": True, "loggedIn": True, "signal": "menu", **answer}
+    assert K.classify("youtube", data, expect_channel=bool(handle))[0] == state
 
 
 def test_youtube_helper_crash_without_json_is_an_error_not_an_incident(store, monkeypatch):

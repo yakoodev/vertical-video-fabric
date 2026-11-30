@@ -499,7 +499,8 @@ export interface Account {
   keepalive?: boolean | null;
   keepalive_on?: boolean;
   keepalive_at?: string | null;
-  /** '' — не смотрели, ok — вход живой, needs_reauth — вылетел, captcha — просит проверку, error — заход не удался. */
+  /** '' — не смотрели, ok — вход живой, needs_reauth — вылетел, captcha — просит проверку, error — заход не удался,
+   * suspect — одна проверка без входа, ждёт перепроверки (не «вылетел»). */
   session_state?: string;
   session_reason?: string;
   session_checked_at?: string | null;

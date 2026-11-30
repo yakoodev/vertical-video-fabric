@@ -29,10 +29,34 @@ def parse_cookie_input(raw: str, platform: str) -> list[CookieRecord]:
         raise ValueError("cookie is empty")
     default_domain = DEFAULT_DOMAINS.get(platform, "")
     if text[0] in "[{":
-        return _parse_json(text, default_domain)
+        return dedupe_cookies(_parse_json(text, default_domain))
     if _looks_like_netscape(text):
-        return _parse_netscape(text, default_domain)
+        return dedupe_cookies(_parse_netscape(text, default_domain))
     return _parse_cookie_header(_extract_cookie_header(text), default_domain)
+
+
+def cookie_key(cookie: CookieRecord) -> tuple[str, str, str]:
+    """Одна cookie в браузере — имя + домен + путь (как у браузера и у cookiejar yt-dlp)."""
+    return cookie.name, (cookie.domain or "").strip().lower(), cookie.path or "/"
+
+
+def dedupe_cookies(cookies: Iterable[CookieRecord]) -> list[CookieRecord]:
+    """Без повторов по ``cookie_key``: место — первой записи, значение — последней (она новее).
+
+    Зачем: экспорт 29.11 («для скачивания», приватное окно) пришёл с каждой cookie дважды. Браузер такого не
+    шлёт, а Google на ``Cookie`` с двумя ``SID``/``SAPISID`` отвечает как без входа: accounts.google.com — 401
+    (RotateCookies → «вход умер»), youtube.com — ``yt_li=0`` и переадресация на CookieMismatch. yt-dlp при этом
+    работал: его cookiejar сам схлопывает повторы."""
+    out: list[CookieRecord] = []
+    where: dict[tuple[str, str, str], int] = {}
+    for cookie in cookies:
+        key = cookie_key(cookie)
+        if key in where:
+            out[where[key]] = cookie
+        else:
+            where[key] = len(out)
+            out.append(cookie)
+    return out
 
 
 def cookies_to_jsonable(cookies: Iterable[CookieRecord]) -> list[dict]:

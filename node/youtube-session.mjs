@@ -10,7 +10,10 @@
 //
 // node node/youtube-session.mjs < {"cookie","proxyUrl","channel","listChannels"}
 // Ответ — JSON в stdout: {"ok":true,"loggedIn":true|false|null,"signal":"menu"|"yt_li"|"logged_in"|"",
-// "channel":{"found":bool,"label":"…"}|null,"channels":{"count":N}|null,"refreshedCookies":{имя: значение}};
+// "menuChannel":true|false|null,"channel":{"found":bool,"label":"…"}|null,"channels":{"count":N}|null,
+// "refreshedCookies":{имя: значение}};
+// menuChannel — шапка меню ведёт на канал (UC…): false — вход есть, а канала у аккаунта нет (аккаунт «для
+// скачивания»), null — шапки нет.
 // сбой — {"ok":false,"error",…}. channels — только при listChannels (проверка после продления cookie Google).
 // Свежие cookie — и при сбое: Google мог уже сменить __Secure-*PSIDTS (Python пишет их обратно).
 import { realpathSync } from 'node:fs';
@@ -45,15 +48,16 @@ export function trackingFlags(data) {
  * без неё — по yt_li / logged_in. Ничего из этого нет — null (не знаем; не повод писать «вылетел»).
  */
 export function loginFromMenu(data) {
-  if (activeChannelFromMenu(data)) return { loggedIn: true, signal: 'menu' };
+  const header = activeChannelFromMenu(data);
+  if (header) return { loggedIn: true, signal: 'menu', menuChannel: !!header.channelId };
   const flags = trackingFlags(data);
   for (const key of ['yt_li', 'logged_in']) {
-    if (flags[key] === '1') return { loggedIn: true, signal: key };
+    if (flags[key] === '1') return { loggedIn: true, signal: key, menuChannel: null };
   }
   for (const key of ['yt_li', 'logged_in']) {
-    if (flags[key] === '0') return { loggedIn: false, signal: key };
+    if (flags[key] === '0') return { loggedIn: false, signal: key, menuChannel: null };
   }
-  return { loggedIn: null, signal: '' };
+  return { loggedIn: null, signal: '', menuChannel: null };
 }
 
 export async function check(payload, { createClient, cookieJar = new Map(), log = () => {} } = {}) {

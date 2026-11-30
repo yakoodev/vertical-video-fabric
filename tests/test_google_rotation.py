@@ -233,12 +233,25 @@ def _scheduled_job(store, account_id, at="2026-11-30 10:00:00"):
                             scheduled_at=at)
 
 
-def test_death_sends_one_alert_and_pauses_the_accounts_autopost(store, google, sent):
+def _clock(monkeypatch, moment):
+    monkeypatch.setattr(GR, "now", lambda: moment)
+    monkeypatch.setattr(K, "now", lambda: moment)
+
+
+def test_death_sends_one_alert_and_pauses_the_accounts_autopost(store, google, sent, monkeypatch):
     account_id = _account(store)
     job = _scheduled_job(store, account_id)
     google.status, google.set_cookies = 401, []
-    dead = Node({"ok": True, "loggedIn": True, "signal": "menu", "channel": None, "channels": {"count": 0},
-                 "refreshedCookies": {}})
+    # Канал виден в шапке меню, а в списке каналов входа — ни одного (12–16.11).
+    dead = Node({"ok": True, "loggedIn": True, "signal": "menu", "menuChannel": True, "channel": None,
+                 "channels": {"count": 0}, "refreshedCookies": {}})
+    out = GR.run_account(store, account_id, health_runner=dead, rng=random.Random(2))
+    # Первый раз — только предупреждение и перепроверка через 5–7 минут: ни сообщения, ни паузы.
+    assert out["state"] == "warn" and sent == []
+    assert _row(store, account_id)["session_state"] == "suspect"
+    assert "2026-11-30 12:05:00" <= out["next_at"] <= "2026-11-30 12:07:00"
+    assert store.next_queued_job()["id"] == job["id"]
+    _clock(monkeypatch, NOW + timedelta(minutes=6))
     out = GR.run_account(store, account_id, health_runner=dead)
     assert out["state"] == "dead"
     assert sent == ["Вход YouTube «yakoodev yt» умер — сними новые куки в приватном окне (инструкция в Настройках)"]
@@ -264,12 +277,52 @@ def test_google_refusal_but_youtube_alive_is_a_warning_not_an_alarm(store, googl
     assert _row(store, account_id)["session_state"] == "ok"
 
 
-def test_google_refusal_and_check_failed_counts_as_dead(store, google, sent):
+def test_google_refusal_and_check_failed_is_dead_only_after_a_recheck(store, google, sent, monkeypatch):
     account_id = _account(store)
     google.status = 403
     broken = Node({"ok": False, "error": "socket hang up", "refreshedCookies": {}})
     out = GR.run_account(store, account_id, health_runner=broken)
+    assert out["state"] == "warn" and sent == [] and _row(store, account_id)["session_state"] == "suspect"
+    _clock(monkeypatch, NOW + timedelta(minutes=6))
+    out = GR.run_account(store, account_id, health_runner=broken)
     assert out["state"] == "dead" and len(sent) == 1
+
+
+def test_one_negative_check_then_alive_is_never_dead(store, google, sent, monkeypatch):
+    """30.11 «для скачивания»: одна проверка «без входа» записала «умер». Теперь — warn, перепроверка (её не
+    пропускает и «проверка не чаще раза в час»), живой ответ снимает подозрение."""
+    account_id = _account(store)
+    guest = Node({"ok": True, "loggedIn": False, "signal": "yt_li", "refreshedCookies": {}})
+    out = GR.run_account(store, account_id, health_runner=guest)
+    assert out["kind"] == "ok" and out["state"] == "warn" and sent == []
+    _clock(monkeypatch, NOW + timedelta(minutes=6))
+    alive = Node()
+    out = GR.run_account(store, account_id, health_runner=alive)
+    assert len(alive.payloads) == 1 and out["state"] == "ok" and sent == []
+    row = _row(store, account_id)
+    assert row["session_state"] == "ok" and row["gsession_state"] == "ok" and row["session_suspect_at"] is None
+
+
+def test_download_account_without_a_channel_is_alive(store, google, sent):
+    """Вход есть, канала YouTube у аккаунта нет (шапка меню без UC…): для скачивания это норма, не «умер»."""
+    account_id = _account(store, "для скачивания")
+    no_channel = Node({"ok": True, "loggedIn": True, "signal": "menu", "menuChannel": False, "channel": None,
+                       "channels": {"count": 0}, "refreshedCookies": {}})
+    out = GR.run_account(store, account_id, health_runner=no_channel)
+    assert out["state"] == "ok" and out["health"] == "ok" and sent == []
+    assert _row(store, account_id)["session_state"] == "ok"
+
+
+def test_duplicated_export_is_stored_and_sent_once(store, google, sent):
+    """Экспорт 29.11 пришёл с каждой cookie дважды; Google на ``Cookie`` с двумя SID отвечает как без входа."""
+    acc = store.upsert_account("youtube", "dup", json.dumps(JAR + JAR), proxy_url=PROXY, user_agent=UA)
+    assert len(store.get_account_cookies(acc["id"])) == len(JAR) and acc["cookie_count"] == len(JAR)
+    node = Node()
+    GR.run_account(store, acc["id"], health_runner=node)
+    names = [part.split("=", 1)[0] for part in google.calls[0].headers["cookie"].split("; ")]
+    assert len(names) == len(set(names))
+    studio = [part.split("=", 1)[0] for part in node.payloads[0]["cookie"].split("; ")]
+    assert len(studio) == len(set(studio))
 
 
 def test_manual_job_is_not_paused(store, google, sent):

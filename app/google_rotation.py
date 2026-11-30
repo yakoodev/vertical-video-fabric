@@ -30,9 +30,12 @@
 * проверка «вход жив» — прежняя (``node/youtube-session.mjs`` через ``session_keepalive.visit``, со списком каналов):
   не чаще раза в ``YT_ROTATION_HEALTH_MINUTES`` (60) и сразу, если ответ RotateCookies странный;
 * первый признак смерти (401/403, переадресация на вход, у входа ни одного канала) — подтверждаем проверкой входа;
-  умер — ``needs_reauth`` (``app/session_health.py``): одно сообщение в Telegram, пауза автопоста аккаунта
-  (``app/publish_hold.py``). Новых сообщений нет, пока не придут новые cookie. Google отказал, а YouTube пускает —
-  не тревожим (ложное «вылетел» 11.11 хуже), пишем предупреждение у аккаунта.
+  один отрицательный ответ — только ``warn`` и перепроверка через ``session_health.CONFIRM_MINUTES`` (5) минут
+  (``session_health.record_negative``); умер — когда и перепроверка без входа: ``needs_reauth``
+  (``app/session_health.py``), одно сообщение в Telegram, пауза автопоста аккаунта (``app/publish_hold.py``).
+  Новых сообщений нет, пока не придут новые cookie. Google отказал, а YouTube пускает — не тревожим (ложное
+  «вылетел» 11.11 хуже), пишем предупреждение у аккаунта. 30.11 «для скачивания» так ложно «умер»: в банке каждая
+  cookie была дважды, и Google отвечал на такой ``Cookie`` как без входа (теперь ``cookies.dedupe_cookies``).
 """
 
 from __future__ import annotations
@@ -78,7 +81,7 @@ COLUMNS = (
 )
 STATE_TEXT = {
     "ok": "вход продлевается",
-    "warn": "Google не продлил вход, но YouTube пускает — следим",
+    "warn": "вход под вопросом (Google не продлил или проверка без входа) — следим, перепроверка",
     "error": "продление не удалось (сеть) — повтор",
     "dead": "вход умер — нужны новые куки",
     "no_google": "в куках нет google.com — сними куки заново по инструкции",
@@ -363,21 +366,35 @@ def run_account(store: Any, account_id: int, *, health_runner: Callable[..., Any
     at = now()
     health: dict | None = None
     state = {"ok": "ok", "suspicious": "warn", "dead": "dead"}.get(kind, kind)
-    if kind in ("ok", "suspicious", "dead") and (force_health or kind != "ok" or health_due(row, at)):
+    # Прошлый проход оставил подозрение (одна отрицательная проверка) — проверку входа не пропускаем: она и есть
+    # перепроверка.
+    pending = (row.get("gsession_state") or "") == "warn" or (row.get("session_state") or "") == "suspect"
+    recheck = False
+    if kind in ("ok", "suspicious", "dead") and (force_health or kind != "ok" or pending or health_due(row, at)):
         health = _health(store, account_id, health_runner)
         checked = health.get("state")
         if checked == "needs_reauth":
+            # «Вылетел» ставит только подтверждённая проверка (session_health.record_negative).
             state, reason = "dead", health.get("reason") or reason
+        elif checked == "suspect":
+            state, reason, recheck = "warn", health.get("reason") or reason, True
         elif kind == "dead" and checked == "error":
-            # Google отказал, а проверка не ответила: верим отказу — вход умер.
-            session_health.record(store, int(account_id), "needs_reauth", reason, source="google-rotation")
-            state = "dead"
+            # Google отказал, а проверка не ответила: один отказ — подозрение, «умер» — если подтвердится.
+            verdict = session_health.record_negative(store, int(account_id), reason, source="google-rotation", at=at)
+            if verdict.get("state") == "needs_reauth":
+                state = "dead"
+            else:
+                state, reason, recheck = "warn", f"{reason}, проверка YouTube не ответила — перепроверка", True
         elif kind == "dead":
             state, reason = "warn", f"{reason}, но YouTube пускает — следим"
         elif kind == "ok" and checked == "ok":
             reason = ""
     minutes = interval_minutes() if kind in ("ok", "suspicious", "dead", "error") else RETRY_MINUTES
-    nxt = next_run(at, minutes, rng)
+    if recheck:
+        # Перепроверка — через несколько минут (не раньше CONFIRM_MINUTES), а не через обычный интервал.
+        nxt = at + timedelta(minutes=session_health.CONFIRM_MINUTES * (rng or random).uniform(1.0, 1.4))
+    else:
+        nxt = next_run(at, minutes, rng)
     sets = ["gsession_state = ?", "gsession_reason = ?", "gsession_next_at = ?"]
     params: list[Any] = [state, str(reason or "")[:REASON_MAX], _fmt(nxt)]
     if kind in ("ok", "suspicious"):

@@ -8,7 +8,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 
 from app.account_session import effective_policy, resolve_proxy
 from app.cookies import (
-    CookieRecord, cookies_from_jsonable, cookies_to_jsonable, DEFAULT_DOMAINS, parse_cookie_input,
+    CookieRecord, cookies_from_jsonable, cookies_to_jsonable, dedupe_cookies, DEFAULT_DOMAINS, parse_cookie_input,
     required_cookie_status,
 )
 from app.store_common import VALID_PLATFORMS
@@ -241,9 +241,7 @@ class AccountsStore:
             raise KeyError(f"account not found: {account_id}")
         data = self._account_from_row(row, include_secret=include_secret)
         if include_secret:
-            data["cookies"] = cookies_from_jsonable(
-                self.cipher.decrypt_json(row["encrypted_cookies"])
-            )
+            data["cookies"] = self._stored_cookies(row["encrypted_cookies"])
         return data
 
     def delete_account(self, account_id: int) -> dict:
@@ -294,11 +292,35 @@ class AccountsStore:
         self.db.execute("UPDATE accounts SET keepalive = ?, keepalive_next_at = NULL WHERE id = ?", (value, account_id))
         return self.get_account(account_id)
 
+    def _stored_cookies(self, encrypted: str) -> list[CookieRecord]:
+        """Банка аккаунта без повторов (``dedupe_cookies``): банки, сохранённые до 30.11, могли прийти с каждой
+        cookie дважды — Google с повторами в ``Cookie`` видит «без входа». Слияния ниже пишут уже без повторов."""
+        return dedupe_cookies(cookies_from_jsonable(self.cipher.decrypt_json(encrypted)))
+
+    def dedupe_account_cookies(self, account_id: int) -> int:
+        """Переписать банку аккаунта без повторов (одной транзакцией). Вернуть, сколько повторов убрано (0 — не
+        трогали). Значения не меняются: только лишние копии тех же имени + домена + пути."""
+        with self.db.transaction():
+            row = self.db.query_one("SELECT platform, encrypted_cookies FROM accounts WHERE id = ?", (account_id,))
+            if not row:
+                raise KeyError(f"account not found: {account_id}")
+            raw = cookies_from_jsonable(self.cipher.decrypt_json(row["encrypted_cookies"]))
+            cookies = dedupe_cookies(raw)
+            removed = len(raw) - len(cookies)
+            if removed:
+                ok, missing = required_cookie_status(row["platform"], cookies)
+                self.db.execute(
+                    "UPDATE accounts SET encrypted_cookies = ?, cookie_count = ?, has_required_cookies = ?, "
+                    "missing_cookies = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    (self.cipher.encrypt_json(cookies_to_jsonable(cookies)), len(cookies), int(ok),
+                     ",".join(missing), account_id))
+        return removed
+
     def get_account_cookies(self, account_id: int):
         row = self.db.query_one("SELECT encrypted_cookies FROM accounts WHERE id = ?", (account_id,))
         if not row:
             raise KeyError(f"account not found: {account_id}")
-        return cookies_from_jsonable(self.cipher.decrypt_json(row["encrypted_cookies"]))
+        return self._stored_cookies(row["encrypted_cookies"])
 
     def update_account_cookie_values(self, account_id: int, updates: dict[str, str]) -> bool:
         """Merge refreshed cookie values (name -> value) into the stored jar so a
@@ -319,7 +341,7 @@ class AccountsStore:
         )
         if not row:
             return False
-        cookies = cookies_from_jsonable(self.cipher.decrypt_json(row["encrypted_cookies"]))
+        cookies = self._stored_cookies(row["encrypted_cookies"])
         default_domain = DEFAULT_DOMAINS.get(row["platform"], "")
         seen: set[str] = set()
         out: list[CookieRecord] = []
@@ -376,7 +398,7 @@ class AccountsStore:
                                     (account_id,))
             if not row:
                 return []
-            cookies = cookies_from_jsonable(self.cipher.decrypt_json(row["encrypted_cookies"]))
+            cookies = self._stored_cookies(row["encrypted_cookies"])
             changed: list[str] = []
             for item in items:
                 name, value = str(item["name"]), str(item["value"])
