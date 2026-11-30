@@ -6,6 +6,7 @@ import re
 from dataclasses import replace as _dc_replace
 from urllib.parse import unquote, urlsplit, urlunsplit
 
+from app.account_session import effective_policy, resolve_proxy
 from app.cookies import (
     CookieRecord, cookies_from_jsonable, cookies_to_jsonable, DEFAULT_DOMAINS, parse_cookie_input,
     required_cookie_status,
@@ -110,6 +111,11 @@ class AccountsStore:
         )
         if existing and not proxy_url and not clear_proxy:
             encrypted_proxy_url = existing["encrypted_proxy_url"] or ""
+        before = existing["encrypted_proxy_url"] if existing else ""
+        before_proxy = str(self.cipher.decrypt_json(before)).strip() if before else ""
+        proxy_changed = not existing or (proxy_url or (before_proxy if not clear_proxy else "")) != before_proxy
+        # Присланные владельцем cookie: способ «cookie из своего браузера», UA — того браузера (только HTTP-пути).
+        ua_source = "import" if user_agent else ""
         if existing:
             self.db.execute(
                 """
@@ -117,10 +123,11 @@ class AccountsStore:
                 SET encrypted_cookies = ?, encrypted_proxy_url = ?, user_agent = ?, cookie_count = ?,
                     has_required_cookies = ?, missing_cookies = ?, deleted_at = NULL, updated_at = CURRENT_TIMESTAMP,
                     cookies_set_at = CURRENT_TIMESTAMP, keepalive_next_at = NULL,
-                    session_state = '', session_reason = '', session_alerted = ''
+                    session_state = '', session_reason = '', session_alerted = '',
+                    session_method = 'cookies', ua_source = ?
                 WHERE id = ?
                 """,
-                (encrypted, encrypted_proxy_url, user_agent, len(cookies), int(ok), ",".join(missing),
+                (encrypted, encrypted_proxy_url, user_agent, len(cookies), int(ok), ",".join(missing), ua_source,
                  existing["id"]),
             )
             account_id = existing["id"]
@@ -129,21 +136,83 @@ class AccountsStore:
                 """
                 INSERT INTO accounts
                     (platform, label, encrypted_cookies, encrypted_proxy_url, user_agent, cookie_count,
-                     has_required_cookies, missing_cookies, cookies_set_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                     has_required_cookies, missing_cookies, cookies_set_at, session_method, ua_source)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 'cookies', ?)
                 """,
                 (platform, label, encrypted, encrypted_proxy_url, user_agent, len(cookies), int(ok),
-                 ",".join(missing)),
+                 ",".join(missing), ua_source),
             )
             account_id = cur.lastrowid
+        if proxy_changed:
+            self._proxy_changed(account_id)
         return self.get_account(account_id, include_secret=False)
+
+    def create_browser_account(self, platform: str, label: str, proxy_url: str = "") -> dict:
+        """Аккаунт без cookie — под вход владельца в браузере сервиса (``app/browser_login.py``). Тот же платформа +
+        метка уже есть — он и остаётся (cookie не трогаем); прокси меняется, только если задан."""
+        platform = platform.lower().strip()
+        label = label.strip()
+        if platform not in VALID_PLATFORMS:
+            raise ValueError(f"unsupported platform: {platform}")
+        if not label:
+            raise ValueError("label is required")
+        proxy_url = _account_proxy(proxy_url) if proxy_url.strip() else ""
+        existing = self.db.query_one("SELECT id, deleted_at FROM accounts WHERE platform = ? AND label = ?",
+                                     (platform, label))
+        if existing and not existing["deleted_at"]:
+            account_id = existing["id"]
+        else:
+            empty = self.cipher.encrypt_json([])
+            if existing:
+                self.db.execute(
+                    "UPDATE accounts SET encrypted_cookies = ?, cookie_count = 0, has_required_cookies = 0, "
+                    "missing_cookies = '', user_agent = '', deleted_at = NULL, session_method = 'browser', "
+                    "ua_source = '', session_state = '', session_reason = '', session_alerted = '', "
+                    "updated_at = CURRENT_TIMESTAMP WHERE id = ?", (empty, existing["id"]))
+                account_id = existing["id"]
+            else:
+                account_id = self.db.execute(
+                    "INSERT INTO accounts (platform, label, encrypted_cookies, encrypted_proxy_url, cookie_count, "
+                    "has_required_cookies, missing_cookies, session_method) VALUES (?, ?, ?, '', 0, 0, '', 'browser')",
+                    (platform, label, empty)).lastrowid
+        if proxy_url:
+            self.set_account_proxy(account_id, proxy_url)
+        return self.get_account(account_id)
+
+    def save_browser_login(self, account_id: int, cookies: list[CookieRecord], user_agent: str) -> dict:
+        """Вход владельца в браузере сервиса: cookie профиля и настоящий UA этого Chromium. Новый случай входа —
+        состояние «вход живой», заход браузера только что был (профиль — тот же)."""
+        account = self.get_account(account_id)
+        user_agent = _account_user_agent(user_agent)
+        ok, missing = required_cookie_status(account["platform"], cookies)
+        self.db.execute(
+            """
+            UPDATE accounts
+            SET encrypted_cookies = ?, user_agent = ?, cookie_count = ?, has_required_cookies = ?, missing_cookies = ?,
+                updated_at = CURRENT_TIMESTAMP, cookies_set_at = CURRENT_TIMESTAMP, browser_login_at = CURRENT_TIMESTAMP,
+                session_method = 'browser', ua_source = 'service_browser',
+                session_state = 'ok', session_reason = '', session_alerted = '',
+                session_checked_at = CURRENT_TIMESTAMP, session_ok_at = CURRENT_TIMESTAMP,
+                keepalive_at = CURRENT_TIMESTAMP, keepalive_next_at = NULL
+            WHERE id = ?
+            """,
+            (self.cipher.encrypt_json(cookies_to_jsonable(cookies)), user_agent, len(cookies), int(ok),
+             ",".join(missing), int(account_id)),
+        )
+        return self.get_account(account_id)
+
+    def _proxy_changed(self, account_id: int) -> None:
+        """Прокси аккаунта сменился: прежняя проверка адреса выхода больше не про него."""
+        self.db.execute(
+            "UPDATE accounts SET proxy_set_at = CURRENT_TIMESTAMP, proxy_ip = '', proxy_country = '', proxy_tz = '', "
+            "proxy_checked_at = NULL WHERE id = ?", (int(account_id),))
 
     def list_accounts(self) -> list[dict]:
         rows = self.db.query_all(
             """
             SELECT id, platform, label, encrypted_proxy_url, user_agent, handle, cookie_count, has_required_cookies,
                    missing_cookies, created_at, updated_at, keepalive, keepalive_at, session_state, session_reason,
-                   session_checked_at
+                   session_checked_at, proxy_policy, session_method
             FROM accounts
             WHERE deleted_at IS NULL
             ORDER BY platform, label
@@ -180,10 +249,14 @@ class AccountsStore:
         self.get_account(account_id)
         proxy_url = _account_proxy(proxy_url) if proxy_url.strip() else ""
         encrypted = self.cipher.encrypt_json(proxy_url) if proxy_url else ""
+        before = self.db.query_one("SELECT encrypted_proxy_url FROM accounts WHERE id = ?", (account_id,))
         self.db.execute(
             "UPDATE accounts SET encrypted_proxy_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (encrypted, account_id),
         )
+        old = before["encrypted_proxy_url"] if before else ""
+        if (str(self.cipher.decrypt_json(old)).strip() if old else "") != proxy_url:
+            self._proxy_changed(account_id)
         return self.get_account(account_id)
 
     def set_account_channel(self, account_id: int, channel: str) -> dict:
@@ -219,6 +292,12 @@ class AccountsStore:
         if anything changed."""
         if not updates:
             return False
+        # Чтение, слияние и запись — одной транзакцией: загрузка, заход браузера и Studio пишут ротации из разных
+        # потоков, и без неё одна запись затирала бы другую.
+        with self.db.transaction():
+            return self._merge_cookie_values(account_id, updates)
+
+    def _merge_cookie_values(self, account_id: int, updates: dict[str, str]) -> bool:
         row = self.db.query_one(
             "SELECT platform, encrypted_cookies FROM accounts WHERE id = ? AND deleted_at IS NULL",
             (account_id,),
@@ -249,7 +328,7 @@ class AccountsStore:
             """
             UPDATE accounts
             SET encrypted_cookies = ?, cookie_count = ?, has_required_cookies = ?,
-                missing_cookies = ?, updated_at = CURRENT_TIMESTAMP
+                missing_cookies = ?, updated_at = CURRENT_TIMESTAMP, cookies_rotated_at = CURRENT_TIMESTAMP
             WHERE id = ?
             """,
             (
@@ -263,13 +342,25 @@ class AccountsStore:
         return True
 
     def get_account_proxy_url(self, account_id: int) -> str:
+        """Адрес, через который ходят запросы площадки от имени аккаунта: свой прокси; нет — только то, что владелец
+        разрешил (``accounts.proxy_policy``: общий прокси сервиса или адрес сервера). Иначе ``AccountProxyMissing``:
+        запрос не идёт, молча на чужой адрес — никогда (app/account_session.py)."""
+        row = self.db.query_one("SELECT label, encrypted_proxy_url, proxy_policy FROM accounts WHERE id = ?",
+                                (account_id,))
+        if not row:
+            raise KeyError(f"account not found: {account_id}")
+        own = self.get_account_own_proxy_url(account_id)
+        policy = effective_policy(row["proxy_policy"] or "")
+        return resolve_proxy(own, policy, self.get_global_proxy_url() if not own and policy == "global" else "",
+                             row["label"] or "")
+
+    def get_account_own_proxy_url(self, account_id: int) -> str:
+        """Только свой прокси аккаунта (пусто — нет): для выгрузки настроек, не для запросов."""
         row = self.db.query_one("SELECT encrypted_proxy_url FROM accounts WHERE id = ?", (account_id,))
         if not row:
             raise KeyError(f"account not found: {account_id}")
         encrypted = row["encrypted_proxy_url"] or ""
-        if encrypted:
-            return str(self.cipher.decrypt_json(encrypted)).strip()
-        return self.get_global_proxy_url()
+        return str(self.cipher.decrypt_json(encrypted)).strip() if encrypted else ""
 
     def _account_from_row(self, row, include_secret: bool) -> dict:
         data = dict(row)
@@ -285,10 +376,16 @@ class AccountsStore:
             data["keepalive"] = None if own is None else bool(own)
             data["keepalive_on"] = bool(own) if own is not None else bool(proxy_url)
         data.pop("session_alerted", None)
-        # Тот же запасной прокси, что берёт get_account_proxy_url (настройка сервиса, затем env).
-        data["proxy_display"] = _redact_proxy_url(proxy_url) if proxy_url else (
-            "global proxy" if self.get_global_proxy_url() else "direct"
-        )
+        # Тот же выбор, что у get_account_proxy_url: без своего прокси — только разрешённое владельцем.
+        policy = effective_policy(data.get("proxy_policy") or "")
+        if proxy_url:
+            data["proxy_display"] = _redact_proxy_url(proxy_url)
+        elif policy == "global":
+            data["proxy_display"] = "global proxy" if self.get_global_proxy_url() else "no proxy"
+        elif policy == "direct":
+            data["proxy_display"] = "direct"
+        else:
+            data["proxy_display"] = "no proxy"
         if include_secret:
             data["proxy_url"] = proxy_url
         data.pop("encrypted_cookies", None)

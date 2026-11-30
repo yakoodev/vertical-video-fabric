@@ -9,8 +9,13 @@ TikTok — браузер аккаунта. У каждого свой пост�
 * профиль засевается cookie аккаунта; владелец прислал новые (``accounts.cookies_set_at`` новее профиля) — профиль
   стирается и засевается заново. Перед каждым заходом в профиль кладутся cookie из хранилища: в нём и ротации
   загрузок, так у сессии одна линия, а не две расходящиеся;
-* всегда прокси аккаунта и его UA; окно, язык ``ru-RU`` и часовой пояс (по умолчанию ``Asia/Tbilisi``,
-  ``SESSION_KEEPALIVE_TZ``) записываются в профиль при засеве и дальше не меняются;
+* всегда прокси аккаунта (без своего — только разрешённое владельцем, ``app/account_session.py``) и UA Chromium
+  сервиса: у входа в браузере сервиса — снятый при входе, у присланных cookie — тоже UA Chromium, а не браузера
+  владельца (UA импорта остаётся HTTP-путям загрузки). Окно, язык и часовой пояс записываются в профиль при засеве;
+  пояс и язык аккаунта (свои или по стране прокси) важнее запасных ``ru-RU`` / ``SESSION_KEEPALIVE_TZ``
+  (``Asia/Tbilisi``);
+* профиль входа в браузере сервиса (``app/browser_login.py``) — тот же профиль: засев после входа совпадает с
+  ``cookies_set_at``, заход его не стирает;
 * /foryou, ожидание, немного колесом, 20–40 с, закрыть (``node/session-keepalive.cjs``). Только чтение: ни кликов,
   ни лайков, ни подписок, ни постов. Картинки и видео не грузятся;
 * нет ``sessionid`` / переадресация на вход — ``needs_reauth``; капча — ``captcha``.
@@ -29,6 +34,9 @@ accounts.google.com: настоящая страница YouTube сверяет 
 короткий заход, загрузка идёт со свежей сессией. YouTube перед загрузкой не проверяем: загрузка — тот же youtubei.js
 и сама приносит свежие cookie.
 
+Заходы не задваиваются: заход, загрузка и TikTok Studio по одному аккаунту ждут друг друга; кто дождался, а заход
+был меньше ``COALESCE_MINUTES`` назад (Studio тоже считается заходом), — не заходит снова.
+
 Память: один Chromium на весь сервис (``app/browser_lock.py``, общий со снимками страниц и в очереди тяжёлых
 задач), маленькое окно, профиль закрывается после захода. Проверка YouTube Chromium не берёт.
 
@@ -45,9 +53,10 @@ import random
 import shutil
 import subprocess
 import threading
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from app import session_cookies as C
 from app import session_health
@@ -72,6 +81,7 @@ JITTER = 0.2  # ± к интервалу: заходы не по часам
 STAY_SECONDS = (20, 40)
 QUICK_STAY_SECONDS = (12, 20)  # перед загрузкой — короче
 ERROR_RETRY_HOURS = 1.0
+COALESCE_MINUTES = 15  # заход был только что (другой путь, Studio) — новый не нужен
 TICK_SECONDS = 10 * 60
 FIRST_DELAY_SECONDS = 3 * 60
 NODE_TIMEOUT = 180
@@ -249,9 +259,10 @@ def profile_dir(account_id: int) -> Path:
     return profiles_root() / str(int(account_id))
 
 
-def prepare_profile(account_id: int, cookies_set_at: str, user_agent: str) -> tuple[Path, dict, bool]:
+def prepare_profile(account_id: int, cookies_set_at: str, user_agent: str, timezone: str = "",
+                    locale: str = "") -> tuple[Path, dict, bool]:
     """Профиль аккаунта и его постоянный отпечаток. Новые cookie от владельца (или профиля нет) — стереть и
-    засеять заново (третье значение — True)."""
+    засеять заново (третье значение — True). ``timezone``/``locale`` — свои у аккаунта (по прокси): важнее засева."""
     folder = profile_dir(account_id)
     seed_path = folder / SEED_FILE
     try:
@@ -263,6 +274,10 @@ def prepare_profile(account_id: int, cookies_set_at: str, user_agent: str) -> tu
         shutil.rmtree(folder, ignore_errors=True)
         seed = {"cookies_set_at": cookies_set_at or "", "viewport": dict(VIEWPORT), "locale": LOCALE,
                 "timezone_id": timezone_id(), "seeded_at": _fmt(now())}
+    if timezone:
+        seed["timezone_id"] = timezone
+    if locale:
+        seed["locale"] = locale
     folder.mkdir(parents=True, exist_ok=True)
     for name in _PROFILE_LOCKS:
         try:
@@ -280,9 +295,56 @@ def remove_profile(account_id: int) -> None:
     shutil.rmtree(profile_dir(account_id), ignore_errors=True)
 
 
+def seed_after_login(account_id: int, cookies_set_at: str, user_agent: str, timezone: str, locale: str,
+                     viewport: dict | None = None) -> dict:
+    """После входа в браузере сервиса: профиль уже живой — засев только записывается (без стирания), с тем же
+    ``cookies_set_at``, что у аккаунта, иначе первый же заход стёр бы свежий вход."""
+    folder = profile_dir(account_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    seed = {"cookies_set_at": cookies_set_at or "", "viewport": dict(viewport or VIEWPORT),
+            "locale": locale or LOCALE, "timezone_id": timezone or timezone_id(), "seeded_at": _fmt(now()),
+            "user_agent": user_agent, "login": "service_browser"}
+    (folder / SEED_FILE).write_text(json.dumps(seed, ensure_ascii=False), encoding="utf-8")
+    return seed
+
+
+def profile_for(store: Any, row: dict) -> tuple[Path, dict, bool, str]:
+    """Профиль аккаунта для браузерного пути (заход, Studio): папка, засев, стёрт ли, UA. Пояс и язык — аккаунта."""
+    from app import account_session as A
+
+    full = _session_row(store, int(row["id"])) or row
+    user_agent = A.browser_user_agent(store, full, legacy=settings.tiktok_user_agent or "")
+    folder, seed, reseed = prepare_profile(int(row["id"]), full.get("cookies_set_at") or full.get("created_at") or "",
+                                           user_agent, A.browser_timezone(full, ""),
+                                           (full.get("browser_locale") or "").strip())
+    return folder, seed, reseed, user_agent
+
+
+def _session_row(store: Any, account_id: int) -> dict | None:
+    row = store.db.query_one("SELECT * FROM accounts WHERE id = ?", (int(account_id),))
+    if not row:
+        return None
+    data = dict(row)
+    data.pop("encrypted_cookies", None)
+    data.pop("encrypted_proxy_url", None)
+    return data
+
+
 # --------------------------------------------------------------------------- #
 # Заход
 # --------------------------------------------------------------------------- #
+
+
+@contextmanager
+def visit_slot() -> Iterator[bool]:
+    """Один заход аккаунтом за раз (заход, перед загрузкой, TikTok Studio). Значение — пришлось ли ждать другой."""
+    waited = not _visit_lock.acquire(blocking=False)
+    if waited:
+        _visit_lock.acquire()
+    try:
+        yield waited
+    finally:
+        _visit_lock.release()
 
 
 def _playwright_dir() -> Path:
@@ -295,10 +357,6 @@ def _account_row(store: Any, account_id: int) -> dict | None:
         "keepalive, keepalive_at, keepalive_next_at, session_state, encrypted_proxy_url FROM accounts WHERE id = ?",
         (int(account_id),))
     return dict(row) if row else None
-
-
-def _user_agent(row: dict) -> str:
-    return (row.get("user_agent") or settings.tiktok_user_agent or "").strip()
 
 
 def _default_runner(*args: Any, **kwargs: Any) -> subprocess.CompletedProcess:
@@ -315,9 +373,7 @@ def run_browser(store: Any, row: dict, stay_seconds: float,
     if platform not in BROWSER_PLATFORMS:
         # YouTube браузером — никогда: страница без cookie Google сама стирает вход (см. шапку модуля).
         raise RuntimeError(f"площадка {platform} без браузера")
-    user_agent = _user_agent(row)
-    folder, seed, reseed = prepare_profile(account_id, row.get("cookies_set_at") or row.get("created_at") or "",
-                                           user_agent)
+    folder, seed, reseed, user_agent = profile_for(store, row)
     env = {key: value for key, value in os.environ.items() if key not in _SECRET_ENV}
     env["KA_COOKIES"] = json.dumps(C.playwright_cookies(store.get_account_cookies(account_id), platform))
     proxy = store.get_account_proxy_url(account_id)
@@ -401,7 +457,17 @@ def visit(store: Any, account_id: int, *, why: str = "schedule", quick: bool = F
     lo, hi = QUICK_STAY_SECONDS if quick else STAY_SECONDS
     stay = rng.uniform(lo, hi)
     cfg = get_settings(store)
-    with _visit_lock:
+    waited = not _visit_lock.acquire(blocking=False)
+    if waited:
+        _visit_lock.acquire()  # идёт другой заход — ждём его, а не заходим рядом
+    try:
+        if waited:
+            fresh = _account_row(store, account_id) or row
+            last = _parse(fresh.get("keepalive_at"))
+            if last and now() - last < timedelta(minutes=COALESCE_MINUTES) and (fresh.get("session_state") or "") == "ok":
+                # Пока ждали, аккаунтом уже зашли (другой путь, TikTok Studio): второй заход подряд не нужен.
+                return {"account_id": int(account_id), "platform": platform, "why": why, "state": "ok",
+                        "coalesced": True, "at": _fmt(last), "next_at": fresh.get("keepalive_next_at")}
         _status["running"] = {"account_id": int(account_id), "why": why, "since": _fmt(now())}
         try:
             try:
@@ -415,6 +481,8 @@ def visit(store: Any, account_id: int, *, why: str = "schedule", quick: bool = F
                 data, error = {}, str(exc)[:300] or type(exc).__name__
         finally:
             _status["running"] = None
+    finally:
+        _visit_lock.release()
     at = now()
     names: list[str] = []
     state, reason = ("error", error) if error else classify(platform, data)
@@ -453,6 +521,8 @@ def visit(store: Any, account_id: int, *, why: str = "schedule", quick: bool = F
 
 
 def eligible(store: Any) -> list[dict]:
+    from app.account_session import AccountProxyMissing
+
     rows = store.db.query_all(
         "SELECT id, platform, label, has_required_cookies, deleted_at, keepalive, keepalive_at, keepalive_next_at, "
         "session_state, encrypted_proxy_url FROM accounts WHERE deleted_at IS NULL AND platform IN ('tiktok', 'youtube') "
@@ -461,6 +531,10 @@ def eligible(store: Any) -> list[dict]:
     for row in rows:
         row = dict(row)
         if candidate(row) and keepalive_on(row, bool(row.pop("encrypted_proxy_url", ""))):
+            try:
+                store.get_account_proxy_url(int(row["id"]))
+            except AccountProxyMissing:
+                continue  # без своего прокси и без разрешения владельца — аккаунтом никуда не ходим
             out.append(row)
     return out
 
@@ -474,6 +548,22 @@ def tick(store: Any, runner: Callable[..., Any] | None = None) -> dict | None:
     if not row:
         return None
     return visit(store, int(row["id"]), why="schedule", runner=runner)
+
+
+def mark_visited(store: Any, account_id: int, source: str, rng: random.Random | None = None) -> None:
+    """Другой путь браузером (TikTok Studio) прошёл с живым входом: это тоже заход — следующий плановый сдвигается,
+    а не идёт следом."""
+    at = now()
+    row = _account_row(store, account_id)
+    if not row:
+        return
+    planned = _parse(row.get("keepalive_next_at"))
+    nxt = next_visit(at, float(get_settings(store)["interval_hours"]), rng)
+    if planned and planned > nxt:
+        nxt = planned
+    store.db.execute("UPDATE accounts SET keepalive_at = ?, keepalive_next_at = ? WHERE id = ?",
+                     (_fmt(at), _fmt(nxt), int(account_id)))
+    log.info("keepalive: account=%s visit counted from %s", account_id, source)
 
 
 def before_upload(store: Any, account_id: int, runner: Callable[..., Any] | None = None) -> dict | None:

@@ -400,6 +400,10 @@ class Database:
             self._ensure_column(conn, "accounts", "session_reason", "TEXT NOT NULL DEFAULT ''")
             self._ensure_column(conn, "accounts", "session_checked_at", "TEXT")
             self._ensure_column(conn, "accounts", "session_alerted", "TEXT NOT NULL DEFAULT ''")
+            # Способ входа, правило адреса без своего прокси, пояс/язык профиля, ротации, Studio (app/account_session.py).
+            from app.account_session import ensure_schema as ensure_account_session_schema
+
+            ensure_account_session_schema(conn)
             # Запрос поста ушёл, а ответа нет: ролик мог выйти (app/store_jobs.py не даст повторить молча).
             self._ensure_column(conn, "job_targets", "maybe_posted", "INTEGER NOT NULL DEFAULT 0")
             # Content crop rect (JSON {x,y,w,h} normalized 0..1) to strip letter/pillarbox bars.

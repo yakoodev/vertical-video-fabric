@@ -117,6 +117,13 @@ async def lifespan(app: FastAPI):
         reset_youtube_browser_states(store)
     except Exception:  # noqa: BLE001 - cleanup must never block startup
         logging.getLogger(__name__).warning("youtube keepalive state reset failed", exc_info=True)
+    # Один раз: аккаунтам без своего прокси — тот адрес, которым они ходили (app/account_session.py), с пометкой.
+    try:
+        from app.account_session import migrate_proxy_policy
+
+        migrate_proxy_policy(store)
+    except Exception:  # noqa: BLE001 - must never block startup
+        logging.getLogger(__name__).warning("account proxy policy migration failed", exc_info=True)
     # Работники включённых модулей; выключенные не стартуют, включат — запустятся без перезапуска.
     modules.start_workers(store)
     try:  # превью «Ленты» (app/feed_preview.py): прерванные перезапуском — снова в очередь, работник берёт их
@@ -137,6 +144,12 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         modules.stop_workers()
+        try:  # открытое окно входа в браузере сервиса — закрыть вместе с сервисом (app/browser_login.py)
+            from app.browser_login import stop_all
+
+            stop_all()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 app = FastAPI(
@@ -299,6 +312,10 @@ app.include_router(build_clips_router(AuthDep, lambda: store, lambda: clip_rende
 from app.publishing_api import build_publishing_router  # noqa: E402
 
 app.include_router(build_publishing_router(AuthDep, lambda: store))
+# Сессии аккаунтов: здоровье входа, правило адреса, «Войти в браузере сервиса» (app/account_session_api.py).
+from app.account_session_api import build_account_session_router  # noqa: E402
+
+app.include_router(build_account_session_router(AuthDep, lambda: store))
 
 from app.stats_api import build_stats_router  # noqa: E402
 

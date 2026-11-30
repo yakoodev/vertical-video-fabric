@@ -45,7 +45,7 @@ class SettingsStore:
                     {
                         "platform": a["platform"],
                         "label": a["label"],
-                        "proxy_url": self.get_account_proxy_url(a["id"]),
+                        "proxy_url": self.get_account_own_proxy_url(a["id"]),
                         "user_agent": a.get("user_agent") or "",
                         "cookies": cookies,
                     }

@@ -8,6 +8,9 @@
 // Секреты — только окружением, не аргументами (аргументы видны в ps): TT_STUDIO_PROXY — адрес прокси
 // с паролем, TT_STUDIO_COOKIES — cookie в формате Playwright (JSON), TT_STUDIO_UA — user agent.
 // TT_STUDIO_PAUSE_MS — пауза между роликами, TT_STUDIO_WAIT_MS — сколько ждать чисел на странице.
+// TT_STUDIO_PROFILE — постоянный профиль аккаунта (тот же, что у захода браузера и входа в браузере сервиса,
+// app/session_keepalive.py); TT_STUDIO_CONFIG — {"reseed","viewport","locale","timezoneId"} профиля. Без профиля —
+// прежний чистый контекст.
 //
 // node tiktok-studio.cjs <папка playwright-chromium> [id,id,...]
 // Без id — только узнать ник аккаунта (страница /tiktokstudio). Ответ — одна строка JSON в stdout:
@@ -90,21 +93,45 @@ const firstLine = (err) => String((err && err.message) || err).split("\n")[0].sl
   const waitMs = Number(process.env.TT_STUDIO_WAIT_MS || 25000);
   const cookies = JSON.parse(process.env.TT_STUDIO_COOKIES || "[]");
   const { chromium } = require(playwrightDir || path.join(__dirname, "node_modules", "playwright-chromium"));
-  const browser = await chromium.launch({
-    proxy: proxyOption(process.env.TT_STUDIO_PROXY),
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
-    args: ["--no-sandbox"],
-  });
+  const profileDir = process.env.TT_STUDIO_PROFILE || "";
+  const profile = JSON.parse(process.env.TT_STUDIO_CONFIG || "{}");
+  const args = [
+    "--no-sandbox", "--disable-blink-features=AutomationControlled",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+  ];
+  let browser = null;
   const out = { status: "ok", handle: "", login_required: false, videos: {}, cookies: [] };
   let context = null;
   try {
-    context = await browser.newContext({
-      locale: "ru-RU",
-      viewport: { width: 1400, height: 1000 },
-      userAgent: process.env.TT_STUDIO_UA || undefined,
-    });
+    if (profileDir) {
+      // Профиль аккаунта: тот же браузер, что у захода и входа владельца. Хранилище сервиса главное — его cookie
+      // кладём поверх (в них и ротации загрузок).
+      context = await chromium.launchPersistentContext(profileDir, {
+        headless: true,
+        proxy: proxyOption(process.env.TT_STUDIO_PROXY),
+        executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+        userAgent: process.env.TT_STUDIO_UA || undefined,
+        viewport: profile.viewport || { width: 1280, height: 720 },
+        locale: profile.locale || "ru-RU",
+        timezoneId: profile.timezoneId || undefined,
+        ignoreDefaultArgs: ["--enable-automation"],
+        args: [...args, "--disable-dev-shm-usage", "--mute-audio", "--disable-gpu", "--no-first-run"],
+      });
+      if (profile.reseed) await context.clearCookies();
+    } else {
+      browser = await chromium.launch({
+        proxy: proxyOption(process.env.TT_STUDIO_PROXY),
+        executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+        args: ["--no-sandbox"],
+      });
+      context = await browser.newContext({
+        locale: "ru-RU",
+        viewport: { width: 1400, height: 1000 },
+        userAgent: process.env.TT_STUDIO_UA || undefined,
+      });
+    }
     await context.addCookies(cookies);
-    const page = await context.newPage();
+    const page = context.pages()[0] || (await context.newPage());
     let current = null; // { id, merged, info }
     page.on("response", async (response) => {
       const url = response.url();
@@ -172,7 +199,8 @@ const firstLine = (err) => String((err && err.message) || err).split("\n")[0].sl
     out.cookies = await tiktokCookies(context);
     throw Object.assign(err, { partial: out });
   } finally {
-    await browser.close();
+    if (browser) await browser.close();
+    else if (context) await context.close().catch(() => {});
   }
   console.log(JSON.stringify(out));
 })().catch((err) => {

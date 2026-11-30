@@ -92,9 +92,14 @@ async function tiktokSignals(page) {
     timezoneId: config.timezoneId || undefined,
     serviceWorkers: "block",
     acceptDownloads: false,
+    // Без флага автоматизации (navigator.webdriver) и без WebRTC мимо прокси: тот же браузер, что при входе владельца
+    // (node/browser-login.cjs), и только адрес прокси аккаунта.
+    ignoreDefaultArgs: ["--enable-automation"],
     args: [
       "--no-sandbox", "--disable-dev-shm-usage", "--mute-audio", "--disable-gpu", "--no-first-run",
       "--renderer-process-limit=2", "--disk-cache-size=16777216",
+      "--disable-blink-features=AutomationControlled",
+      "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--webrtc-ip-handling-policy=disable_non_proxied_udp",
     ],
   });
   const out = { status: "ok", url: "", signals: {}, cookies: [] };

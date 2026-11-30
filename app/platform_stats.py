@@ -4,9 +4,9 @@
 
 * YouTube и TikTok — метаданные публичной ссылки через yt-dlp
   (``--dump-json --skip-download``): без логина, как кривая пересмотров
-  (app/youtube_heatmap.py). Есть прокси у аккаунта — только через него: пост и его статистика
-  не должны светить настоящий IP сервера, ни прямой запрос, ни запасной прокси. Нет — напрямую,
-  а не вышло — ещё раз через прокси загрузок;
+  (app/youtube_heatmap.py). Числа публикации аккаунта — только тем адресом, каким ходит сам аккаунт
+  (``get_account_proxy_url``: свой прокси или разрешённое владельцем, app/account_session.py), без запасных:
+  пост и его статистика не должны светить другой IP. Адреса нет — пропуск с причиной;
 * через N часов после публикации ``app/zero_views.py`` проверяет, не ноль ли просмотров (тревога
   «внимание» владельцу с причинами и чек-листом) — тем же фоном;
 * Instagram — без логина чисел не отдаёт: через instagrapi тем же входом по cookie
@@ -83,12 +83,13 @@ def parse_ytdlp_info(info: dict) -> dict:
     }
 
 
-def fetch_ytdlp_stats(url: str, account_proxy: str = "") -> dict:
-    """Числа публичной ссылки из метаданных yt-dlp. ``account_proxy`` — единственный путь, без запасных.
+def fetch_ytdlp_stats(url: str, account_proxy: str = "", account_bound: bool = False) -> dict:
+    """Числа публичной ссылки из метаданных yt-dlp. ``account_proxy`` — единственный путь, без запасных;
+    ``account_bound`` — адрес аккаунта и пустой (владелец разрешил адрес сервера): тоже без запасных.
     Ошибка — RuntimeError с хвостом лога."""
     from app.proxy_config import download_proxy, mask_secrets, proxy_env
 
-    if account_proxy:
+    if account_proxy or account_bound:
         attempts = [account_proxy]
     else:
         attempts = [""]
@@ -122,9 +123,15 @@ def fetch_ytdlp_stats(url: str, account_proxy: str = "") -> dict:
 
 
 def _fetch_one(store: Any, target: dict, ig_clients: dict) -> dict:
+    from app.account_session import AccountProxyMissing
+
     platform = platform_of_url(target.get("remote_url") or "")
+    try:
+        proxy = store.get_account_proxy_url(int(target["account_id"])) if platform else ""
+    except AccountProxyMissing as exc:
+        raise StatsSkipped(str(exc)) from exc
     if platform in ("youtube", "tiktok"):
-        return fetch_ytdlp_stats(target["remote_url"], store.get_account_proxy_url(int(target["account_id"])))
+        return fetch_ytdlp_stats(target["remote_url"], proxy, account_bound=True)
     if platform == "instagram":
         from app.providers import instagram
 
@@ -132,9 +139,7 @@ def _fetch_one(store: Any, target: dict, ig_clients: dict) -> dict:
         try:
             if account_id not in ig_clients:
                 # Один вход на аккаунт за сбор: лишние логины Instagram замечает.
-                ig_clients[account_id] = instagram.session_client(
-                    store.get_account_cookies(account_id), store.get_account_proxy_url(account_id)
-                )
+                ig_clients[account_id] = instagram.session_client(store.get_account_cookies(account_id), proxy)
             client = ig_clients[account_id]
         except instagram.InstagramUnavailable as exc:
             ig_clients[account_id] = exc

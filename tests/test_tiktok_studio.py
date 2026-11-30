@@ -359,7 +359,7 @@ def test_manual_tiktok_link_numbers_go_through_the_owner_account_proxy(tmp_path,
     project = P.create_project(store, "Сова", source_ids=[source["id"]])
     seen = []
     monkeypatch.setattr("app.platform_stats.fetch_ytdlp_stats",
-                        lambda url, account_proxy="": seen.append(account_proxy) or {"views": 5})
+                        lambda url, account_proxy="", **kw: seen.append(account_proxy) or {"views": 5})
     mine = P.add_manual_publication(store, "https://www.tiktok.com/@yakoodev/video/7706134923484122389",
                                     project_id=project["id"])
     other = P.add_manual_publication(store, "https://www.tiktok.com/@.psx53/video/7706158002662903060",
