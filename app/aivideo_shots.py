@@ -353,11 +353,17 @@ def replace_shots(store: Any, script_id: int, shots: list, title: str | None = N
         raise AivError(f"планов {len(shots)} — не больше {MAX_SHOTS}")
     warnings: list[str] = []
     rows = [normalize_shot(store, script["project_id"], raw, i + 1, warnings) for i, raw in enumerate(shots)]
+    from app.aivideo_options import get_options
+
+    # Склейка по умолчанию (docs/research/freevideo-pipeline.md §6): не сказано «продолжает» — новый план со своим
+    # свежим кадром; сцепка — только для непрерывного действия, явно. Настройка выключена — как раньше (та же локация).
+    cut_default = bool(get_options(store, int(script["project_id"])).get("cut_by_default", True))
     for i, row in enumerate(rows):
         if i == 0:
             row["continues_from_prev"] = 0  # первому плану продолжать нечего
         elif row["continues_from_prev"] is None:
-            row["continues_from_prev"] = int(bool(row["location"]) and row["location"] == rows[i - 1]["location"])
+            row["continues_from_prev"] = 0 if cut_default else int(
+                bool(row["location"]) and row["location"] == rows[i - 1]["location"])
     old =[int(r["id"]) for r in store.db.query_all("SELECT id FROM aiv_shots WHERE script_id = ?", (int(script_id),))]
     for shot_id in old:
         store.db.execute("UPDATE aiv_refs SET stale = 1 WHERE target_type IN ('shot', 'line') AND target_id = ?",

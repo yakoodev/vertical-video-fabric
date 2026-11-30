@@ -114,8 +114,20 @@ def ensure_voice(store: Any, script: dict) -> dict:
     return G.request_stage(store, script["project_id"], "voice", script["id"], requested_by="assemble")
 
 
-def _video_of(store: Any, project_id: int, shot: dict) -> dict | None:
-    """Выбранное видео плана с окном: {ref, asset_id, from, window, duration}."""
+def tail_cut_at(store: Any, project_id: int, shots: list[dict], n: int) -> float | None:
+    """Секунда видео плана ``shots[n]``, с которой снят старт сцепленного следующего плана (хвост перед концом
+    срезан, docs/research/freevideo-pipeline.md §1): окно видео в сборке кончается на ней — склейка без скачка.
+    Старт — последний кадр (старые сцепки) или следующий план не продолжает хвостом — None."""
+    if n + 1 >= len(shots) or not G._is_chain(shots[n + 1], shots[n]):
+        return None
+    if not G.tail_mode(store, project_id, shots[n].get("script_id")):
+        return None
+    return G.tail_anchor_of(G.tail_start_ref(store, project_id, shots[n], shots[n + 1]))
+
+
+def _video_of(store: Any, project_id: int, shot: dict, cut_at: float | None = None) -> dict | None:
+    """Выбранное видео плана с окном: {ref, asset_id, from, window, duration}. ``cut_at`` — конец окна не позже
+    этой секунды (хвост под старт продолжения)."""
     ref = V.selected_ref(store, project_id, "shot", int(shot["id"]), "shot_video")
     if not ref or not ref.get("asset_id") or G._asset_path(store, ref) is None:
         return None
@@ -127,9 +139,12 @@ def _video_of(store: Any, project_id: int, shot: dict) -> dict | None:
         return None
     a = min(max(0.0, float(shot.get("video_in") or 0.0)), max(0.0, duration - MIN_WINDOW_SEC))
     b = float(shot["video_out"]) if shot.get("video_out") is not None else duration
+    cut = None
+    if cut_at is not None and a + MIN_WINDOW_SEC <= cut_at < b:
+        b, cut = float(cut_at), round(duration - float(cut_at), 3)
     b = min(duration, max(a + MIN_WINDOW_SEC, b))
     return {"ref": ref, "asset_id": int(ref["asset_id"]), "from": round(a, 3), "window": round(b - a, 3),
-            "duration": round(duration, 3)}
+            "duration": round(duration, 3), "tail_cut": cut}
 
 
 def timeline(store: Any, script: dict) -> dict:
@@ -140,7 +155,7 @@ def timeline(store: Any, script: dict) -> dict:
     project_id = int(script["project_id"])
     t = 0.0
     shots, lines = [], []
-    for shot in script["shots"]:
+    for n, shot in enumerate(script["shots"]):
         placed = []
         for i, line in enumerate(shot["dialogue"]):
             character, speech = G.speech_of(store, project_id, line["who"])
@@ -157,7 +172,7 @@ def timeline(store: Any, script: dict) -> dict:
                 caption = bool((character or {}).get("speech_captions", True))
             placed.append((line, ref, d, caption, speech))
         need = (LEAD_SEC + sum(p[2] for p in placed) + GAP_SEC * (len(placed) - 1) + TAIL_SEC) if placed else 0
-        video = _video_of(store, project_id, shot)
+        video = _video_of(store, project_id, shot, tail_cut_at(store, project_id, script["shots"], n))
         base = video["window"] if video else float(shot["duration"])
         length = round(max(base, need), 3)
         cursor = t + LEAD_SEC
@@ -252,6 +267,9 @@ def assemble(store: Any, script_id: int, music_track_id: int | None = None, capt
             if fade_in:
                 layer["in"] = {"type": "fade", "duration": FADE_SEC}
             layers.append(layer)
+            if video.get("tail_cut"):
+                notes.append(f"план {shot['idx']}: хвост {video['tail_cut']:.2f} с срезан — следующий план стартует с "
+                             "кадра до него (к концу модель «успокаивается»)")
             if video["ref"].get("stale"):
                 notes.append(f"план {shot['idx']}: видео «устарело» (правили план или прошлое видео) — "
                              "перегенерируй (aiv_regenerate) или оставь")

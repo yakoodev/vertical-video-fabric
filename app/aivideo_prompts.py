@@ -185,33 +185,94 @@ def tail_mode(store: Any, project_id: int, script_id: int | None) -> bool:
     return not video_capabilities(model, provider).get("first_last")
 
 
-def _tail_marker(video_ref: dict) -> str:
-    return f"{TAIL_SOURCE}; video_ref={int(video_ref['id'])}"
+def _tail_marker(video_ref: dict, at: float | None = None) -> str:
+    """Пометка старта из хвоста: ``source=video_tail; video_ref=N`` (последний кадр, как до 30.11) или
+    ``…; at=S`` — кадр на секунде S видео (хвост перед концом срезан, docs/research/freevideo-pipeline.md §1)."""
+    base = f"{TAIL_SOURCE}; video_ref={int(video_ref['id'])}"
+    return base if at is None else f"{base}; at={float(at):.3f}"
 
 
-def tail_start_ref(store: Any, project_id: int, prev: dict, shot: dict) -> dict | None:
+def tail_anchor_of(ref: dict | None) -> float | None:
+    """Секунда видео прошлого плана, с которой взят старт продолжения (None — последний кадр / не хвост)."""
+    m = re.search(r"; at=([0-9.]+)", str((ref or {}).get("prompt") or ""))
+    return float(m.group(1)) if m and str(ref.get("prompt") or "").startswith(TAIL_SOURCE) else None
+
+
+def anchor_frame_index(n_frames: int, fps: float, cut_sec: float) -> int:
+    """Номер кадра-старта продолжения: за ``cut_sec`` до конца (≈17 кадров при 24 к/с и 0.7 с), но не раньше
+    середины клипа (короткое видео). ``cut_sec`` 0 — последний кадр."""
+    if n_frames <= 0:
+        return 0
+    last = n_frames - 1
+    back = int(round(max(0.0, float(cut_sec)) * float(fps or 24.0)))
+    if back <= 0:
+        return last
+    return max(0, max(last - back, last // 2))
+
+
+def video_anchor_frame(store: Any, ref: dict | None, cut_sec: float) -> tuple[Path | None, float | None]:
+    """Кадр видео-версии за ``cut_sec`` до конца (кэш рядом с файлом) и его секунда; 0 — последний кадр."""
+    if cut_sec <= 0:
+        return video_last_frame(store, ref), None
+    import subprocess
+
+    from app.aivideo_takecheck import _probe
+    from app.dubbing import probe_duration
+
+    src = _asset_path(store, ref)
+    if src is None:
+        return None, None
+    try:
+        _w, _h, fps = _probe(src)
+        n_frames = int(round(float(probe_duration(src) or 0) * fps))
+    except Exception:  # noqa: BLE001 - не прочиталось: как раньше, последний кадр
+        return video_last_frame(store, ref), None
+    if n_frames <= 1:
+        return video_last_frame(store, ref), None
+    idx = anchor_frame_index(n_frames, fps, cut_sec)
+    dest = src.with_name(f"{src.stem}.anchor{idx}.jpg")
+    if not dest.is_file():
+        proc = subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vf", f"select=eq(n\\,{idx})",
+                               "-vsync", "0", "-frames:v", "1", "-q:v", "2", str(dest)],
+                              capture_output=True, timeout=120, check=False)
+        if proc.returncode != 0 or not dest.is_file() or not dest.stat().st_size:
+            return video_last_frame(store, ref), None
+    return dest, round(idx / fps, 3)
+
+
+def tail_start_ref(store: Any, project_id: int, prev: dict, shot: dict, video: dict | None = None) -> dict | None:
     """Старт сцепленного плана из хвоста видео прошлого: версия keyframe с пометкой video_tail ИМЕННО
-    от выбранной сейчас версии видео прошлого плана (новое видео — старый хвост не годится)."""
-    video = _usable(V.selected_ref(store, project_id, "shot", int(prev["id"]), "shot_video"))
+    от выбранной сейчас версии видео прошлого плана (новое видео — старый хвост не годится). Подходит и
+    старая пометка (последний кадр), и новая (кадр за хвост до конца) — готовые старты не переделываются.
+    ``video`` — версия видео прошлого плана (дубль), иначе выбранная."""
+    video = _usable(video) or _usable(V.selected_ref(store, project_id, "shot", int(prev["id"]), "shot_video"))
     if video is None:
         return None
     marker = _tail_marker(video)
     for ref in reversed(V.list_refs(store, project_id, "shot", int(shot["id"]), "keyframe")):
-        if ref.get("prompt") == marker and ref.get("asset_id") and _asset_path(store, ref) is not None:
+        prompt = str(ref.get("prompt") or "")
+        if (prompt == marker or prompt.startswith(marker + "; at=")) and ref.get("asset_id") \
+                and _asset_path(store, ref) is not None:
             if not ref["selected"]:
                 ref = V.select_ref(store, int(ref["id"]))
             return ref
     return None
 
 
-def make_tail_start(store: Any, project_id: int, prev: dict, shot: dict, job: dict | None = None) -> dict | None:
-    """Вынуть последний кадр готового видео прошлого плана (ffmpeg) → версия keyframe плана ``shot``
-    с пометкой ``source=video_tail``. Уже есть от этого же видео — она. Видео нет — None."""
-    have = tail_start_ref(store, project_id, prev, shot)
+def make_tail_start(store: Any, project_id: int, prev: dict, shot: dict, job: dict | None = None,
+                    video: dict | None = None, mark_stale: bool = True) -> dict | None:
+    """Вынуть кадр-старт из готового видео прошлого плана (ffmpeg) → версия keyframe плана ``shot``
+    с пометкой ``source=video_tail``: за ``tail_cut_sec`` (настройка проекта, 0.7 с) до конца — к концу модель
+    «успокаивается» и роняет позу; этот хвост сборка срезает. Уже есть от этого же видео — она. Видео нет — None.
+    ``video`` — конкретный дубль видео прошлого плана (иначе выбранная версия)."""
+    from app.aivideo_options import get_options
+
+    have = tail_start_ref(store, project_id, prev, shot, video)
     if have is not None:
         return have
-    video = _usable(V.selected_ref(store, project_id, "shot", int(prev["id"]), "shot_video"))
-    frame = video_last_frame(store, video) if video else None
+    video = _usable(video) or _usable(V.selected_ref(store, project_id, "shot", int(prev["id"]), "shot_video"))
+    cut = float(get_options(store, project_id)["tail_cut_sec"])
+    frame, at = video_anchor_frame(store, video, cut) if video else (None, None)
     if frame is None:
         return None
     from app.montage_assets import assets_dir, probe_asset
@@ -219,17 +280,20 @@ def make_tail_start(store: Any, project_id: int, prev: dict, shot: dict, job: di
     dest = assets_dir() / f"{uuid4().hex}-aiv-keyframe-tail.jpg"
     shutil.copyfile(frame, dest)
     meta = probe_asset(dest)
+    where = "последний кадр" if at is None else f"кадр на {at:.2f} с (хвост {cut:g} с срезан)"
     asset = store.create_montage_asset(
         kind="image", label=f"ИИ-видео: план {shot['idx']} — старт из хвоста видео плана {prev['idx']}"[:120],
-        description=(f"ИИ-видео: старт плана {shot['idx']} — последний кадр видео плана {prev['idx']} "
+        description=(f"ИИ-видео: старт плана {shot['idx']} — {where} видео плана {prev['idx']} "
                      f"({TAIL_SOURCE})")[:500],
         tags="ии-видео", file_path=str(dest), original_filename=dest.name, mime_type="image/jpeg",
         size_bytes=dest.stat().st_size, project_id=int(project_id), **meta)
     ref = V.add_ref(store, project_id, "shot", int(shot["id"]), "keyframe", int(asset["id"]),
-                    prompt=_tail_marker(video), job_id=(job or {}).get("id"))
-    # Новый старт — видео этого плана (если было) стоит на старом старте: устарело.
-    store.db.execute("UPDATE aiv_refs SET stale = 1 WHERE target_type = 'shot' AND target_id = ? AND kind = "
-                     "'shot_video'", (int(shot["id"]),))
+                    prompt=_tail_marker(video, at), job_id=(job or {}).get("id"))
+    # Новый старт — видео этого плана (если было) стоит на старом старте: устарело. Дубль продолжения со своего
+    # дубля прошлого плана (партия дублей) — не помечаем: другие дубли стоят на своих стартах, выбор — сочетанием.
+    if mark_stale:
+        store.db.execute("UPDATE aiv_refs SET stale = 1 WHERE target_type = 'shot' AND target_id = ? AND kind = "
+                         "'shot_video'", (int(shot["id"]),))
     return ref
 
 
@@ -420,6 +484,8 @@ def _frame_request(store: Any, job: dict, st: str, neg: str) -> tuple[str, list[
     конца — старт этого же плана, для старта — последний кадр прошлого плана → ВСЕ листы персонажей
     (разворот + эмоции) и облик → плита локации → картинки владельца → стиль."""
     from app import aivideo_blocking as B
+    from app import aivideo_continuity as C
+    from app.aivideo_options import get_options, prompt_version
 
     project_id = int(job["project_id"])
     which = "end" if job["ref_kind"] == "endframe" else "start"
@@ -428,6 +494,11 @@ def _frame_request(store: Any, job: dict, st: str, neg: str) -> tuple[str, list[
     n = next(i for i, s in enumerate(shots) if int(s["id"]) == int(shot["id"]))
     prev = shots[n - 1] if n else None
     nxt = shots[n + 1] if n + 1 < len(shots) else None
+    # v2 (запуски с prompt_v ≥ 2): таблица непрерывности, свежий кадр по умолчанию, якорь, стороны от камеры,
+    # утвердительные формулировки. Старые запуски — как были (отпечаток запроса не меняется).
+    v2 = prompt_version(job) >= 2
+    opts = get_options(store, project_id) if v2 else {}
+    row = C.continuity_table(store, project_id, shots)[n] if v2 else {}
     cam = shot["camera"]
     missing: list[str] = []
     ranked: list[tuple[int, Path, str, str]] = []  # (важность, файл, роль для журнала, роль для модели)
@@ -466,6 +537,11 @@ def _frame_request(store: Any, job: dict, st: str, neg: str) -> tuple[str, list[
                          "lighting, character designs, clothing and props; only what the action changes may differ.")
         else:
             missing.append(f"план {shot['idx']}: стартовый кадр")
+        anchor = C.film_anchor(store, project_id, shots, n, opts) if v2 else None
+        if anchor is not None and anchor != start_path:
+            # Якорь фильма: первый кадр сцены держит человека, одежду, место, кадр и цвет продолжения.
+            ranked.append((-1, anchor, "якорь: первый кадр сцены", "first frame of this scene (anchor)"))
+            parts.append(f"Another reference is the first frame of this scene: {C.ANCHOR_PHRASE}.")
         state = V.end_state_of(shot, nxt)
         if shot.get("action"):
             parts.append(f"This frame shows the RESULT of the single action «{shot['action']}» — the moment it ends.")
@@ -477,7 +553,17 @@ def _frame_request(store: Any, job: dict, st: str, neg: str) -> tuple[str, list[
         # чужой фон. Прошлый план в другой локации — ищем последний план этой же локации раньше.
         cont, adjacent = continuity_shot(shots, n)
         prev_frame, prev_kind = _prev_frame(store, project_id, cont)
-        if prev_frame is not None and adjacent:
+        fresh = v2 and opts.get("cut_by_default", True) and not shot.get("continues_from_prev")
+        if prev_frame is not None and fresh:
+            # v2, склейка по умолчанию: новый план — СВЕЖИЙ кадр из листов и плиты (+ блокинг); кадр прошлого плана
+            # — только подсказка комнаты, после листов и плиты (в лимит модели вылетает первым), ошибки не копятся.
+            what = "конечный кадр" if prev_kind == "end frame" else "кадр"
+            ranked.append((1, prev_frame, f"план {cont['idx']}: {what} (только комната)",
+                           f"{prev_kind} of the earlier shot {cont['idx']} (room reference only)"))
+            parts.append(f"A low-priority reference is the {prev_kind} of the earlier shot {cont['idx']}: use it only "
+                         "for the room, light and colour; compose this new shot fresh from the character sheets, the "
+                         "background plate and the blocking.")
+        elif prev_frame is not None and adjacent:
             what = "конечный кадр" if prev_kind == "end frame" else "кадр"
             ranked.append((-1, prev_frame, f"план {cont['idx']}: {what}",
                            f"{prev_kind} of the previous shot {cont['idx']} (continuity)"))
@@ -520,17 +606,28 @@ def _frame_request(store: Any, job: dict, st: str, neg: str) -> tuple[str, list[
         if not c:
             continue
         names.append(c["name"])
-        text = _identity(c)
+        entry = row.get(c["slug"]) if v2 else None
+        # v2: одна и та же строка таблицы непрерывности (внешность + одежда с плана, где объявлена) везде.
+        text = C.character_line(entry) if entry else _identity(c)
         look = next((l for l in c["looks"] if l["slug"] == member.get("look")), None)
         for sheet, label, role in (("turnaround", "разворот", "turnaround model sheet"),
                                    ("expressions", "эмоции", "expression sheet")):
-            p = _asset_path(store, V.selected_ref(store, project_id, "character", c["id"], sheet))
+            if v2 and sheet == "turnaround":
+                from app.aivideo_turnsheet import SHEET_KIND, canon_sheet
+
+                canon = canon_sheet(store, project_id, int(c["id"]))
+                if canon and canon["kind"] == SHEET_KIND:
+                    label, role = "лист из поворота", "character sheet from a turn (5 angles + face)"
+                p = _asset_path(store, canon)
+            else:
+                p = _asset_path(store, V.selected_ref(store, project_id, "character", c["id"], sheet))
             if p:
                 ranked.append((0, p, f"{c['slug']}: {label}", f"{c['name']} — {role}"))
             else:
                 missing.append(f"{c['slug']}: {label}")
         if look:
-            text += f"; outfit/state: {look['outfit_text']}"
+            if not entry:
+                text += f"; outfit/state: {look['outfit_text']}"
             lp = _asset_path(store, V.selected_ref(store, project_id, "look", look["id"], "look"))
             if lp:
                 ranked.append((0, lp, f"{c['slug']}: облик {look['slug']}", f"{c['name']} — outfit «{look['name']}»"))
@@ -543,6 +640,10 @@ def _frame_request(store: Any, job: dict, st: str, neg: str) -> tuple[str, list[
         if member.get("action"):
             text += f"; doing: {member['action']}"
         parts.append(text + f". Exactly one {c['name']} in the frame.")
+    if v2:  # стороны от камеры и правило 180° (блокинг словами)
+        slugs = {m["id"]: (V.character_by_slug(store, project_id, m["id"]) or {}).get("name") or m["id"]
+                 for m in shot["cast"]}
+        parts += C.blocking_notes(slugs, shots, n, which)
     for p in _style_paths(store, project_id, 1):
         ranked.append((3, p, "стиль", "style reference"))
     ranked.sort(key=lambda r: r[0])  # устойчиво: порядок персонажей в кадре сохраняется
@@ -573,9 +674,14 @@ def _frame_request(store: Any, job: dict, st: str, neg: str) -> tuple[str, list[
     if shot["image_prompt"] and which == "start":
         parts.append(shot["image_prompt"])
     count = len(names)
-    parts.append(f"Exactly {count} character{'s' if count != 1 else ''} in frame, no extra people. "
-                 if count else "No people in frame. ")
-    parts.append(PHYSICS + " " + NO_TEXT + neg)
+    if v2:  # утвердительно: что ЕСТЬ в кадре (отрицания модель рисует)
+        parts.append(f"Exactly {count} character{'s' if count != 1 else ''} in frame. " if count else
+                     "The frame shows only the place itself. ")
+        parts.append(C.PHYSICS_V2 + " " + C.CLEAN_SURFACES + neg)
+    else:
+        parts.append(f"Exactly {count} character{'s' if count != 1 else ''} in frame, no extra people. "
+                     if count else "No people in frame. ")
+        parts.append(PHYSICS + " " + NO_TEXT + neg)
     caption = [*caption, *(names or ["без персонажей"]), *([loc["name"]] if loc else [])]
     return " ".join(parts), [r[1] for r in chosen], caption, {"roles": [r[2] for r in chosen], "missing": missing,
                                                               "blocking": blocking_info}
@@ -705,6 +811,13 @@ def build_video_prompt(store: Any, job: dict, shot: dict | None = None, mode: st
     данному конечному кадру), звук без речи. Негатив — отдельно (``VIDEO_NEGATIVE``: полем или
     блоком «Avoid» в ``video_params``)."""
     shot = shot or V.get_shot(store, int(job["target_id"]))
+    from app.aivideo_options import prompt_version
+
+    if prompt_version(job) >= 2:
+        # v2: общее неизменное описание отдельно, событие части — только своё (app/aivideo_continuity.py).
+        from app.aivideo_continuity import video_prompt_parts
+
+        return video_prompt_parts(store, job, shot, mode, anchor=bool(job.get("_anchor")))["prompt"]
     project_id = int(job["project_id"])
     style = V.get_style(store, project_id)
     _prev, nxt = _neighbors(store, shot)
@@ -783,8 +896,9 @@ def _video_takes_refs(model: str) -> bool:
     return bool(caps.get("ref_images")) and not caps.get("exclusive", True)
 
 
-def _cast_sheets(store: Any, project_id: int, shot: dict, limit: int = 8) -> list[Path]:
-    """Листы (разворот, эмоции) персонажей плана — для моделей, что берут их вместе с кадрами."""
+def _cast_sheets(store: Any, project_id: int, shot: dict, limit: int = 8, v2: bool = False) -> list[Path]:
+    """Листы (разворот, эмоции) персонажей плана — для моделей, что берут их вместе с кадрами. ``v2`` — вместо
+    разворота лист из поворота, если он есть."""
     out: list[Path] = []
     if limit <= 0:
         return out
@@ -793,7 +907,12 @@ def _cast_sheets(store: Any, project_id: int, shot: dict, limit: int = 8) -> lis
         if not c:
             continue
         for sheet in ("turnaround", "expressions"):
-            p = _asset_path(store, V.selected_ref(store, project_id, "character", c["id"], sheet))
+            if v2 and sheet == "turnaround":
+                from app.aivideo_turnsheet import canon_sheet
+
+                p = _asset_path(store, canon_sheet(store, project_id, int(c["id"])))
+            else:
+                p = _asset_path(store, V.selected_ref(store, project_id, "character", c["id"], sheet))
             if p and p not in out:
                 out.append(p)
     return out[:limit]

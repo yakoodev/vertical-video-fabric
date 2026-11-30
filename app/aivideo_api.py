@@ -215,6 +215,26 @@ def build_aivideo_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRout
     def api_check_video(ref_id: int, _auth: auth_dep) -> dict:
         return call(G.check_video, ref_id)
 
+    # --- против артефактов (docs/research/freevideo-pipeline.md) ------------- #
+
+    @router.patch("/api/projects/{project_id}/ai-video/antiartifact", summary="Настройки против артефактов")
+    def api_antiartifact(project_id: int, _auth: auth_dep, payload: dict = Body(...)) -> dict:
+        from app.aivideo_options import update_options
+
+        return call(update_options, project_id, payload)
+
+    @router.post("/api/ai-video/refs/{ref_id}/take-check", summary="Локальная проверка дубля (без нейросетей)")
+    def api_take_check(ref_id: int, _auth: auth_dep) -> dict:
+        from app.aivideo_takecheck import check_ref
+
+        return call(check_ref, ref_id)
+
+    @router.post("/api/ai-video/shots/{shot_id}/reshoot", summary="Переснять план (+ зависимые) — карточка")
+    def api_reshoot(shot_id: int, _auth: auth_dep) -> dict:
+        from app.aivideo_takes import reshoot
+
+        return call(reshoot, shot_id, "ui")
+
     # --- блокинг (3D-макет плана, 0 ₽) ------------------------------------- #
 
     @router.get("/api/ai-video/shots/{shot_id}/blocking", summary="Блокинг плана: раскладка, сцены, скриншоты")

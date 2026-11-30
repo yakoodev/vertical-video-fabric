@@ -53,8 +53,9 @@ _SHOT_SCHEMA = _obj({
     "end_state": {**_STATE_SCHEMA, "description": "состояние на КОНЕЦ плана — результат его ОДНОГО действия (рисуется "
                                                   "конечным кадром); у продолжения следующий state = этот"},
     "continues_from_prev": {"type": "boolean",
-                            "description": "та же сцена без скачка: старт плана = конечный кадр прошлого плана "
-                                           "(один общий кадр, 0 ₽); по умолчанию да в той же локации"},
+                            "description": "непрерывное действие без скачка: старт плана = конечный кадр прошлого "
+                                           "плана (один общий кадр, 0 ₽); по умолчанию нет — склейка, новый план "
+                                           "рисуется свежим кадром из листа персонажа и плиты"},
     "video_in": {"type": "number", "description": "сборка: с какой секунды видео плана брать"},
     "video_out": {"type": "number", "description": "сборка: до какой секунды видео плана"},
     "lipsync": {"type": "boolean"},
@@ -255,6 +256,31 @@ def h_check_video(ctx: ToolContext, args: dict) -> dict:
     return _call(G.check_video, ctx.store, int(args["ref_id"]))
 
 
+def h_take_check(ctx: ToolContext, args: dict) -> dict:
+    from app.aivideo_takecheck import check_ref
+
+    if not args.get("ref_id"):
+        raise ToolError("нужен ref_id видео плана (aiv_get_script → videos)")
+    return _call(check_ref, ctx.store, int(args["ref_id"]))
+
+
+def h_reshoot(ctx: ToolContext, args: dict) -> dict:
+    from app.aivideo_takes import reshoot
+
+    if not args.get("shot_id"):
+        raise ToolError("нужен shot_id плана")
+    return _call(reshoot, ctx.store, int(args["shot_id"]), "agent")
+
+
+def h_antiartifact(ctx: ToolContext, args: dict) -> dict:
+    from app.aivideo_options import get_options, update_options
+
+    patch = {k: v for k, v in args.items() if k != "project_id"}
+    if not patch:
+        return {"ok": True, "options": get_options(ctx.store, _pid(args))}
+    return {"ok": True, "options": _call(update_options, ctx.store, _pid(args), patch)}
+
+
 def h_block_shot(ctx: ToolContext, args: dict) -> dict:
     """Блокинг плана: посмотреть, задать свою раскладку/сцену, пересоздать (Gemini/по state), отрисовать."""
     from app import aivideo_blocking as B
@@ -437,7 +463,7 @@ def tools() -> list[Tool]:
              "blocked); items — только эти; regenerate — новые версии. Ответ: что, сколько ₽ (замеры: "
              "seedance-2-fast 720p 22.275 ₽/с, grok 3.0375 ₽/с, nano-banana 2K 4.5 ₽; видео без замера ×1.25, "
              "картинки ×2 к прайсу), modes, потолки, problems, continuity, video_qa. / Estimate a stage.",
-             _obj({**_PID, "stage": {"type": "string", "enum": list(G.STAGES)}, "script_id": {"type": "integer"},
+             _obj({**_PID, "stage": {"type": "string", "enum": [*G.STAGES, "sheets"]}, "script_id": {"type": "integer"},
                    "items": _ITEMS, "regenerate": {"type": "boolean"}}, ["project_id", "stage"]),
              h_estimate, scope="project"),
         Tool("aiv_request_approval", "Прошу одобрить этап",
@@ -447,7 +473,7 @@ def tools() -> list[Tool]:
              "отказ. stage video сначала бесплатно проверяет склейки (Gemini) — несоответствия уходят в "
              "карточку; лучше перерисуй эти кадры ДО видео. Сам не одобряй и не обходи. "
              "/ Request owner approval for a paid stage.",
-             _obj({**_PID, "stage": {"type": "string", "enum": list(G.STAGES)}, "script_id": {"type": "integer"},
+             _obj({**_PID, "stage": {"type": "string", "enum": [*G.STAGES, "sheets"]}, "script_id": {"type": "integer"},
                    "items": _ITEMS, "regenerate": {"type": "boolean"}, "note": {"type": "string"}},
                   ["project_id", "stage"]),
              h_request, mutating=True, scope="project"),
@@ -504,6 +530,29 @@ def tools() -> list[Tool]:
              "shot:ID:shot_video (своя карточка, решает владелец). Платные видео проверяются сами. "
              "/ Check a generated shot video.",
              _obj({"ref_id": {"type": "integer"}}, ["ref_id"]), h_check_video, scope="project"),
+        Tool("aiv_take_check", "Проверяю дубль без нейросетей",
+             "Локальная проверка видео плана (бесплатно, ffmpeg + numpy, без сети): чёрные кадры, застывание дольше "
+             "1.5 с, замер в конце (срезать хвост), битый кадр у края (срезать 1 кадр), лишние склейки, первый кадр "
+             "не как заданный старт. Строки ✗ / ! / ✓, подсказка обрезки, оценка для выбора дублей. Платные видео "
+             "проверяются сами. / Local take check (free).",
+             _obj({"ref_id": {"type": "integer"}}, ["ref_id"]), h_take_check, scope="project"),
+        Tool("aiv_reshoot", "Прошу переснять план",
+             "Переснять видео плана новым дублем с заметкой прошлой оценки (что исправить) — вместе с зависимыми "
+             "продолжениями (их старт — хвост этого видео). Обычная карточка этапа video владельцу (оценка, "
+             "потолки, «Разрешить»); провайдер none — сразу, 0 ₽. / Re-shoot a shot (owner approval).",
+             _obj({"shot_id": {"type": "integer"}}, ["shot_id"]), h_reshoot, mutating=True, scope="project"),
+        Tool("aiv_antiartifact", "Настройки против артефактов",
+             "Без полей — показать; с полями — сохранить (бесплатно, ничего не перегенерирует): tail_cut_sec (0.7 — "
+             "старт продолжения за столько секунд до конца видео прошлого плана, хвост срезается в сборке; 0 — "
+             "последний кадр), takes (1–3 дубля видео плана, советую 2) и takes_mode (fixed — N дублей; rescue — "
+             "второй, только если первый ниже take_threshold, по умолчанию 7), film_anchor (первый кадр сцены — "
+             "якорь продолжений), cut_by_default (новый план — склейка со свежим кадром), face_min_px (60). Деньги "
+             "за дубли — в оценке и карточке этапа video. / Anti-artifact options.",
+             _obj({**_PID, "tail_cut_sec": {"type": "number"}, "takes": {"type": "integer"},
+                   "takes_mode": {"type": "string", "enum": ["fixed", "rescue"]},
+                   "take_threshold": {"type": "number"}, "film_anchor": {"type": "boolean"},
+                   "cut_by_default": {"type": "boolean"}, "face_min_px": {"type": "integer"}}, ["project_id"]),
+             h_antiartifact, mutating=True, scope="project"),
         Tool("aiv_block_shot", "Блокинг плана",
              "3D-блокинг (бесплатно, наш движок сцен): подробный макет — комната локации со всеми вещами из её "
              "описания/плиты (одна раскладка на локацию, layout в ответе), манекены персонажей в реальном росте "
