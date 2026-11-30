@@ -6,7 +6,11 @@
 * ``ok`` — вход есть;
 * ``needs_reauth`` — площадка выкинула (нет ``sessionid`` / переадресация на вход у TikTok, ответ YouTube без входа);
 * ``captcha`` — площадка просит проверку (капча, «подтвердите, что это вы»): не решаем, только сообщаем;
-* ``error`` — заход не удался (прокси, сеть, браузер): о входе ничего не известно, прежнее состояние не трогаем.
+* ``error`` — заход не удался (прокси, сеть, браузер): о входе ничего не известно, прежнее состояние не трогаем;
+* ``suspect`` — проверка YouTube один раз ответила «без входа» (``record_negative``): ни сообщения, ни паузы, только
+  перепроверка через ``CONFIRM_MINUTES``. ``needs_reauth`` — когда и она без входа. 30.11 «для скачивания» одна
+  проверка (повторы cookie в банке — Google видел «без входа») сразу записала «вылетел», поставила паузу и написала
+  владельцу, а yt-dlp тем временем качал с этими же cookie.
 
 YouTube по cookie: «вылетел» ставит на паузу запланированные публикации аккаунта (``app/publish_hold.py``), а
 сообщение просит снять новые куки в приватном окне.
@@ -19,12 +23,16 @@ YouTube по cookie: «вылетел» ставит на паузу запла�
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta
 from typing import Any, Callable
 
 log = logging.getLogger(__name__)
 
-STATES = ("ok", "needs_reauth", "captcha", "error")
+STATES = ("ok", "needs_reauth", "captcha", "error", "suspect")
 INCIDENTS = ("needs_reauth", "captcha")
+# Перепроверка отрицательного ответа: «вылетел» — только если и она, не раньше чем через столько минут, без входа.
+CONFIRM_MINUTES = 5.0
+TIME_FMT = "%Y-%m-%d %H:%M:%S"
 PLATFORM_LABELS = {"tiktok": "TikTok", "youtube": "YouTube", "instagram": "Instagram"}
 REASON_MAX = 300
 
@@ -35,7 +43,11 @@ def transition(prev_state: str, alerted: str, new_state: str) -> dict:
         raise ValueError(f"unknown session state: {new_state}")
     if new_state == "error":
         # Сбой захода — не новость о входе: прежнее состояние остаётся, тишина.
-        keep = prev_state if prev_state in ("needs_reauth", "captcha") else "error"
+        keep = prev_state if prev_state in ("needs_reauth", "captcha", "suspect") else "error"
+        return {"state": keep, "alerted": alerted, "send": False}
+    if new_state == "suspect":
+        # Один отрицательный ответ — ещё не случай: тишина, ждём перепроверки. Уже «вылетел» — так и остаётся.
+        keep = prev_state if prev_state in ("needs_reauth", "captcha") else "suspect"
         return {"state": keep, "alerted": alerted, "send": False}
     if new_state == "ok":
         return {"state": "ok", "alerted": "", "send": False}
@@ -81,10 +93,13 @@ def record(store: Any, account_id: int, state: str, reason: str = "", source: st
         if not sent:
             alerted = row["session_alerted"] or ""  # не ушло — попробуем при следующей проверке
     # Последний удачный вход — для экрана здоровья сессии (app/account_session.py).
-    ok_at = ", session_ok_at = CURRENT_TIMESTAMP" if state == "ok" else ""
+    extra = ", session_ok_at = CURRENT_TIMESTAMP" if state == "ok" else ""
+    if state != "error" and step["state"] != "suspect":
+        # Ответ о входе есть (жив / вылетел / капча) — подозрение снято. Ставит его record_negative.
+        extra += ", session_suspect_at = NULL"
     store.db.execute(
         "UPDATE accounts SET session_state = ?, session_reason = ?, session_checked_at = CURRENT_TIMESTAMP, "
-        f"session_alerted = ?{ok_at} WHERE id = ?",
+        f"session_alerted = ?{extra} WHERE id = ?",
         (step["state"], str(reason or "")[:REASON_MAX], alerted, int(account_id)))
     if step["state"] != (row["session_state"] or ""):
         log.info("account session: account=%s %s -> %s (%s)%s", account_id, row["session_state"] or "-",
@@ -98,3 +113,37 @@ def record(store: Any, account_id: int, state: str, reason: str = "", source: st
         except Exception as exc:  # noqa: BLE001 - пауза — забота, не повод сорвать запись состояния
             log.warning("publish hold failed: account=%s %s", account_id, type(exc).__name__)
     return {"state": step["state"], "sent": sent}
+
+
+def _parse(text: Any) -> datetime | None:
+    try:
+        return datetime.strptime(str(text or "").strip().replace("T", " ")[:19], TIME_FMT)
+    except ValueError:
+        return None
+
+
+def record_negative(store: Any, account_id: int, reason: str = "", source: str = "",
+                    sender: Callable[[Any, str], bool] | None = None, at: datetime | None = None,
+                    confirm_minutes: float = CONFIRM_MINUTES) -> dict:
+    """Проверка сказала «без входа». Первый раз — ``suspect`` (тишина, без паузы автопоста); перепроверка не раньше
+    чем через ``confirm_minutes`` после первого ответа и снова без входа — ``needs_reauth`` (сообщение, пауза).
+    Удачная проверка между ними (``record(..., "ok")``) снимает подозрение. ``at`` — наивное UTC (тесты).
+    Вернуть ``{"state", "sent", "confirmed"}``."""
+    row = store.db.query_one(
+        "SELECT session_state, session_suspect_at FROM accounts WHERE id = ? AND deleted_at IS NULL", (int(account_id),))
+    if not row:
+        return {"state": "", "sent": False, "confirmed": False}
+    prev = row["session_state"] or ""
+    since = _parse(row["session_suspect_at"])
+    moment = at or datetime.utcnow()
+    if prev == "needs_reauth" or (prev == "suspect" and since is not None
+                                  and moment - since >= timedelta(minutes=confirm_minutes)):
+        text = reason if prev == "needs_reauth" else f"{reason} (подтвердила перепроверка)"
+        out = record(store, account_id, "needs_reauth", text, source=source, sender=sender)
+    else:
+        out = record(store, account_id, "suspect", f"{reason} — перепроверка через {confirm_minutes:g} мин",
+                     source=source, sender=sender)
+        if out.get("state") == "suspect":
+            store.db.execute("UPDATE accounts SET session_suspect_at = ? WHERE id = ? AND session_suspect_at IS NULL",
+                             (moment.strftime(TIME_FMT), int(account_id)))
+    return {**out, "confirmed": out.get("state") == "needs_reauth"}

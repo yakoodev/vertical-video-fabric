@@ -25,8 +25,11 @@ YouTube — БЕЗ браузера: youtubei.js с теми же cookie и пр
 accounts.google.com: настоящая страница YouTube сверяет вход с Google и сама стирает вход youtube.com (11.11
 браузер так записал «vtubika» в «вылетел» — ложно, загрузки шли), а Google видит браузер, теряющий вход. Вход —
 по ответу: шапка меню аккаунта (``activeAccountHeaderRenderer``) / ``yt_li``; ответ без входа или отказ 401 —
-``needs_reauth``; ответ без признаков — сбой проверки (``error``), не «вылетел». С ``list_channels`` (проверка после
-продления входа Google, ``app/google_rotation.py``) пустой список каналов у входа — тоже ``needs_reauth``. Короткую
+отрицательный ответ: первый — ``suspect`` и перепроверка через ~5 минут, ``needs_reauth`` — только если и она без
+входа (``session_health.record_negative``); ответ без признаков — сбой проверки (``error``), не «вылетел». С
+``list_channels`` (проверка после продления входа Google, ``app/google_rotation.py``) пустой список каналов у входа —
+тоже отрицательный ответ, но только если канал должен быть (задан у аккаунта или виден в шапке меню): у аккаунта
+«для скачивания» канала YouTube может не быть вовсе. Короткую
 часть входа Google (``__Secure-*PSIDTS``) раз в ~10 минут продлевает ``app/google_rotation.py`` HTTP-запросом, без
 браузера: для него в банке аккаунта хранятся и cookie google.com.
 
@@ -209,11 +212,11 @@ def needs_fresh_visit(row: dict, cfg: dict, at: datetime, has_own_proxy: bool) -
     return last is None or at - last > timedelta(hours=hours)
 
 
-def classify(platform: str, data: dict) -> tuple[str, str]:
+def classify(platform: str, data: dict, expect_channel: bool = False) -> tuple[str, str]:
     """Итог захода → (состояние входа, причина). ``data`` — ответ ``node/session-keepalive.cjs`` (TikTok) или
-    ``node/youtube-session.mjs`` (YouTube)."""
+    ``node/youtube-session.mjs`` (YouTube). ``expect_channel`` — у аккаунта YouTube задан канал."""
     if platform == "youtube":
-        return classify_youtube(data)
+        return classify_youtube(data, expect_channel)
     signals = data.get("signals") if isinstance(data.get("signals"), dict) else {}
     cookies = data.get("cookies") if isinstance(data.get("cookies"), list) else []
     url = str(data.get("url") or "").lower()
@@ -230,7 +233,7 @@ def classify(platform: str, data: dict) -> tuple[str, str]:
     return "error", f"площадка {platform} без браузера"
 
 
-def classify_youtube(data: dict) -> tuple[str, str]:
+def classify_youtube(data: dict, expect_channel: bool = False) -> tuple[str, str]:
     """Ответ youtubei.js (``node/youtube-session.mjs``) → (состояние входа, причина). Отказ «войдите» (401 и т. п.)
     — по тем же признакам, что у загрузки (``app/providers/youtube.py``); прочий сбой — ``error``, вход не трогаем."""
     from app.providers.youtube import _classify_youtube_error, _safe_error
@@ -245,7 +248,11 @@ def classify_youtube(data: dict) -> tuple[str, str]:
     channels = data.get("channels")
     if logged_in is True and isinstance(channels, dict) and channels.get("count") == 0:
         # 12–16.11: меню отвечало, а каналов у входа — ни одного; загрузка падала «канал не найден у этого входа».
-        return "needs_reauth", "у входа YouTube не видно ни одного канала — вход умер"
+        # Но только если канал должен быть: задан у аккаунта или виден в шапке меню. Аккаунт «для скачивания»
+        # без канала YouTube (шапка без UC…) — живой вход, yt-dlp канал не нужен.
+        if expect_channel or data.get("menuChannel") is True:
+            return "needs_reauth", "у входа YouTube не видно ни одного канала — вход умер"
+        return "ok", ""
     if logged_in is True:
         return "ok", ""
     if logged_in is False:
@@ -496,7 +503,8 @@ def visit(store: Any, account_id: int, *, why: str = "schedule", quick: bool = F
         _visit_lock.release()
     at = now()
     names: list[str] = []
-    state, reason = ("error", error) if error else classify(platform, data)
+    expect_channel = bool((row.get("handle") or "").strip())
+    state, reason = ("error", error) if error else classify(platform, data, expect_channel)
     # Сбой захода / проверки — повтор через час; прошлый удачный заход (keepalive_at) не трогаем.
     failed = state == "error"
     next_at = at + timedelta(hours=ERROR_RETRY_HOURS) if failed else next_visit(at, float(cfg["interval_hours"]), rng)
@@ -510,7 +518,15 @@ def visit(store: Any, account_id: int, *, why: str = "schedule", quick: bool = F
         # YouTube — как загрузка: и при сбое запроса (Google мог уже сменить __Secure-*PSIDTS), но не из ответа
         # без входа.
         names = C.save_rotated(store, int(account_id), platform, stored, _youtube_fresh(data), source=source)
-    health = session_health.record(store, int(account_id), state, reason, source=source)
+    if platform == "youtube" and state == "needs_reauth":
+        # Один ответ «без входа» — ещё не «вылетел» (30.11: ложное по повторам cookie): suspect и перепроверка через
+        # несколько минут; «вылетел» (сообщение, пауза автопоста) — только если и она без входа.
+        health = session_health.record_negative(store, int(account_id), reason, source=source, at=at)
+        state = health["state"] or state
+        if state == "suspect":
+            next_at = at + timedelta(minutes=session_health.CONFIRM_MINUTES * rng.uniform(1.0, 1.4))
+    else:
+        health = session_health.record(store, int(account_id), state, reason, source=source)
     if failed:
         store.db.execute("UPDATE accounts SET keepalive_next_at = ? WHERE id = ?", (_fmt(next_at), int(account_id)))
     else:

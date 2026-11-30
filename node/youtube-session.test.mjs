@@ -67,6 +67,7 @@ test('logged in: the account menu header, rotated cookies come back, nothing but
   assert.equal(result.ok, true);
   assert.equal(result.loggedIn, true);
   assert.equal(result.signal, 'menu');
+  assert.equal(result.menuChannel, true);
   assert.equal(result.channel, null);
   assert.deepEqual(result.refreshedCookies, { '__Secure-1PSIDTS': 'new' });
   assert.deepEqual(calls, ['/account/account_menu']);
@@ -81,8 +82,8 @@ test('logged out: no header and yt_li=0', async () => {
 });
 
 test('no signals at all — unknown, not «logged out»', () => {
-  assert.deepEqual(loginFromMenu({}), { loggedIn: null, signal: '' });
-  assert.deepEqual(loginFromMenu(tracking('logged_in', '1')), { loggedIn: true, signal: 'logged_in' });
+  assert.deepEqual(loginFromMenu({}), { loggedIn: null, signal: '', menuChannel: null });
+  assert.deepEqual(loginFromMenu(tracking('logged_in', '1')), { loggedIn: true, signal: 'logged_in', menuChannel: null });
   assert.deepEqual(trackingFlags(tracking('yt_li', '1')), { yt_li: '1' });
 });
 
@@ -137,4 +138,13 @@ test('listChannels: the first login did not answer — unknown, not «no channel
   const result = await check({ cookie: 'SID=1', listChannels: true }, { createClient: broken.factory });
   assert.equal(result.loggedIn, true);
   assert.equal(result.channels, null);
+});
+
+test('login without a YouTube channel (download account): header without UC…, menuChannel=false', async () => {
+  // 30.11, «для скачивания»: у аккаунта Google нет канала — шапка меню есть, ссылки на канал нет.
+  const { factory } = fakeClient({ menuData: menu('Yakoo', '', '') });
+  const result = await check({ cookie: 'SID=1', listChannels: true }, { createClient: factory });
+  assert.equal(result.loggedIn, true);
+  assert.equal(result.signal, 'menu');
+  assert.equal(result.menuChannel, false);
 });
