@@ -4,7 +4,7 @@
  * выбранного на дорожке «Камера».
  */
 import { useState } from "react";
-import { DEFAULT_FOV, EASING_LABELS, EASING_NAMES, type CameraKey } from "@/motion";
+import { DEFAULT_FOV, EASING_LABELS, EASING_NAMES, SHOT_LABELS, SHOT_MOVE_SEC, SHOT_PUSH, SHOT_SIZES, shotFill, type CameraKey, type ShotSize } from "@/motion";
 import { motionApi } from "@/api/motion";
 
 type Props = {
@@ -213,6 +213,9 @@ export function CameraPanel({ camera, selectedIndex, now, clipDuration, onChange
       {key ? (
         <div className="cam-key">
           <div className="li-cap">Ключ на {key.t.toFixed(2)} с</div>
+          {key.frameOn ? <ShotKeyFields shotKey={key} patch={patch} /> : null}
+          {key.frameOn ? null : (
+          <>
           <label className="field range">
             <span>Зум · {(key.zoom ?? 1).toFixed(2)}×</span>
             <input type="range" min={100} max={250} value={Math.round((key.zoom ?? 1) * 100)} onChange={(e) => patch({ zoom: Number(e.target.value) / 100 })} />
@@ -234,6 +237,8 @@ export function CameraPanel({ camera, selectedIndex, now, clipDuration, onChange
             <span>{key.anchor === "in_place" ? "Точка" : "Центр"} по Y · {Math.round((key.y ?? 0.5) * 100)}%</span>
             <input type="range" min={0} max={100} value={Math.round((key.y ?? 0.5) * 100)} onChange={(e) => patch({ y: Number(e.target.value) / 100 })} />
           </label>
+          </>
+          )}
           <label className="field range">
             <span>Тряска · {Math.round((key.shake ?? 0) * 100)}%</span>
             <input type="range" min={0} max={100} value={Math.round((key.shake ?? 0) * 100)} onChange={(e) => patch({ shake: Number(e.target.value) / 100 })} />
@@ -301,6 +306,50 @@ export function CameraPanel({ camera, selectedIndex, now, clipDuration, onChange
       ) : (
         <div className="muted li-note">Ромбы на дорожке «Камера» — ключи наезда. Кликни ромб, чтобы поправить зум и центр.</div>
       )}
+    </div>
+  );
+}
+
+/** Ключ-план по слою (frameOn, motion/shots.ts): зум и центр считает движок по рамке слоя — правятся крупность и темп. */
+function ShotKeyFields({ shotKey, patch }: { shotKey: CameraKey; patch: (p: Partial<CameraKey>) => void }) {
+  const move = shotKey.move ?? SHOT_MOVE_SEC;
+  const push = shotKey.push ?? SHOT_PUSH;
+  return (
+    <div className="cam-shot">
+      <div className="muted li-note">
+        План на слой «{shotKey.frameOn}»: зум и центр — по его рамке, край фона в кадр не попадает.
+      </div>
+      <label>
+        <span className="li-cap">Крупность · {Math.round(shotFill(shotKey) * 100)}% кадра</span>
+        <select
+          className="input"
+          value={shotKey.fill !== undefined ? "" : shotKey.shot ?? "medium"}
+          onChange={(e) => patch({ shot: (e.target.value || "medium") as ShotSize, fill: undefined })}
+        >
+          {shotKey.fill !== undefined ? <option value="">Своя доля</option> : null}
+          {SHOT_SIZES.map((s) => (
+            <option key={s} value={s}>
+              {SHOT_LABELS[s]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field range" title="Смена плана: переезд камеры (0 — склейка)">
+        <span>Переезд · {move.toFixed(2)} с</span>
+        <input type="range" min={0} max={150} step={5} value={Math.round(move * 100)} onChange={(e) => patch({ move: Number(e.target.value) / 100 })} />
+      </label>
+      <label className="field range" title="Медленный наезд внутри плана, до следующего ключа">
+        <span>Наезд за план · ×{push.toFixed(2)}</span>
+        <input type="range" min={100} max={115} value={Math.round(push * 100)} onChange={(e) => patch({ push: Number(e.target.value) / 100 })} />
+      </label>
+      <label className="switch li-switch" title="Тексты, что начинаются на переезде, входят после прибытия камеры">
+        <input type="checkbox" checked={Boolean(shotKey.textAfterArrival)} onChange={(e) => patch({ textAfterArrival: e.target.checked || undefined })} />
+        <span className="switch-track" />
+        <span>Тексты после прибытия</span>
+      </label>
+      <button type="button" className="btn ghost sm" onClick={() => patch({ frameOn: undefined, shot: undefined, fill: undefined, move: undefined, push: undefined, textAfterArrival: undefined, texts: undefined })}>
+        Сделать обычным ключом
+      </button>
     </div>
   );
 }

@@ -202,7 +202,10 @@ in/out: {', '.join(enums['anims'])} (typewriter/words/rise — только text
   по одной (имя, ник, бренд; до ~16 букв). В ОДНОМ РОЛИКЕ ОДИН И ТОТ ЖЕ ВХОД НЕ ПОВТОРЯЙ — у каждого заметного титра
   свой (lint_clip entrances предупредит). Ничего не выращивай из нуля (pop, spin, words — масштаб с 0): лучше въезд от края или
   «оседание» из чуть крупнее
-loop: {', '.join(enums['loops'])} (glitch — редкие сбои, wave — буквы волной: только text)
+loop: {', '.join(enums['loops'])} (glitch — редкие сбои, wave — буквы волной: только text; drift — «живой» дрейф
+  ассета ±22–28 px, ±1.5°, рост 1 → 1.06 за слой, фазы от id — пачкой: idle_drift)
+План камеры по слою: frame_shots [{{at, target, shot wide|medium|close|extreme_close или fill}}] — переезд 0.75 с,
+  медленный наезд ×1.06 внутри плана, край мира в кадр не попадает; text_after_arrival — тексты входят после прибытия
 react {{source voice|music|mix, prop scale|glow|opacity|y|shake, band full|bass|mid|high, amount 0..3, smooth 0..1, color?}} у любого
   слоя — дышит громкостью клипа (огибающую считает сервис; music — фоновый трек клипа). band — полоса частот: bass
   (20–150 Гц) — пульс под бочку и бас (логотип, плашка «качает» в долю, а не от вокала), mid — голос и гитары, high —
@@ -290,7 +293,7 @@ props по типу:
          заставка во весь кадр (≤ 3 с). Фон под плашками: fx kind backdrop (size — размытие 22, intensity — затемнение 0.45)
          на track ниже карточки — кадр размыт, субтитры резкие
   transition (перетекающий переход, сам не рисуется — ставь инструментом flow_transition): kind reveal_from|zoom_through|
-         shared_element|push_slide, from [id слоёв A], to [id слоёв B] (пусто — по времени), target, match, ease, shape,
+         shared_element|push_slide|push_through|shift, from [id слоёв A], to [id слоёв B] (пусто — по времени), target, match, ease, shape,
          w, h, radius, feather, depth, edge, edgeWidth, fill, direction, dip; start..end слоя — отрезок перехода
   progress: w, h, value 0..1, track, fill (цвет или [c1,c2]), radius, label, font, labelColor
   chart: kind {'|'.join(enums['charts'])}, data [{{label,value,color?}}] ≤12, w, h, palette, font, labelColor, showValues, title

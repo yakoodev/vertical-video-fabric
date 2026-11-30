@@ -8,7 +8,12 @@
   вырастает внутри него из миниатюры до полного кадра;
 * ``shared_element`` — элемент есть в обеих сценах: он едет и меняет размер, скругление и цвет из
   состояния A в состояние B, а остальное A уходит, B приходит вокруг;
-* ``push_slide`` — A и B одной лентой: A уезжает, B въезжает встык с лёгким отъездом камеры.
+* ``push_slide`` — A и B одной лентой: A уезжает, B въезжает встык с лёгким отъездом камеры;
+* ``push_through`` — «пролёт сквозь»: камера влетает в A (1 → 1.5, power2.in, 0.5 с), на пике скорости склейка,
+  B садится с 1.5 в 1.0 (power3.out, 0.95 с);
+* ``shift`` — «сдвиг»: A уходит на −d·q² за 0.28 с, B приходит с +d·(1 − q)³ за 0.42 с, d = 96/72 px (по
+  горизонтали/вертикали при короткой стороне кадра 1080), короткий наплыв на стыке. Числа обоих — bang-motion
+  (MIT), ``docs/NOTICE-motion.md``.
 
 Слой ничего не рисует сам: на своём отрезке ``start..end`` он собирает слои ``props.from`` (A) и
 ``props.to`` (B) в группы со своей матрицей, маской и прозрачностью (движок —
@@ -23,14 +28,18 @@ from typing import Any
 
 from app.motion_fields import Choice, Color, ListOf, Num, Opt, Text
 
-FLOW_KINDS = ("reveal_from", "zoom_through", "shared_element", "push_slide")
+FLOW_KINDS = ("reveal_from", "zoom_through", "shared_element", "push_slide", "push_through", "shift")
 FLOW_SHAPES = ("circle", "rect")
 FLOW_DIRECTIONS = ("left", "right", "up", "down")
 FLOW_GROUP_MAX = 120
 # Автогруппа (как FLOW_AUTO_SLACK в flow.ts): «кончается на стыке» / «начинается на стыке», с.
 FLOW_AUTO_SLACK = 0.12
 # Длина по умолчанию: раскрытие и пролёт — заметное движение, лента — быстрее.
-FLOW_DEFAULT_SEC = {"reveal_from": 0.7, "zoom_through": 0.8, "shared_element": 0.7, "push_slide": 0.55}
+FLOW_DEFAULT_SEC = {"reveal_from": 0.7, "zoom_through": 0.8, "shared_element": 0.7, "push_slide": 0.55,
+                    # Точные фазы (flow.ts PUSH_THROUGH, SHIFT): 0.5 + 0.95 и 0.28 + 0.42 с.
+                    "push_through": 1.45, "shift": 0.7}
+# Свои кривые по фазам (другая длина — фазы в той же пропорции): props.ease у них не действует.
+FLOW_FIXED_CURVE = ("push_through", "shift")
 # Слои, которые переход не трогает: рисуются как всегда (субтитры, звук, эффекты кадра, чат).
 NEVER_GROUPED = ("captions", "audio", "fx", "transition", "chat")
 
@@ -62,6 +71,18 @@ KIND_ABOUT = {
     "zoom_through": "пролёт камеры сквозь элемент A, B внутри него",
     "shared_element": "общий элемент перетекает из A в B",
     "push_slide": "A и B одной лентой, встык",
+    "push_through": "пролёт сквозь кадр: A влетает, B садится с крупного",
+    "shift": "короткий сдвиг с наплывом",
+}
+
+# Подписи для редактора (как FLOW_KIND_LABELS в flow.ts).
+KIND_LABELS = {
+    "reveal_from": "Раскрытие из элемента",
+    "zoom_through": "Пролёт сквозь элемент",
+    "shared_element": "Общий элемент",
+    "push_slide": "Лента",
+    "push_through": "Пролёт сквозь",
+    "shift": "Сдвиг",
 }
 
 

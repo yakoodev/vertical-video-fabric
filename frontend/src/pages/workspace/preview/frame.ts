@@ -23,6 +23,7 @@ import {
   paintEndScreen,
   paintLayerBlur,
   paintOpaqueBlur,
+  resolveShots,
   sourceStrategy,
   type CameraKey,
   type CaptionWord,
@@ -493,9 +494,13 @@ export type ComposeInput = {
 
 /** Один кадр превью: тот же порядок, что у рендера. */
 export function composeFrame(input: ComposeInput): void {
-  const { cv, ov, video: v, vw, vh, geometry, cur, clipT, fit, fx, motion, chromaKey: key, mirror, scratch } = input;
+  const { cv, ov, video: v, vw, vh, geometry, cur, clipT, fit, fx, chromaKey: key, mirror, scratch } = input;
   const { out, layAll, contain, c, format } = geometry;
   const ctx = cv.getContext("2d");
+  // Планы камеры по слоям (ключи frameOn, motion/shots.ts) — в обычные ключи, как у компоновщика (makePainter).
+  const motion = input.motion
+    ? resolveShots(input.motion, ov?.getContext("2d") ?? ctx, browserEnv(ov?.width ?? cv.width, ov?.height ?? cv.height, format))
+    : input.motion;
   // avatar_full с рамками по отрезкам (layout.cams, секунды исходника) — рамка под курсором, как в рендере.
   const lay = avatarLayoutAt(layAll, cur);
   const { fw, fh, lc, tc } = cropWindow(geometry, fit, fx);

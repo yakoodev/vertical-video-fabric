@@ -20,8 +20,30 @@ from typing import Any
 
 from app import motion_easings as me
 
-CREDIT = ("Правки и эталоны владельца важнее этих правил. Источники: motionmaxxing (Tejas Makwana, Apache-2.0) и motion-video-kit (echris6, MIT) — пересказ и "
-          "отбор, docs/NOTICE-motion.md.")
+CREDIT = ("Правки и эталоны владельца важнее этих правил. Источники: motionmaxxing (Tejas Makwana, Apache-2.0), motion-video-kit (echris6, MIT) "
+          "и bang-motion (MIT; планы камеры, живость, переходы push_through/shift) — пересказ и отбор, docs/NOTICE-motion.md.")
+
+# «Живые» умолчания и числа рига (идеи bang-motion, MIT): данные — для справки агенту и инструмента idle_drift.
+# Полупериод — ход от края до края (синус туда-обратно = 2 полупериода). Дрейф ассета — как DRIFT в animate.ts.
+ALIVE: dict[str, Any] = {
+    "drift": {"amp_px": (22, 28), "half_period_sec": (1.3, 1.8), "rotation_deg": 1.5, "scale_grow": (1.0, 1.06),
+              "min_moving_dense": 10},
+    "character": {"body_deg": 1.1, "body_half_period_sec": 1.7, "head_deg": 1.7, "head_half_period_sec": 2.3,
+                  "blink_every_sec": 3.5, "blink_sec": 0.13, "walk_rate": 8.0, "walk_hip_deg": 15.0,
+                  "walk_shin_deg": 18.0},
+}
+# Камера по планам (как SHOT_* в frontend/src/motion/shots.ts).
+SHOTS: dict[str, Any] = {
+    "fill": {"wide": 0.35, "medium": 0.6, "close": 0.9, "extreme_close": 1.4},
+    "move_sec": (0.6, 0.9), "move_default": 0.75, "move_ease": "inOutCubic (GSAP power2.inOut)",
+    "push": (1.04, 1.08), "push_default": 1.06, "push_ease": "inOutSine (GSAP sine.inOut)",
+}
+# Переходы (как PUSH_THROUGH, SHIFT в frontend/src/motion/flow.ts).
+TRANSITION_NUMBERS: dict[str, Any] = {
+    "push_through": {"in_sec": 0.5, "in_ease": "inCubic (power2.in)", "peak": 1.5, "out_sec": 0.95,
+                     "out_ease": "outQuart (power3.out)"},
+    "shift": {"out_sec": 0.28, "in_sec": 0.42, "dx_px": 96, "dy_px": 72, "fade_sec": 0.12},
+}
 
 
 def _easing() -> str:
@@ -105,8 +127,13 @@ def _transitions() -> str:
   кольцо артефактов вокруг фразы; стопка/веер карточек; складка панели в светящуюся полосу; разбор на слои и сборка;
   регионы исходника отрываются по категориям; стена → один герой; карусель с ярким активным; заливка цветом (раз за
   ролик); плиточное вытеснение (редко); запрос → выбор → подтверждение.
-  В нашем движке: flow_transition (reveal_from, zoom_through, shared_element, push_slide), set_transition на склейках,
-  ключи x/scale + accelExit/softLand для пролётов."""
+  В нашем движке: flow_transition (reveal_from, zoom_through, shared_element, push_slide, push_through, shift),
+  set_transition на склейках, ключи x/scale + accelExit/softLand для пролётов.
+ДВА ГОТОВЫХ С ТОЧНЫМИ ЧИСЛАМИ (flow_transition, кривые свои, ease не нужен):
+  push_through «Пролёт сквозь» — камера влетает в A: 1 → 1.5 разгоном power2.in (куб) за 0.5 с, склейка на пике
+    скорости, B стартует с 1.5 и садится в 1.0 power3.out (4-я степень) за 0.95 с. Смена темы/главы, удар.
+  shift «Сдвиг» — A уходит на −d·q² за 0.28 с, B приходит с +d·(1 − q)³ за 0.42 с, d = 96 px по горизонтали / 72 px
+    по вертикали (кадр 1080), короткий наплыв 0.12 с на стыке. Соседние пункты, шаги одной мысли."""
 
 
 def _never_ship() -> str:
@@ -131,11 +158,54 @@ def _never_ship() -> str:
   наплыв между сценами; «мёртвый» кадр > 3 к; больше 3 одинаковых кадров подряд вне задуманной паузы."""
 
 
+def _alive() -> str:
+    d, c = ALIVE["drift"], ALIVE["character"]
+    return f"""\
+ЖИВОСТЬ (кадр не стоит; числа — полупериод, ход от края до края, синус туда-обратно):
+- Ассеты сцены (картинки, эмодзи, значки, фигуры-декор, плашки-фон): дрейф ±{d['amp_px'][0]}–{d['amp_px'][1]} px за
+  {d['half_period_sec'][0]:g}–{d['half_period_sec'][1]:g} с, поворот ±{d['rotation_deg']:g}°, масштаб {d['scale_grow'][0]:g} → \
+{d['scale_grow'][1]:g} за сцену. Фазы и периоды у всех разные — вместе в ногу ходят только механизмы.
+  Готово: loop {{type: "drift"}} у слоя (amount — размах и рост, speed — частота) или idle_drift пачкой —
+  фазы от id слоя, превью = рендер.
+- Плотная сцена (объяснялка, коллаж, «мир») — ≥ {d['min_moving_dense']} движущихся объектов одновременно (дрейф, цикл,
+  ключи); idle_drift в ответе считает moving и предупредит, если меньше.
+- Не дрейфуют: текст и плашки после посадки (правило «встал — замер»), CTA, субтитры, логотип в покое, UI-экраны.
+- Персонаж в покое: тело качается ±{c['body_deg']:g}° за {c['body_half_period_sec']:g} с, голова ±{c['head_deg']:g}° \
+за {c['head_half_period_sec']:g} с
+  (периоды не кратны — тело и голова не синхронны); моргание каждые ~{c['blink_every_sec']:g} с (не ровным таймером —
+  чуть сбивай интервал) длиной {c['blink_sec']:g} с.
+- Шаг: фаза sin(t·{c['walk_rate']:g}) (t в секундах — цикл ≈ 0.79 с), бедро ±{c['walk_hip_deg']:g}°, голень \
+±{c['walk_shin_deg']:g}° (голень
+  гнётся только назад), ноги в противофазе.
+- Камера тоже живёт: внутри плана медленный наезд ×1.04–1.08 (frame_shots делает сам), без тряски на покое."""
+
+
+def _shots() -> str:
+    f = SHOTS["fill"]
+    return f"""\
+КАМЕРА ПО ПЛАНАМ (frame_shots или ключ камеры frameOn): план = на какой слой и какой крупности.
+- Крупность — доля кадра, которую занимает слой по тесной стороне: общий {f['wide']:g}, средний {f['medium']:g},
+  крупный {f['close']:g}, деталь {f['extreme_close']:g} (больше кадра); свой fill 0.1..2. Зум 1..4, считает движок по рамке
+  слоя в момент прибытия (одинаково в превью и рендере).
+- Два темпа: смена плана — переезд {SHOTS['move_sec'][0]:g}–{SHOTS['move_sec'][1]:g} с ({SHOTS['move_default']:g} по \
+умолчанию) кривой {SHOTS['move_ease']}; между сменами —
+  медленный наезд ×{SHOTS['push'][0]:g}–{SHOTS['push'][1]:g} ({SHOTS['push_default']:g}) за весь план кривой \
+{SHOTS['push_ease']}. move 0 — склейка.
+- Край мира (кадр основы, фон) в кадр не попадает: центр зажат в [0.5/zoom, 1 − 0.5/zoom] — у края слой не в центре.
+- text_after_arrival: титры плана входят после прибытия камеры — текст, въезжающий на переезде, не читается.
+- Камера двигает основу и слои followCamera: сцену-«мир» (фон, ассеты, тексты при объектах) ставь с followCamera, титры
+  поверх — без. План на слой без followCamera наезжает на его место на основе.
+- Чередуй крупность (общий → средний → крупный), не прыгай через два шага без причины; план держи, пока читается
+  его смысл, — не больше одного переезда на такт речи."""
+
+
 TOPICS = {
     "easing": ("12 замеренных кривых, медианы длительностей, умолчания", _easing),
     "rules": ("КОГДА → ДЕЛАЙ — ПОТОМУ ЧТО: 15 правил движения", _rules),
     "pacing": ("темп: такты, склейки, стоп-кадры, концовка, доля кадра, звук", _pacing),
-    "transitions": ("6 правил переходов и 16 механизмов", _transitions),
+    "transitions": ("6 правил переходов, 16 механизмов, push_through и shift с точными числами", _transitions),
+    "alive": ("живость: дрейф ассетов, ≥10 движущихся, покой персонажа, моргание, шаг", _alive),
+    "shots": ("камера по планам: крупность, два темпа, край мира, тексты после прибытия", _shots),
     "never_ship": ("что не сдавать: обвес, вёрстка-слайд, слоганы, ошибки движения", _never_ship),
 }
 
@@ -158,4 +228,4 @@ def pointer_line() -> str:
     """Одна строка в системный промпт: где правила и какие кривые есть."""
     return ("ЗАМЕРЫ ПРОФИ (ease): вход softLand 12к, герой/CTA snapSettle, уход accelExit 13к, проявление cruise 6к, "
             "перемещение glide 10к; медиана движения 10 кадров (0.33 с); перелёт popOver ≤1 на сцену; правила «когда "
-            "что», темп, переходы, «не сдавать» — get_motion_rules(topic)")
+            "что», темп, переходы, живость, планы камеры, «не сдавать» — get_motion_rules(topic)")
