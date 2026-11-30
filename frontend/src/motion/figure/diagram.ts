@@ -124,7 +124,9 @@ export function diagramGeometry(ctx: Ctx2D, p: FigureProps, family: string, inne
       const cross = -crossSpan / 2 + crossStep * (j + 0.5);
       // Ширина блока — по подписи, не шире колонки (lr) / ряда (tb).
       // Подписи на стрелках — блоки уже, чтобы между ними было место для подписи.
-      const maxW = lr ? colStep * (labeled ? 0.62 : 0.78) : crossStep * 0.86;
+      // Круг и ромб тратят углы впустую — им шире (но не во всю колонку).
+      const roomy = node.shape === "circle" || node.shape === "diamond";
+      const maxW = lr ? colStep * (labeled ? (roomy ? 0.8 : 0.62) : roomy ? 0.88 : 0.78) : crossStep * 0.86;
       const maxH = (lr ? crossStep * 0.78 : colStep * 0.6);
       const lines = (node.label || " ").split("\n");
       const textW = (sz: number) => {
@@ -133,7 +135,7 @@ export function diagramGeometry(ctx: Ctx2D, p: FigureProps, family: string, inne
       };
       const textH = (sz: number) => sz * (1.25 * lines.length) + (node.sub ? sz * 0.95 : 0);
       // Какая доля ширины/высоты фигуры отдана подписи: у круга и ромба углы пустые.
-      const [kw, kh] = node.shape === "circle" ? [0.74, 0.62] : node.shape === "diamond" ? [0.56, 0.5] : [1, 1];
+      const [kw, kh] = node.shape === "circle" ? [0.74, 0.62] : node.shape === "diamond" ? [0.66, 0.5] : [1, 1];
       let size = baseSize;
       const tw0 = textW(size);
       let w: number;
@@ -145,7 +147,7 @@ export function diagramGeometry(ctx: Ctx2D, p: FigureProps, family: string, inne
         h = Math.min(maxH * (node.shape === "diamond" ? 1.1 : 1), (textH(size) + size * 1.1) / kh);
       }
       // Подпись не влезает в фигуру — меньше кегль (не меньше 14 px).
-      const availW = w * kw - size * (node.shape === "circle" ? 0.4 : 1.2);
+      const availW = w * kw - size * (node.shape === "circle" || node.shape === "diamond" ? 0.4 : 1.2);
       if (tw0 > availW) size = Math.max(14, (size * availW) / tw0);
       const availH = h * kh - size * (node.shape ? 0.2 : 0.9);
       if (textH(size) > availH) size = Math.max(14, (size * availH) / textH(size));

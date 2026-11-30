@@ -863,7 +863,10 @@ function drawRadical(ctx: Ctx2D, it: TexItem & { t: "radical" }, color: string, 
 }
 
 function drawDelim(ctx: Ctx2D, it: TexItem & { t: "delim" }, color: string): void {
-  const { x, w, top, bottom, lw } = it;
+  // top/bottom — от базовой линии строки (it.y): строки формулы (\\) сдвигают только y.
+  const { x, w, lw } = it;
+  const top = it.y + it.top;
+  const bottom = it.y + it.bottom;
   const mid = (top + bottom) / 2;
   ctx.strokeStyle = color;
   ctx.lineWidth = lw;
