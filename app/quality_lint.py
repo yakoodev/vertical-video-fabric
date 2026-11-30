@@ -43,6 +43,11 @@
   У каждой находки ``priority`` P0/P1/P2 и ``line`` — одна строка
   «P1 · t=… · где · что не так → что поменять»; ``lines`` в ответе — все строки по порядку важности.
 
+* Моушн по плану (идеи bang-motion, ``app/motion_lint.py``): ``anti_ppt`` — не похоже ли на презентацию (сцены только
+  с fade, > 2 уровней кегля, один Ken Burns, один вид перехода, наезд слабее ×1.08, шаблонный скелет рекламы),
+  ``phone_text`` — кегль на телефоне (44 / 34 / 30 px при ширине 1080), ``entities`` — названное голосом видно в
+  кадре ± 1.5 с, ``liveness`` — сцены дольше 2.5 с без движения (холст).
+
 * ``sub_sync`` — субтитры против звука, без рендера. Страницы против распознанных слов (app/speech_heard.py, локальный
   whisper, один раз на набор кусков): страница раньше своих слов больше 0.6 с, позже больше 0.7 с, уплывший конец,
   слова, которых не слышно. VAD (app/speech_activity.py): строка в тишине, речь без субтитров перед строкой.
@@ -357,7 +362,7 @@ def lint_clip(store: Any, clip_plan_id: int, checks: Any = None, platforms: Any 
                            "final_duration": clock.final_duration, "platforms": list(uis)}
 
     words: list[dict] = []
-    if "ui_zones" in wanted or "reading" in wanted or "sub_sync" in wanted or "freezes" in wanted:
+    if any(c in wanted for c in ("ui_zones", "reading", "sub_sync", "freezes", "entities")):
         try:
             from app.motion_render import plan_caption_words
 
@@ -399,6 +404,17 @@ def lint_clip(store: Any, clip_plan_id: int, checks: Any = None, platforms: Any 
         from app.layout_lint import layout_findings
 
         findings += layout_findings(rs, clock, out)
+
+    if any(c in wanted for c in ("anti_ppt", "phone_text", "entities", "liveness")):
+        # Моушн по плану (app/motion_lint.py): анти-презентация, кегль на телефоне, названное — показано, живость.
+        from app.motion_lint import motion_lint_findings
+
+        try:
+            findings += motion_lint_findings(store, plan, rs, clock, wanted, words=words, out=out, skipped=skipped)
+        except Exception as exc:  # noqa: BLE001 - проверка — подсказка, не роняет lint
+            for c in ("anti_ppt", "phone_text", "entities", "liveness"):
+                if c in wanted:
+                    skipped.setdefault(c, f"не удалось проверить: {str(exc)[:160]}")
 
     mode = _media_flag(media)
     clip, path = (None, None)
@@ -550,6 +566,9 @@ def lint_clip(store: Any, clip_plan_id: int, checks: Any = None, platforms: Any 
                                       caption_layers=caption_layers, pages_by_layer=pages_by_layer, ass=ass,
                                       assertions=assertions, out=out, skipped=skipped)
 
+    from app.motion_lint import dedupe
+
+    findings = dedupe(findings)
     for item in findings:
         if "t" in item and "final_t" not in item:
             try:

@@ -11,14 +11,18 @@ CHECKS = ("ui_zones", "reading", "flashes", "freezes", "loop", "audio_mix", "mon
           "frame0", "dead", "hold", "outro", "subject", "slide_chrome", "zero_scale", "entrances", "assertions",
           "direction",
           # Раскладка графики до рендера (app/layout_lint.py): наложения, за кадром, зоны площадок, мелкий текст.
-          "layout")
+          "layout",
+          # Моушн по плану (app/motion_lint*.py, идеи bang-motion): анти-презентация, кегль на телефоне,
+          # «названное — показано», живость кадра.
+          "anti_ppt", "phone_text", "entities", "liveness")
 CHECK_LABELS = {"ui_zones": "зоны площадок", "reading": "темп чтения", "flashes": "вспышки", "freezes": "застывшие куски",
                 "loop": "луп", "audio_mix": "сведение звука", "montage": "монтаж", "fragments": "обрывки",
                 "sub_sync": "субтитры и голос", "voice": "озвучка", "frame0": "кадр 0", "dead": "мёртвые куски",
                 "hold": "держать кадр", "outro": "концовка", "subject": "главный объект",
                 "slide_chrome": "слайдовая обвязка", "zero_scale": "рост из нуля", "entrances": "входы слов",
                 "assertions": "проверки клипа", "direction": "направление на склейках",
-                "layout": "раскладка графики"}
+                "layout": "раскладка графики", "anti_ppt": "не презентация", "phone_text": "текст на телефоне",
+                "entities": "названное — показано", "liveness": "живость кадра"}
 PRIORITIES = ("P0", "P1", "P2")
 CHECK_ALIASES = {
     "zones": "ui_zones", "ui": "ui_zones", "ui_zone": "ui_zones", "platform": "ui_zones", "buttons": "ui_zones",
@@ -36,6 +40,10 @@ CHECK_ALIASES = {
     "направление": "direction",
     "overlap": "layout", "overlaps": "layout", "inspect": "layout", "frame": "layout", "раскладка": "layout",
     "small_text": "layout",
+    "ppt": "anti_ppt", "powerpoint": "anti_ppt", "slideshow": "anti_ppt", "презентация": "anti_ppt",
+    "readability": "phone_text", "phone": "phone_text", "text_size": "phone_text", "читаемость": "phone_text",
+    "entity": "entities", "named": "entities", "ner": "entities", "show_named": "entities",
+    "alive": "liveness", "motion": "liveness", "живость": "liveness",
 }
 
 

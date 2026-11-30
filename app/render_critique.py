@@ -281,7 +281,7 @@ def response_schema() -> dict:
             "t": {"type": "string", "description": "секунда или отрезок ролика: 3.2 или 3.2–4.0"},
             "where": {"type": "string", "description": "где: место в кадре или звук"},
             "problem": {"type": "string", "description": "что не так, простыми словами"},
-            "change": {"type": "string", "description": "что поменять, конкретно"},
+            "change": {"type": "string", "description": "что поменять, конкретно и с числами (px, с, %, кадры, ×)"},
             "keep": {"type": "string", "description": "что здесь оставить как есть"},
         },
         "required": ["priority", "t", "where", "problem", "change"],
@@ -301,11 +301,13 @@ def response_schema() -> dict:
     }
 
 
-def build_prompt(brief: str, context: dict, measures: dict, duration: float, previous: list[dict]) -> str:
+def build_prompt(brief: str, context: dict, measures: dict, duration: float, previous: list[dict],
+                 one_defect: bool = False) -> str:
     parts = [
         "Ты — независимый строгий критик готового короткого ролика. Ты его НЕ делал и не знаешь, что задумывал "
         "монтажёр: суди только то, что видно и слышно в приложенном видео, и замеры ниже. Пиши по-русски, простыми "
-        "словами, без жаргона; каждое замечание — конкретное место и конкретная правка.",
+        "словами, без жаргона; каждое замечание — конкретное место и конкретная правка: «проблема → правка с "
+        "числами» (не «поднять титр», а «поднять титр на 140 px»; не «короче», а «короче на 0.4 с»).",
         f"Длина ролика: {duration:.1f} с. Время в замечаниях — секунды этого ролика (t=3.2 или 3.2–4.0).",
         "ЗАДАЧА РОЛИКА (что просили):\n" + (brief.strip() or "не указана — суди как короткий ролик для TikTok/Shorts"),
         "СКВОЗНЫЕ ПРАВИЛА ВЛАДЕЛЬЦА (из его прошлых жалоб — нарушение правила = P0):\n" + context.get("rules", ""),
@@ -337,6 +339,11 @@ def build_prompt(brief: str, context: dict, measures: dict, duration: float, pre
             "в issues, повторять там оставшиеся не нужно.\n"
             + "\n".join(f"- id {p['id']}: [{p.get('priority') or '?'}] t={p.get('t') or '?'} · {p.get('where') or ''} "
                         f"· {p['problem']}" + (f" → {p['change']}" if p.get("change") else "") for p in previous))
+    if one_defect:
+        parts.append(
+            "РЕЖИМ «ОДИН ДЕФЕКТ ЗА КРУГ»: в issues — РОВНО ОДНО замечание, самое тяжёлое во всём ролике (то, что "
+            "сильнее всего портит его зрителю). Остальное не перечисляй: монтажёр правит по одному, следующий круг "
+            "найдёт следующее. Нет дефектов — пустой issues.")
     parts.append("Ответ — только JSON по схеме.")
     return "\n\n".join(parts)
 
@@ -366,8 +373,9 @@ def _text_of(response: dict) -> str:
     return _extract_response_text(response)
 
 
-def clean_report(raw: Any, previous: list[dict]) -> dict:
-    """Ответ модели → отчёт: поля обрезаны, пункты с номерами, вердикт согласован с P0/P1."""
+def clean_report(raw: Any, previous: list[dict], one_defect: bool = False) -> dict:
+    """Ответ модели → отчёт: поля обрезаны, пункты с номерами, вердикт согласован с P0/P1. ``numbers`` у пункта —
+    есть ли числа в правке (формат «проблема → правка с числами»); ``one_defect`` — оставить один, самый тяжёлый."""
     if not isinstance(raw, dict):
         raise CritiqueError("критик ответил не JSON-объектом")
     issues = []
@@ -379,9 +387,11 @@ def clean_report(raw: Any, previous: list[dict]) -> dict:
                        **{k: str(item.get(k) or "").strip()[:400] for k in ("t", "where", "problem", "change", "keep")}})
     order = {p: i for i, p in enumerate(PRIORITIES)}
     issues.sort(key=lambda x: order[x["priority"]])
-    for i, item in enumerate(issues[:MAX_ISSUES]):
+    deferred = len(issues) - 1 if one_defect and len(issues) > 1 else 0
+    issues = issues[:1] if one_defect else issues[:MAX_ISSUES]
+    for i, item in enumerate(issues):
         item["id"] = str(i + 1)
-    issues = issues[:MAX_ISSUES]
+        item["numbers"] = bool(re.search(r"\d", item.get("change") or ""))
     known = {p["id"]: p for p in previous}
     statuses = {}
     for item in raw.get("previous") or []:
@@ -403,6 +413,14 @@ def clean_report(raw: Any, previous: list[dict]) -> dict:
         report["previous"] = prev_out
     if forced:
         report["verdict_note"] = forced
+    if one_defect:
+        report["mode"] = "one_defect"
+        if deferred:
+            report["deferred"] = deferred
+    vague = [x["id"] for x in issues if not x["numbers"]]
+    if vague:
+        report["format_note"] = (f"в правке пункт(ов) {', '.join(vague)} нет чисел — уточни сам по кадру: на сколько "
+                                 "px, секунд, процентов")
     return report
 
 
@@ -424,9 +442,10 @@ def report_lines(report: dict) -> list[str]:
 
 
 def critique(store: Any, target: dict, brief: str = "", previous: Any = None, fresh: bool = False,
-             client: Any = None) -> dict:
+             client: Any = None, one_defect: bool = False) -> dict:
     """Один круг критики. ``previous`` — прошлый отчёт (иначе берётся сохранённый для этой работы/клипа, если
-    там был ДРУГОЙ файл; ``fresh`` — без прошлого круга)."""
+    там был ДРУГОЙ файл; ``fresh`` — без прошлого круга; ``one_defect`` — режим «один дефект за круг»: критик
+    возвращает только самый тяжёлый)."""
     from app import gemini_usage
     from app.ai.gemini import GeminiClient
     from app.ingest import probe_media
@@ -454,7 +473,7 @@ def critique(store: Any, target: dict, brief: str = "", previous: Any = None, fr
     try:
         make_proxy(Path(target["path"]), proxy)
         measures = measure(Path(target["path"]), proxy, has_audio=_has_audio(meta))
-        prompt = build_prompt(brief, context, measures, min(duration, MAX_VIDEO_SEC), prev_items)
+        prompt = build_prompt(brief, context, measures, min(duration, MAX_VIDEO_SEC), prev_items, one_defect=one_defect)
         session = f"critique:{run_id}"
         with gemini_usage.scope(PURPOSE, session=session, project_id=target.get("project_id"),
                                 clip_id=target.get("clip_plan_id")):
@@ -465,7 +484,7 @@ def critique(store: Any, target: dict, brief: str = "", previous: Any = None, fr
             raw = json.loads(text.strip().strip("`").removeprefix("json").strip())
         except ValueError as exc:
             raise CritiqueError("критик ответил не JSON") from exc
-        report = clean_report(raw, prev_items)
+        report = clean_report(raw, prev_items, one_defect=one_defect)
     finally:
         proxy.unlink(missing_ok=True)
     cost = _cost(store, f"critique:{run_id}")

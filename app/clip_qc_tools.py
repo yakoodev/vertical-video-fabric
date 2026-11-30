@@ -50,7 +50,8 @@ def h_gauntlet_log(ctx: ToolContext, args: dict) -> dict:
         return G.add_round(ctx.plan_id, items=args.get("items"), verdict=args.get("verdict"),
                            reviewer=args.get("reviewer"), brief=args.get("brief"),
                            render_clip_id=args.get("render_clip_id"), note=args.get("note"),
-                           measures=args.get("measures"), chapter=args.get("chapter"))
+                           measures=args.get("measures"), chapter=args.get("chapter"),
+                           one_defect=args.get("one_defect"))
     except G.GauntletError as exc:
         raise ToolError(f"gauntlet_log: {exc}") from None
 
@@ -85,12 +86,17 @@ def tools() -> list[Tool]:
             "P0|P1|P2, t, status (прошлые пункты — fixed/partial/not_fixed, новые — not_fixed), regression (сломано "
             "правкой)}], verdict «сдавать» / «ещё проход» (по умолчанию — по открытым P0/P1), reviewer, render_clip_id, "
             "measures {lufs, true_peak…}, chapter — глава объяснялки (explainer_chapter_qc: круги по главе). Пишет ПРОВЕРЯЮЩИЙ, не монтажёр. Больше 3 кругов — неси владельцу как есть. "
+            "Пункт — «проблема → правка с числами»: finding со стрелкой («титр под кнопками → поднять на 140 px») или "
+            "problem + fix; правка без чисел — строка в format_notes ответа. one_defect=true — режим «один дефект за "
+            "круг»: в круг идёт только самый тяжёлый новый пункт (остальные — deferred), режим запоминается у клипа. "
             "/ Independent reviewer rounds table.",
             _obj({"items": {"type": "array", "maxItems": 30, "items": {"type": ["object", "string"]}},
                   "verdict": {"type": "string", "enum": ["сдавать", "ещё проход"]},
                   "reviewer": {"type": "string"}, "brief": {"type": "string"},
                   "render_clip_id": {"type": "integer"}, "note": {"type": "string"},
-                  "measures": {"type": "object"}, "chapter": {"type": "string"}}),
+                  "measures": {"type": "object"}, "chapter": {"type": "string"},
+                  "one_defect": {"type": "boolean",
+                                 "description": "один дефект за круг: только самый тяжёлый новый пункт"}}),
             h_gauntlet_log,
             label=lambda a: "Пишу круг проверяющего" if a.get("items") else "Смотрю круги проверяющего",
         ),
