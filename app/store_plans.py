@@ -303,6 +303,13 @@ class ClipPlansStore:
             "UPDATE clip_plans SET subtitles_json = ? WHERE id = ?",
             (json.dumps(payload, ensure_ascii=False) if payload else "", clip_plan_id),
         )
+        try:
+            # Слова поменялись — слои «на слове» едут за своими словами (app/word_anchor.py).
+            from app.word_anchor import refresh_after_subtitles
+
+            refresh_after_subtitles(self, clip_plan_id)
+        except Exception:  # noqa: BLE001 - якоря — надстройка, сохранение субтитров важнее
+            pass
 
     def set_clip_plan_ai_pick(self, clip_plan_id: int, pick: dict | None) -> None:
         self.db.execute(
@@ -350,6 +357,13 @@ class ClipPlansStore:
             clean = normalize_render_settings(
                 remap_for_transition(clean, plan.get("segments") or [], before["transition"])
             )
+        try:
+            # Слои «на слове» (app/word_anchor.py): время — по словам субтитров клипа; сдвинутый вручную — новый offset.
+            from app.word_anchor import anchor_render
+
+            clean = anchor_render(self, clip_plan_id, plan, clean, before_layers=before.get("layers"))
+        except Exception:  # noqa: BLE001 - якоря — надстройка, сохранение важнее
+            pass
         self.db.execute(
             "UPDATE clip_plans SET render_settings_json = ? WHERE id = ?",
             (json.dumps(clean, ensure_ascii=False), clip_plan_id),

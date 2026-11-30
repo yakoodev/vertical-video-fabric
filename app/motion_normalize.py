@@ -212,6 +212,11 @@ def _normalize_layer(raw: Any, index: int, taken: set[str], rep: _Report) -> dic
     _unescape_props(layer["props"], ltype)
     _marker_text_color(layer, props_raw)
     layer["keys"] = _norm_keys(raw.get("keys"), rep, f"{where}.keys", ltype)
+    if raw.get("at_word") is not None or raw.get("until_word") is not None or isinstance(raw.get("keys"), dict):
+        # Якорь «на слове» (app/word_anchor.py): время пересчитывает сервис по словам субтитров клипа.
+        from app.word_anchor import normalize_layer_anchors
+
+        normalize_layer_anchors(layer, raw)
     layer["in"] = _norm_anim(raw.get("in"), rep, f"{where}.in", layer)
     layer["out"] = _norm_anim(raw.get("out"), rep, f"{where}.out", layer)
     layer["loop"] = _norm_loop(raw.get("loop"), rep, f"{where}.loop", ltype)

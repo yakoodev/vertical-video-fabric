@@ -82,6 +82,7 @@ export function InspectorLayersPane({ session }: { session: DraftsEditorSession 
           key={selectedLayerId}
           layer={layers.find((l) => l.id === selectedLayerId)!}
           words={captionWords}
+          transcript={(planSubs.data?.words ?? []) as SubtitleWord[]}
           fonts={motionFonts.data ?? []}
           now={clipNow}
           clipDuration={clipDuration}

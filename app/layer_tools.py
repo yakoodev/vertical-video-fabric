@@ -172,6 +172,9 @@ def h_update_layer(ctx: ToolContext, args: dict) -> dict:
     if index is None:
         raise ToolError(f"слоя {layer_id} нет", [f"есть: {', '.join(str(l.get('id')) for l in layers) or 'ничего'}"])
     patch = {k: v for k, v in patch.items() if k != "id"}
+    from app.layer_tools_checks import _anchor_patch
+
+    patch = _anchor_patch(ctx, layers[index], patch)  # at_word / until_word → якорь и время слоя
     merged = _resolve_caption_marks(ctx, _strip_emoji(_deep_merge(layers[index], patch)))
     if merged.get("type") == "audio" and "end" not in patch and (
             "asset_id" in (patch.get("props") or {}) or "offset" in (patch.get("props") or {})):
@@ -374,7 +377,10 @@ def tools() -> list[Tool]:
             "Звук или титр ровно на слово — at_word {line, word} или {text: \"Артас\"} вместо start, "
             "подсветка слова в субтитрах (captions props.highlightWords) — {text, nth?, color} вместо номера i: "
             "она переживёт set_subtitle_words; "
-            "until_word — держать до начала другого слова. Не больше 30 слоёв за вызов. "
+            "until_word — держать до начала другого слова. Слой остаётся привязан к слову (в слое — at_word {index, text, "
+            "offset, t}): перераспознали субтитры, поменяли вырезы или куски — он сам едет за словом; сдвиг start руками "
+            "становится offset; update_layer patch at_word {text} — перепривязать, at_word null — отвязать. Точка ключа "
+            "тоже может стоять на слове: keys.scale [{t, v, at_word: {text|index, offset?}}]. Не больше 30 слоёв за вызов. "
             "Слой image с анимированным файлом (GIF/APNG/webm-alpha) играет его по кругу с прозрачностью; "
             "аватар, который говорит голосом дорожки, — add_pngtuber. "
             "Звуковой ЭФФЕКТ (audio, вжух/удар/«поп», mode effect по умолчанию) сервис выравнивает сам: при речи — на "

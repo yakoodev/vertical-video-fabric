@@ -21,6 +21,7 @@ import { MediaSection, PageSection, ProgressSection, ShapeSection } from "./insp
 import { PositionSection } from "./inspector/PositionSection";
 import { CounterSection, EmojiSection, TextSection } from "./inspector/TextSections";
 import { AnimationSection, ShadowSection, TimeSection } from "./inspector/TimingSections";
+import { WordAnchorSection, type TranscriptWord } from "./inspector/WordAnchorSection";
 
 type Props = {
   layer: Layer;
@@ -44,9 +45,11 @@ type Props = {
   planId?: number;
   /** Взвести выбор точки кликом по превью (трекинг ручной точки / нужного лица). */
   onPickPoint?: (cb: ((p: PickedPoint) => void) | null) => void;
+  /** Слова субтитров клипа как они сохранены (номера — как у якоря at_word на бэкенде). */
+  transcript?: TranscriptWord[];
 };
 
-export function LayerInspector({ layer, words = [], fonts, now, clipDuration, onChange, onDelete, onDuplicate, onSeek, keyed = false, hasCamera = false, refWidth = 1080, planId, onPickPoint }: Props) {
+export function LayerInspector({ layer, words = [], fonts, now, clipDuration, onChange, onDelete, onDuplicate, onSeek, keyed = false, hasCamera = false, refWidth = 1080, planId, onPickPoint, transcript = [] }: Props) {
   // Время перечитываем несколько раз в секунду: от него зависят ◆ и значения
   // анимированных свойств, а весь редактор ради этого перерисовывать не нужно.
   const [t, setT] = useState(now());
@@ -125,6 +128,8 @@ export function LayerInspector({ layer, words = [], fonts, now, clipDuration, on
       ) : null}
 
       <TimeSection layer={layer} t={t} clipDuration={clipDuration} onChange={onChange} onSeek={onSeek} />
+
+      <WordAnchorSection layer={layer} words={transcript} onChange={onChange} onSeek={onSeek} />
 
       {layer.type !== "audio" ? <AnimationSection layer={layer} onChange={onChange} /> : null}
 

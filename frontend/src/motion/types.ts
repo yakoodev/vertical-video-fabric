@@ -64,8 +64,15 @@ export type NamedEasing =
 /** Имя кривой или CSS cubic-bezier строкой: "bezier(x1,y1,x2,y2)", x ∈ [0,1], y — любые (перелёт). */
 export type Easing = NamedEasing | `bezier(${string})`;
 
-/** Точка ключа: `t` — локальное время слоя (0 = `start`), ease действует до следующей точки. */
-export type KeyPoint = { t: number; v: number; ease?: Easing };
+/**
+ * Якорь «на слове» (app/word_anchor.py): время слоя/ключа — по слову речи клипа. index — номер в словах субтитров,
+ * text + nth — по тексту, edge — начало (по умолчанию) или конец слова, offset — сдвиг, с. t / word / lost пишет сервис
+ * (секунда слова на шкале clip, каким словом оказалось, слово не нашлось). Движок поле не читает — время уже в start.
+ */
+export type WordAnchor = { index?: number; text?: string; nth?: number; edge?: "start" | "end"; offset?: number; t?: number; word?: string; lost?: boolean };
+
+/** Точка ключа: `t` — локальное время слоя (0 = `start`), ease действует до следующей точки; at_word — t по слову. */
+export type KeyPoint = { t: number; v: number; ease?: Easing; at_word?: WordAnchor };
 
 /**
  * cropX/cropY/cropW/cropH — окно `crop` картинки (image) и видео (video) в долях: скролл
@@ -1069,6 +1076,10 @@ export type LayerBase = {
    * пути движения (motionblur.ts). Нет — значение клипа `Composition.motionBlur`; 0 — резко.
    */
   motionBlur?: number;
+  /** Начало — на слове речи (app/word_anchor.py); сервис пересчитывает start при смене субтитров и вырезов. */
+  at_word?: WordAnchor | null;
+  /** Конец — на слове речи (держать до слова). */
+  until_word?: WordAnchor | null;
 };
 
 /** За чем следует слой: лицо, объект класса COCO или точка/область кадра. */
