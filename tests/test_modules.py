@@ -20,7 +20,8 @@ def _rpc(client, method, params=None):
     body = {"jsonrpc": "2.0", "id": 1, "method": method}
     if params is not None:
         body["params"] = params
-    return client.post("/mcp", json=body, headers=HEADERS).json()["result"]
+    # Полный tools/list: модулям важен весь каталог, а не короткая основа (app/mcp_catalog.py).
+    return client.post("/mcp?tools=all", json=body, headers=HEADERS).json()["result"]
 
 
 @pytest.fixture

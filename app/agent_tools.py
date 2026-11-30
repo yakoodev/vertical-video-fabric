@@ -842,6 +842,9 @@ def run_tool(ctx: ToolContext, name: str, args: dict | None, *, validate: bool =
     except Exception as exc:  # noqa: BLE001 - инструмент не роняет агента
         result = {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:300]}"}
     ok = not (isinstance(result, dict) and result.get("ok") is False)
+    from app import tool_honesty
+
+    result = tool_honesty.apply(name, args, result, ok)  # чего инструмент не проверял (поле not_checked)
     if framing:
         _track_framing(ctx, framing, result, ok)
     return result, ok
