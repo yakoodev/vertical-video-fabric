@@ -15,12 +15,15 @@ export const PLATFORMS = {
   },
   youtube: {
     title: "YouTube",
-    // Сервис берёт только cookie, что уходят на studio.youtube.com (to_cookie_header_for_host) —
-    // ровно их и отдаёт браузер по этому адресу. Cookie .google.com сервису не нужны.
+    // Загрузка берёт cookie, что уходят на studio.youtube.com (to_cookie_header_for_host), — их и отдаёт браузер
+    // по этому адресу. Плюс cookie accounts.google.com (.google.com): по ним сервис раз в ~10 минут продлевает
+    // вход (RotateCookies, app/google_rotation.py), иначе он умирает за день-два.
     cookieQuery: { url: "https://studio.youtube.com/" },
+    extraCookieQueries: [{ url: "https://accounts.google.com/" }],
     domain: "youtube.com",
+    domains: ["youtube.com", "google.com"],
     required: ["SID", "HSID", "SSID", "APISID", "SAPISID"],
-    origins: ["*://*.youtube.com/*"],
+    origins: ["*://*.youtube.com/*", "*://*.google.com/*"],
     labelHint: "например, yt-main",
   },
 };
@@ -53,7 +56,7 @@ export function filterCookies(platformId, cookies) {
   for (const cookie of cookies || []) {
     if (!cookie || !cookie.name || typeof cookie.value !== "string") continue;
     if (cookie.partitionKey && Object.keys(cookie.partitionKey).length) continue;
-    if (!domainMatches(cookie.domain, platform.domain)) continue;
+    if (!(platform.domains || [platform.domain]).some((d) => domainMatches(cookie.domain, d))) continue;
     const key = `${cookie.name}\u0000${cookie.domain}\u0000${cookie.path || "/"}`;
     if (seen.has(key)) continue;
     seen.add(key);

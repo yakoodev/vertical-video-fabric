@@ -106,16 +106,21 @@ class SettingsStore:
                 counts["skipped"] += 1
                 continue
             try:
-                header = "; ".join(
-                    f"{c.get('name')}={c.get('value')}"
+                # С доменами (JSON, как экспорт Cookie-Editor): у YouTube в банке есть одноимённые cookie youtube.com
+                # и google.com (продление входа, app/google_rotation.py) — заголовок «имя=значение» их слил бы.
+                items = [
+                    {"name": str(c.get("name")), "value": str(c.get("value") or ""), "domain": str(c.get("domain") or ""),
+                     "path": str(c.get("path") or "/"), "secure": bool(c.get("secure", True)),
+                     "httpOnly": bool(c.get("http_only", c.get("httpOnly", False))),
+                     **({"expirationDate": c["expires"]} if isinstance(c.get("expires"), (int, float)) else {})}
                     for c in (a.get("cookies") or [])
-                    if c.get("name")
-                )
-                if not header:
+                    if isinstance(c, dict) and c.get("name")
+                ]
+                if not items:
                     counts["skipped"] += 1
                     continue
-                self.upsert_account(str(a["platform"]), str(a["label"]), header, str(a.get("proxy_url") or ""),
-                                    user_agent=str(a.get("user_agent") or ""))
+                self.upsert_account(str(a["platform"]), str(a["label"]), json.dumps(items),
+                                    str(a.get("proxy_url") or ""), user_agent=str(a.get("user_agent") or ""))
                 have_acc.add(key)
                 counts["accounts"] += 1
             except Exception:  # noqa: BLE001

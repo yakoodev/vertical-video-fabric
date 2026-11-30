@@ -290,7 +290,7 @@ def test_alert_once_per_incident_and_again_after_recovery(store):
     for _ in range(3):
         H.record(store, acc["id"], "needs_reauth", "кнопка «Войти»", sender=sender)
     H.record(store, acc["id"], "error", "прокси упал", sender=sender)
-    assert sent == ["Аккаунт «yakoodev yt» вылетел — обнови куки расширением или войди в браузере сервиса (карточка аккаунта)"]
+    assert sent == ["Вход YouTube «yakoodev yt» умер — сними новые куки в приватном окне (инструкция в Настройках)"]
     assert _row(store, acc["id"])["session_state"] == "needs_reauth"
     H.record(store, acc["id"], "ok", sender=sender)
     H.record(store, acc["id"], "needs_reauth", sender=sender)
@@ -627,7 +627,7 @@ def test_youtube_logged_out_marks_reauth_alerts_once_and_keeps_cookies(store, mo
     assert out["state"] == "needs_reauth" and out["rotated"] == [] and out["telegram"] is True
     assert _values(store, acc["id"])["__Secure-1PSIDTS"] == "old"
     K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=guest))
-    assert sent == ["Аккаунт «vtubika» вылетел — обнови куки расширением или войди в браузере сервиса (карточка аккаунта)"]
+    assert sent == ["Вход YouTube «vtubika» умер — сними новые куки в приватном окне (инструкция в Настройках)"]
     assert _row(store, acc["id"])["session_state"] == "needs_reauth"
     # Вылетевший не проверяется, пока владелец не пришлёт новые cookie.
     assert K.tick(store, runner=FakeBrowser()) is None

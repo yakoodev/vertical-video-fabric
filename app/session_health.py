@@ -8,6 +8,9 @@
 * ``captcha`` — площадка просит проверку (капча, «подтвердите, что это вы»): не решаем, только сообщаем;
 * ``error`` — заход не удался (прокси, сеть, браузер): о входе ничего не известно, прежнее состояние не трогаем.
 
+YouTube по cookie: «вылетел» ставит на паузу запланированные публикации аккаунта (``app/publish_hold.py``), а
+сообщение просит снять новые куки в приватном окне.
+
 Сообщение — одно на случай: ``accounts.session_alerted`` помнит, о каком состоянии уже написали. Повтор — только когда
 состояние сменится (вход вернулся и снова пропал, капча сменилась выходом). Новые cookie от владельца закрывают случай
 (``upsert_account`` чистит состояние).
@@ -43,6 +46,8 @@ def transition(prev_state: str, alerted: str, new_state: str) -> dict:
 
 def alert_text(account: dict, state: str) -> str:
     label = account.get("label") or f"#{account.get('id')}"
+    if state == "needs_reauth" and account.get("platform") == "youtube":
+        return f"Вход YouTube «{label}» умер — сними новые куки в приватном окне (инструкция в Настройках)"
     if state == "captcha":
         return (f"Аккаунт «{label}» просит проверку (капча) — зайди в него в браузере, пройди её и обнови куки "
                 "расширением (или «Войти в браузере сервиса» в карточке аккаунта)")
@@ -84,4 +89,12 @@ def record(store: Any, account_id: int, state: str, reason: str = "", source: st
     if step["state"] != (row["session_state"] or ""):
         log.info("account session: account=%s %s -> %s (%s)%s", account_id, row["session_state"] or "-",
                  step["state"], source or "?", " telegram" if sent else "")
+    if step["state"] == "needs_reauth":
+        # Автопост этого аккаунта — на паузу до новых cookie, а не ежедневные сбои (app/publish_hold.py).
+        try:
+            from app.publish_hold import mark_held
+
+            mark_held(store, int(account_id))
+        except Exception as exc:  # noqa: BLE001 - пауза — забота, не повод сорвать запись состояния
+            log.warning("publish hold failed: account=%s %s", account_id, type(exc).__name__)
     return {"state": step["state"], "sent": sent}

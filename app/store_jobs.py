@@ -281,11 +281,15 @@ class JobsStore:
         return self._job_from_row(row, include_targets=True)
 
     def next_queued_job(self) -> dict | None:
+        # Запланированное задание, у которого все ждущие площадки на паузе (вход умер, app/publish_hold.py), ждёт.
+        from app.publish_hold import RUNNABLE_JOB_SQL
+
         row = self.db.query_one(
-            """
+            f"""
             SELECT * FROM jobs
             WHERE status = 'queued'
               AND (scheduled_at IS NULL OR scheduled_at = '' OR scheduled_at <= CURRENT_TIMESTAMP)
+              AND {RUNNABLE_JOB_SQL}
             ORDER BY COALESCE(NULLIF(scheduled_at, ''), created_at), id
             LIMIT 1
             """
@@ -476,6 +480,14 @@ class JobsStore:
     def finish_job_from_targets(self, job_id: int) -> None:
         targets = self._targets_for_job(job_id)
         statuses = {target["status"] for target in targets}
+        if "queued" in statuses:
+            # Площадки на паузе (вход аккаунта умер, app/publish_hold.py) не делались: задание ждёт дальше.
+            from app.publish_hold import held_reason
+
+            self.db.execute(
+                "UPDATE jobs SET status = 'queued', error = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (held_reason(self, job_id)[:500], job_id))
+            return
         # Настоящая причина с площадки: она же уходит в карточку одобрения и в Telegram.
         reason = next((t["error"] for t in targets if t["status"] != "succeeded" and t["error"]), "")
         if statuses == {"succeeded"}:

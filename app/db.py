@@ -768,6 +768,10 @@ class Database:
             from app.official_api_schema import ensure_schema as ensure_official_api
 
             ensure_official_api(conn)
+            # Продление входа YouTube по cookie (RotateCookies): переключатель аккаунта и итог (app/google_rotation.py).
+            from app.google_rotation import ensure_schema as ensure_google_rotation
+
+            ensure_google_rotation(conn)
 
     def _ensure_column(
         self,

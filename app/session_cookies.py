@@ -6,8 +6,9 @@ TikTok обновляет ``msToken`` почти каждым ответом, ``
 
 Правила (одни на все места):
 
-* только домены площадки (``tiktok.com`` / ``youtube.com``; cookie ``.google.com`` сервису не нужны — он шлёт cookie
-  ``studio.youtube.com``, а одноимённая ``SID`` с google.com перетёрла бы нужную);
+* только домены площадки (``tiktok.com`` / ``youtube.com``): загрузка шлёт cookie ``studio.youtube.com``, а одноимённая
+  ``SID`` с google.com перетёрла бы нужную. Cookie google.com в банке YouTube живут отдельно: их продлевает
+  ``app/google_rotation.py`` (RotateCookies) и пишет ``merge_account_cookies`` с доменом;
 * только известные имена: набор входа площадки и то, что уже лежит у аккаунта; рекламные и прочие — мимо;
 * пустое значение и ``deleted`` — не пишем: ответ с ошибкой не стирает вход;
 * в журнал — только ИМЕНА cookie, никогда значения.
@@ -60,7 +61,10 @@ def rotated_values(platform: str, stored: Iterable[CookieRecord], fresh: Iterabl
     Имя → новое значение, только для доменов площадки и известных имён. Одно имя на нескольких доменах — берётся
     cookie общего домена (``.tiktok.com``), его шлют все поддомены."""
     stored = list(stored or [])
-    stored_values = {c.name: c.value for c in stored}
+    # Сравниваем с записями своих доменов: у YouTube в банке бывают и одноимённые cookie google.com (для продления
+    # входа, app/google_rotation.py) — их значение не «старое» для youtube.com.
+    stored_values = {c.name: c.value for c in stored if not c.domain or domain_ok(platform, c.domain)}
+    stored_values.update({c.name: c.value for c in stored if c.name not in stored_values})
     allowed = KNOWN_NAMES.get(platform, frozenset()) | set(stored_values)
     best: dict[str, tuple[int, str]] = {}
     for item in fresh or []:

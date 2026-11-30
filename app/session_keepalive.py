@@ -25,7 +25,10 @@ YouTube — БЕЗ браузера: youtubei.js с теми же cookie и пр
 accounts.google.com: настоящая страница YouTube сверяет вход с Google и сама стирает вход youtube.com (11.11
 браузер так записал «vtubika» в «вылетел» — ложно, загрузки шли), а Google видит браузер, теряющий вход. Вход —
 по ответу: шапка меню аккаунта (``activeAccountHeaderRenderer``) / ``yt_li``; ответ без входа или отказ 401 —
-``needs_reauth``; ответ без признаков — сбой проверки (``error``), не «вылетел».
+``needs_reauth``; ответ без признаков — сбой проверки (``error``), не «вылетел». С ``list_channels`` (проверка после
+продления входа Google, ``app/google_rotation.py``) пустой список каналов у входа — тоже ``needs_reauth``. Короткую
+часть входа Google (``__Secure-*PSIDTS``) раз в ~10 минут продлевает ``app/google_rotation.py`` HTTP-запросом, без
+браузера: для него в банке аккаунта хранятся и cookie google.com.
 
 Оба пути: свежие cookie — обратно в хранилище (``app/session_cookies.py``: домены площадки, известные имена, в журнал —
 только имена); состояние входа и одно сообщение в Telegram на случай — ``app/session_health.py``.
@@ -239,6 +242,10 @@ def classify_youtube(data: dict) -> tuple[str, str]:
             return "needs_reauth", f"YouTube не пускает с этими cookie: {safe}"
         return "error", f"проверка YouTube не удалась: {safe}"
     logged_in = data.get("loggedIn")
+    channels = data.get("channels")
+    if logged_in is True and isinstance(channels, dict) and channels.get("count") == 0:
+        # 12–16.11: меню отвечало, а каналов у входа — ни одного; загрузка падала «канал не найден у этого входа».
+        return "needs_reauth", "у входа YouTube не видно ни одного канала — вход умер"
     if logged_in is True:
         return "ok", ""
     if logged_in is False:
@@ -406,7 +413,8 @@ def run_browser(store: Any, row: dict, stay_seconds: float,
     return data
 
 
-def run_youtube(store: Any, row: dict, runner: Callable[..., subprocess.CompletedProcess] | None = None) -> dict:
+def run_youtube(store: Any, row: dict, runner: Callable[..., subprocess.CompletedProcess] | None = None,
+                list_channels: bool = False) -> dict:
     """Проверка входа YouTube через youtubei.js (``node/youtube-session.mjs``), без Chromium: те же cookie
     (``studio.youtube.com``) и прокси, что у загрузки. Секреты — через stdin, не аргументами."""
     from app.cookies import to_cookie_header_for_host
@@ -417,6 +425,8 @@ def run_youtube(store: Any, row: dict, runner: Callable[..., subprocess.Complete
                "proxyUrl": store.get_account_proxy_url(account_id) or ""}
     if (row.get("handle") or "").strip():
         payload["channel"] = row["handle"].strip()
+    if list_channels:
+        payload["listChannels"] = True  # пустой список каналов — вход умер (проверка после продления cookie)
     try:
         proc = (runner or _default_runner)([settings.node_bin, str(_YT_SCRIPT)], input=json.dumps(payload),
                                            text=True, capture_output=True, timeout=NODE_TIMEOUT, check=False)
@@ -444,7 +454,8 @@ def _youtube_fresh(data: dict) -> list[dict]:
 
 
 def visit(store: Any, account_id: int, *, why: str = "schedule", quick: bool = False,
-          runner: Callable[..., Any] | None = None, rng: random.Random | None = None) -> dict:
+          runner: Callable[..., Any] | None = None, rng: random.Random | None = None,
+          list_channels: bool = False) -> dict:
     """Зайти аккаунтом (TikTok — браузером, YouTube — youtubei.js), сохранить свежие cookie, записать состояние
     входа. Один заход за раз."""
     from app.browser_lock import browser_slot
@@ -475,7 +486,7 @@ def visit(store: Any, account_id: int, *, why: str = "schedule", quick: bool = F
                     with browser_slot("keepalive", f"аккаунт {account_id}"):
                         data = run_browser(store, row, stay, runner=runner)
                 else:
-                    data = run_youtube(store, row, runner=runner)
+                    data = run_youtube(store, row, runner=runner, list_channels=list_channels)
                 error = ""
             except Exception as exc:  # noqa: BLE001 - сбой захода — состояние error, повтор позже
                 data, error = {}, str(exc)[:300] or type(exc).__name__

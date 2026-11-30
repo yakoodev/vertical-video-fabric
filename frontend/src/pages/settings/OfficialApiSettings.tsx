@@ -6,6 +6,7 @@ import { qk } from "@/api/keys";
 import type { Account } from "@/api/types";
 import { ApiError } from "@/api/client";
 import { useToast } from "@/components/Toast";
+import { DesktopPastePanel, YouTubeClientSetup } from "@/pages/settings/OfficialApiPersonal";
 
 const OFFICIAL_KEY = ["official-api"] as const;
 
@@ -65,6 +66,8 @@ function KeysForm({
     onError: (e) => toast.error(errText(e, "Не удалось сохранить ключи")),
   });
   const shown = youtube ? status.client_id : status.client_key;
+  // Личный режим Google: адрес возврата — loopback своего компьютера, регистрировать его не нужно.
+  const desktop = youtube && status.client_type === "desktop";
   return (
     <div style={{ display: "grid", gap: 10 }}>
       <div className="muted" style={{ fontSize: 13 }}>
@@ -93,8 +96,12 @@ function KeysForm({
           />
         </label>
       </div>
-      <CopyLine label="Адрес возврата (Redirect URI) — зарегистрируйте его у площадки" value={status.redirect_uri} />
-      <CopyLine label="Для локального запуска" value={status.redirect_uri_local} />
+      {desktop ? null : (
+        <>
+          <CopyLine label="Адрес возврата (Redirect URI) — зарегистрируйте его у площадки" value={status.redirect_uri} />
+          <CopyLine label="Для локального запуска" value={status.redirect_uri_local} />
+        </>
+      )}
       {status.terms_url ? <CopyLine label="Terms of Service URL" value={status.terms_url} /> : null}
       {status.privacy_url ? <CopyLine label="Privacy Policy URL" value={status.privacy_url} /> : null}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -171,8 +178,11 @@ export function OfficialApiSettings() {
         <section style={{ display: "grid", gap: 8 }}>
           <strong>YouTube API (официальный)</strong>
           <span className="muted" style={{ fontSize: 13 }}>
-            Google Cloud → OAuth client типа «Web application». Пошагово: docs/official-publishing.md
+            Проще всего — личный режим Google (ключ «для компьютера»). Веб-ключ — OAuth client типа «Web
+            application». Пошагово: docs/official-publishing.md
           </span>
+          <YouTubeClientSetup status={data.youtube} />
+          <span className="muted" style={{ fontSize: 13 }}>…или впишите Client ID и секрет руками:</span>
           <KeysForm platform="youtube" status={data.youtube} />
         </section>
         <section style={{ display: "grid", gap: 8 }}>
@@ -252,11 +262,16 @@ export function AccountOfficialRow({ account }: { account: Account }) {
   const official: PublishMethod = youtube ? "api" : "inbox";
   const method = (account.publish_method === official ? official : "cookies") as PublishMethod;
   const [useAfter, setUseAfter] = useState(!account.has_required_cookies);
+  // Личный режим Google: окно согласия отдельно, адрес после «Разрешить» владелец вставляет сам.
+  const [desktopUrl, setDesktopUrl] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: qk.accounts });
 
   const start = useMutation({
     mutationFn: (force: boolean) => officialApi.start(account.id, { use_method: useAfter, force_consent: force }),
-    onSuccess: (res) => window.location.assign(res.auth_url),
+    onSuccess: (res) => {
+      if (res.mode === "desktop") setDesktopUrl(res.auth_url);
+      else window.location.assign(res.auth_url);
+    },
     onError: (e) => toast.error(errText(e, "Не удалось начать вход")),
   });
   const setMethod = useMutation({
@@ -340,6 +355,16 @@ export function AccountOfficialRow({ account }: { account: Account }) {
           </>
         ) : null}
       </div>
+      {desktopUrl ? (
+        <DesktopPastePanel
+          authUrl={desktopUrl}
+          onDone={() => {
+            setDesktopUrl("");
+            refresh();
+          }}
+          onCancel={() => setDesktopUrl("")}
+        />
+      ) : null}
       {youtube && connected ? (
         <label className="check">
           <input

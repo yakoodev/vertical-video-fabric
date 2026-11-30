@@ -41,6 +41,18 @@ test("cookie площадки: чужие домены, пустые, partitione
   assert.equal(filterCookies("tiktok", [cookie("a", ".tiktok.com", { partitionKey: {} })]).length, 1);
 });
 
+test("YouTube: cookie youtube.com и google.com (для продления входа), чужие — мимо", () => {
+  const out = filterCookies("youtube", [
+    cookie("SID", ".youtube.com"),
+    cookie("SID", ".google.com"),
+    cookie("LSID", "accounts.google.com", { hostOnly: true }),
+    cookie("x", ".googleusercontent.com"),
+    cookie("y", ".tiktok.com"),
+  ]);
+  assert.deepEqual(out.map((c) => `${c.name}@${c.domain}`), ["SID@.youtube.com", "SID@.google.com", "LSID@accounts.google.com"]);
+  assert.deepEqual(PLATFORMS.youtube.extraCookieQueries, [{ url: "https://accounts.google.com/" }]);
+});
+
 test("обязательные cookie — те же, что у сервиса (app/cookies.py)", () => {
   const yt = PLATFORMS.youtube.required.map((n) => cookie(n, ".youtube.com"));
   assert.deepEqual(requiredStatus("youtube", yt), { ok: true, missing: [], present: PLATFORMS.youtube.required });
@@ -115,7 +127,7 @@ test("манифест: только нужные разрешения, без �
   const manifest = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
   assert.equal(manifest.manifest_version, 3);
   assert.deepEqual(manifest.permissions, ["cookies", "storage"]);
-  assert.deepEqual(manifest.host_permissions, ["*://*.tiktok.com/*", "*://*.youtube.com/*"]);
+  assert.deepEqual(manifest.host_permissions, ["*://*.tiktok.com/*", "*://*.youtube.com/*", "*://*.google.com/*"]);
   assert.equal(manifest.background, undefined);
   assert.equal(manifest.content_scripts, undefined);
   assert.equal(manifest.browser_specific_settings.gecko.id, "vvf-cookies@yakoo.local");

@@ -13,6 +13,7 @@ from app.cookies import (
 )
 from app.store_common import VALID_PLATFORMS
 from app.official_api_schema import public_view
+from app.google_rotation import public_fields as rotation_view
 
 
 def _valid_proxy_url(proxy_url: str) -> bool:
@@ -49,6 +50,17 @@ def _redact_proxy_url(proxy_url: str) -> str:
 
 
 USER_AGENT_MAX = 512
+GOOGLE_FAMILY = "google.com"
+_DEAD_COOKIE_VALUES = {"", "deleted", '""'}
+
+
+def _in_family(domain: str, family: str) -> bool:
+    host = str(domain or "").strip().lstrip(".").lower()
+    return bool(host) and (host == family or host.endswith(f".{family}"))
+
+
+def _live_value(value) -> bool:
+    return isinstance(value, str) and value.strip() not in _DEAD_COOKIE_VALUES
 
 
 def _account_user_agent(raw: str) -> str:
@@ -214,7 +226,8 @@ class AccountsStore:
             SELECT id, platform, label, encrypted_proxy_url, user_agent, handle, cookie_count, has_required_cookies,
                    missing_cookies, created_at, updated_at, keepalive, keepalive_at, session_state, session_reason,
                    session_checked_at, proxy_policy, session_method, publish_method, oauth_secret, oauth_remote_id, oauth_remote_name, oauth_scope,
-                   oauth_state, oauth_reason, oauth_checked_at, oauth_connected_at, ai_label
+                   oauth_state, oauth_reason, oauth_checked_at, oauth_connected_at, ai_label,
+                   gsession_rotate, gsession_at, gsession_state, gsession_reason
             FROM accounts
             WHERE deleted_at IS NULL
             ORDER BY platform, label
@@ -312,6 +325,12 @@ class AccountsStore:
         out: list[CookieRecord] = []
         changed = False
         for cookie in cookies:
+            # YouTube: «имя → значение» приходят с youtube.com (загрузка, проверка, yt-dlp). Одноимённые cookie
+            # google.com (SID, SIDCC, __Secure-*PSIDTS там свои) этим не перетираем — их продлевает
+            # app/google_rotation.py через merge_account_cookies с доменом.
+            if row["platform"] == "youtube" and _in_family(cookie.domain, GOOGLE_FAMILY):
+                out.append(cookie)
+                continue
             new_value = updates.get(cookie.name)
             if new_value and new_value != cookie.value:
                 out.append(_dc_replace(cookie, value=new_value))
@@ -342,6 +361,51 @@ class AccountsStore:
             ),
         )
         return True
+
+    def merge_account_cookies(self, account_id: int, fresh: list[dict], family: str) -> list[str]:
+        """Свежие cookie с доменами (``{name, value, domain, expires?}``, например из Set-Cookie) — в банку аккаунта,
+        только домены ``family`` (``google.com`` / ``youtube.com``): запись того же имени и домена, иначе того же имени
+        в этом семействе; нет — новая запись с её доменом. Пустые и ``deleted`` — мимо. Одной транзакцией, как
+        ``update_account_cookie_values``. Вернуть имена изменённых (значения — никогда)."""
+        items = [i for i in fresh or [] if isinstance(i, dict) and i.get("name") and _live_value(i.get("value"))
+                 and _in_family(str(i.get("domain") or ""), family)]
+        if not items:
+            return []
+        with self.db.transaction():
+            row = self.db.query_one("SELECT platform, encrypted_cookies FROM accounts WHERE id = ? AND deleted_at IS NULL",
+                                    (account_id,))
+            if not row:
+                return []
+            cookies = cookies_from_jsonable(self.cipher.decrypt_json(row["encrypted_cookies"]))
+            changed: list[str] = []
+            for item in items:
+                name, value = str(item["name"]), str(item["value"])
+                domain = str(item.get("domain") or "").strip().lower()
+                host = domain.lstrip(".")
+                same = [i for i, c in enumerate(cookies) if c.name == name and c.domain.lower().lstrip(".") == host]
+                near = same or [i for i, c in enumerate(cookies) if c.name == name and _in_family(c.domain, family)]
+                expires = item.get("expires") if isinstance(item.get("expires"), int) and item["expires"] > 0 else None
+                if near:
+                    index = near[0]
+                    old = cookies[index]
+                    if old.value == value:
+                        continue
+                    cookies[index] = _dc_replace(old, value=value, expires=expires or old.expires)
+                else:
+                    cookies.append(CookieRecord(name=name, value=value, domain=domain or f".{family}",
+                                                secure=bool(item.get("secure", True)),
+                                                http_only=bool(item.get("http_only", False)), expires=expires))
+                changed.append(name)
+            if not changed:
+                return []
+            ok, missing = required_cookie_status(row["platform"], cookies)
+            self.db.execute(
+                "UPDATE accounts SET encrypted_cookies = ?, cookie_count = ?, has_required_cookies = ?, "
+                "missing_cookies = ?, updated_at = CURRENT_TIMESTAMP, cookies_rotated_at = CURRENT_TIMESTAMP "
+                "WHERE id = ?",
+                (self.cipher.encrypt_json(cookies_to_jsonable(cookies)), len(cookies), int(ok), ",".join(missing),
+                 account_id))
+        return sorted(set(changed))
 
     def get_account_proxy_url(self, account_id: int) -> str:
         """Адрес, через который ходят запросы площадки от имени аккаунта: свой прокси; нет — только то, что владелец
@@ -380,6 +444,8 @@ class AccountsStore:
         data.pop("session_alerted", None)
         # Официальные API (app/official_api_schema.py): токены не отдаём, только «подключено» и канал.
         public_view(data)
+        # Продление входа YouTube по cookie (app/google_rotation.py): своё значение и что действует.
+        rotation_view(data)
         # Тот же выбор, что у get_account_proxy_url: без своего прокси — только разрешённое владельцем.
         policy = effective_policy(data.get("proxy_policy") or "")
         if proxy_url:

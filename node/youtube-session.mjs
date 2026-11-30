@@ -8,9 +8,10 @@
 // Только чтение: /account/account_menu (меню аккаунта) и, если задан канал, /account/accounts_list
 // (переключатель каналов). Ни загрузок, ни правок, ни переключений канала.
 //
-// node node/youtube-session.mjs < {"cookie","proxyUrl","channel"}
+// node node/youtube-session.mjs < {"cookie","proxyUrl","channel","listChannels"}
 // Ответ — JSON в stdout: {"ok":true,"loggedIn":true|false|null,"signal":"menu"|"yt_li"|"logged_in"|"",
-// "channel":{"found":bool,"label":"…"}|null,"refreshedCookies":{имя: значение}}; сбой — {"ok":false,"error",…}.
+// "channel":{"found":bool,"label":"…"}|null,"channels":{"count":N}|null,"refreshedCookies":{имя: значение}};
+// сбой — {"ok":false,"error",…}. channels — только при listChannels (проверка после продления cookie Google).
 // Свежие cookie — и при сбое: Google мог уже сменить __Secure-*PSIDTS (Python пишет их обратно).
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -62,17 +63,29 @@ export async function check(payload, { createClient, cookieJar = new Map(), log 
     const response = await yt.actions.execute('/account/account_menu', { client: 'WEB' });
     const login = loginFromMenu(response?.data ?? response);
     let channel = null;
+    let channels = null;
     const target = parseChannelTarget(payload.channel);
-    if (login.loggedIn && target) {
+    if (login.loggedIn && (target || payload.listChannels)) {
       // Канал аккаунта виден у этого входа? Только список, без переключения. Не нашёлся — вход всё равно жив.
+      // listChannels — весь список (сколько каналов у входа): пустой список — вход умер (12–16.11).
       try {
-        const identities = await listIdentities(yt, { log, until: (found) => !!matchIdentity(found, target) });
-        channel = { found: !!matchIdentity(identities, target), label: target.label };
+        // Хватает первого непустого ответа (каналы есть) или найденного канала аккаунта.
+        const until = target ? (found) => !!matchIdentity(found, target) : (found) => found.length > 0;
+        // Первый вход (authuser=0) не ответил — «каналов нет» не знаем, это не «вход умер».
+        let firstFailed = false;
+        const listLog = (line) => {
+          if (String(line).startsWith('accounts_list authuser=0:')) firstFailed = true;
+          log(line);
+        };
+        const identities = await listIdentities(yt, { log: listLog, until });
+        const count = Array.isArray(identities) ? identities.length : 0;
+        if (target) channel = { found: !!matchIdentity(identities, target), label: target.label };
+        if (payload.listChannels && !(firstFailed && count === 0)) channels = { count };
       } catch (error) {
         log(`channel list failed: ${errorDetail(error).slice(0, 160)}`);
       }
     }
-    return { ok: true, ...login, channel, refreshedCookies: refreshed() };
+    return { ok: true, ...login, channel, channels, refreshedCookies: refreshed() };
   } catch (error) {
     return { ok: false, error: errorDetail(error), refreshedCookies: refreshed() };
   }

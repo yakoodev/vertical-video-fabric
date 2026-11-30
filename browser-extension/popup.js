@@ -61,7 +61,9 @@ async function start(platformId) {
     return;
   }
   show("main");
-  state.cookies = filterCookies(platformId, await readCookies(platform.cookieQuery, state.tab));
+  const read = [await readCookies(platform.cookieQuery, state.tab)];
+  for (const query of platform.extraCookieQueries || []) read.push(await readCookies(query, state.tab));
+  state.cookies = filterCookies(platformId, read.flat());
   state.status = requiredStatus(platformId, state.cookies);
   const login = $("login-state");
   if (state.status.ok) {

@@ -264,6 +264,11 @@ def _domain_ok(domain: str) -> bool:
     return any(d == base or d.endswith("." + base) for base in ("youtube.com", "google.com"))
 
 
+def _is_google(domain: str) -> bool:
+    d = (domain or "").lower().lstrip(".")
+    return d == "google.com" or d.endswith(".google.com")
+
+
 def rotated_cookie_values(original: Iterable[CookieRecord], jar_text: str) -> dict[str, str]:
     """Что yt-dlp поменял в банке cookie: {имя: новое значение} — только домены YouTube/Google.
 
@@ -273,9 +278,14 @@ def rotated_cookie_values(original: Iterable[CookieRecord], jar_text: str) -> di
         fresh = parse_cookie_input(jar_text, "youtube")
     except ValueError:
         return {}
+    original = list(original)
     by_key = {(c.domain.lower(), c.name): c.value for c in original}
     by_name = {c.name: c.value for c in original}
-    fresh = [c for c in fresh if c.value and _domain_ok(c.domain)]
+    # Одноимённая cookie google.com рядом с youtube.com: слияние по имени пишет в youtube.com — значение google.com
+    # туда не годится (cookie google.com продлевает app/google_rotation.py).
+    youtube_names = {c.name for c in original if not _is_google(c.domain)}
+    fresh = [c for c in fresh if c.value and _domain_ok(c.domain)
+             and not (_is_google(c.domain) and c.name in youtube_names)]
     updates: dict[str, str] = {}
     exact: set[str] = set()
     for c in fresh:  # сначала записи с тем же доменом, что у сохранённой
