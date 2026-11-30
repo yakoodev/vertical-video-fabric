@@ -73,10 +73,10 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "add_voiceover", "check_voiceover", "tts_preview", "list_voices")),
     "screens": ("плашка с именем, концовка, промо приложения, холст", (
         "set_nameplate", "set_end_screen", "build_app_promo", "create_canvas_clip")),
-    "assets": ("библиотека: картинки и видео по ссылке, поиск мемов, шрифты, паки, генерация", (
+    "assets": ("библиотека: картинки и видео по ссылке, поиск мемов, шрифты, паки, генерация, бумажные ассеты коллажа", (
         "list_assets", "search_web_images", "add_image_from_url", "add_video_from_url", "add_video_from_source",
         "upload_image", "upload_video", "generate_image", "list_fonts", "upload_font", "search_emoji", "list_packs",
-        "search_pack", "svg_to_webm")),
+        "search_pack", "svg_to_webm", "make_paper_asset", "paper_presets")),
     "sources": ("исходники: расшифровка, склейки планов, лист кадров, чат Twitch, новый клип, компиляция, "
                 "новый источник из торрента или окном локальной записи", (
         "get_source_transcript", "get_shots", "source_contact_sheet", "chat_activity", "get_chat", "create_clip",
@@ -147,7 +147,7 @@ _PRELOAD = {
              "слоу", "замедл", "ускор", "реверс", "задом", "цвет", "баланс", "экспоз", "светлее", "темнее",
              "аватар", "вебк", "тикток-част", "части для тикток", "части тикток"),
     "screens": ("плашк", "концовк", "end screen", "промо", "холст"),
-    "assets": ("картинк", "библиотек", "шрифт"),
+    "assets": ("картинк", "библиотек", "шрифт", "коллаж", "вырезк", "бумаг"),
     "sources": ("исходник", "расшифровк", "новый клип", "нарез", "момент", "компиляц", "торрент", "magnet", "магнет"),
     "ai_video": ("ии-видео", "ии видео", "сценари", "раскадров", "персонаж", "шот-лист", "серию с нуля"),
     "explainer": ("объяснял", "маскот", "библиотек поз", "позы маскота", "темы канала", "очередь тем"),

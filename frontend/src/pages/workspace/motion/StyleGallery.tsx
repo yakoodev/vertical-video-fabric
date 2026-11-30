@@ -155,8 +155,8 @@ export function StylesPanel({
   );
 }
 
-function RuleList({ title, items, kind }: { title: string; items: string[]; kind: "do" | "dont" }) {
-  if (!items.length) return null;
+function RuleList({ title, items, kind }: { title: string; items?: string[]; kind: "do" | "dont" | "note" }) {
+  if (!items?.length) return null;
   return (
     <div className={`sty-rules sty-rules--${kind}`}>
       <strong>{title}</strong>
@@ -237,7 +237,7 @@ function StyleDialog({
               {style.builtin ? " · встроенный" : " · свой"}
             </span>
             {style.demo ? (
-              <a className="btn ghost sm" href={style.demo} target={style.demo.startsWith("/") ? undefined : "_blank"} rel="noreferrer">
+              <a className="btn ghost sm" href={style.demo} target={style.demo.startsWith("/") && !style.demo.startsWith("/media/") ? undefined : "_blank"} rel="noreferrer">
                 ▶ Пример
               </a>
             ) : null}
@@ -258,6 +258,22 @@ function StyleDialog({
               <RuleList title="Делать" items={style.do} kind="do" />
               <RuleList title="Не делать" items={style.dont} kind="dont" />
             </div>
+            {style.not?.length || style.camera ? (
+              <div className="sty-rules-row">
+                <RuleList title="Это НЕ" items={style.not} kind="note" />
+                {style.camera ? (
+                  <RuleList
+                    title="Камера"
+                    items={[
+                      ...(style.camera.allowed ?? []).map((c) => `можно: ${c}`),
+                      ...(style.camera.forbidden ?? []).map((c) => `нельзя: ${c}`),
+                    ]}
+                    kind="note"
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            <RuleList title="Грабли: проблема → исправление" items={style.pitfalls} kind="note" />
             <p className="sty-workflow">☝ {firstFrameRule}</p>
             {style.prompt ? (
               <div className="sty-prompt">

@@ -844,6 +844,11 @@ headless Chromium (CDP через `--remote-debugging-pipe`, без Puppeteer; �
 `POST /api/svg-to-webm {svg | asset_id, duration?, fps?, width?, height?, scale?, strip_bg?, label?}`, MCP
 `svg_to_webm`; SVG-баннер рендера (`POST /api/banners` с `.svg`) переводится в webm сам.
 
+**Бумажные ассеты** (`app/paper/`, MCP `make_paper_asset`): вырезки, обрывки, лента, штамп, растр, «старое фото»
+и газета рисуются кодом один раз в PNG с альфой и дальше — обычный файл библиотеки для слоя `image`. «Рисуется по
+шагам» (`stages`) — APNG: кадры по 83 мс (на двойках), у последнего задержка 60 с, поэтому слой проигрывает шаги с
+начала слоя и стоит на готовой картинке (слою дольше 60 с после конца шагов — разрезать на два: шаги + статичный PNG).
+
 ### Слово на поверхности и след броска (`tracked_text`, `trail`)
 
 Слои «в мире игры» по треку сервиса (`app/world_track.py`; алгоритмы — `app/surface_track.py` и

@@ -47,6 +47,10 @@ FIRST_FRAME_RULE = "Сначала один кадр на утверждение
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,47}$")
 FRAME_EXTS = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+# Демо встроенного стиля — файл в репозитории (docs/, assets/): ролик или анимированная картинка.
+DEMO_EXTS = {".mp4": "video/mp4", ".webm": "video/webm", ".png": "image/png", ".gif": "image/gif"}
+# Необязательные разделы карточки: чем стиль НЕ является, камера можно/нельзя, грабли «проблема → исправление».
+EXTRA_LISTS = ("not", "pitfalls")
 MAX_FRAME_BYTES = 6 * 1024 * 1024
 LIMITS = {"name": 80, "category": 40, "summary": 300, "look": 1500, "sound": 1000, "prompt": 2500, "demo": 500}
 LIST_LIMIT, ITEM_LIMIT = 8, 240
@@ -195,9 +199,11 @@ def _clean(data: dict, base: dict | None = None) -> dict:
     for key in TEXT_FIELDS:
         if key in data:
             out[key] = _text(data[key], LIMITS[key])
-    for key in ("do", "dont"):
+    for key in ("do", "dont", *EXTRA_LISTS):
         if key in data:
             out[key] = _items(data[key])
+    if isinstance(data.get("camera"), dict):
+        out["camera"] = {k: _items(data["camera"].get(k)) for k in ("allowed", "forbidden")}
     if "palette" in data:
         out["palette"] = _palette(data["palette"])
     if "apply" in data:
@@ -243,8 +249,9 @@ def create_user_style(data: dict) -> dict:
     base: dict = {}
     if data.get("based_on"):
         source = get_style(data["based_on"])
-        base = {k: source.get(k) for k in (*TEXT_FIELDS, "do", "dont", "palette", "apply") if source.get(k) is not None}
-        base["demo"] = base.get("demo") or ""
+        base = {k: source.get(k) for k in (*TEXT_FIELDS, "do", "dont", *EXTRA_LISTS, "camera", "palette", "apply")
+                if source.get(k) is not None}
+        base["demo"] = "" if _repo_demo(source) else base.get("demo") or ""  # демо встроенного — не ссылка, не копируем
         if "name" not in data:
             base["name"] = f"{source['name']} (своя версия)"[:LIMITS["name"]]
     style_id = str(data.get("id") or "").strip().lower()
@@ -348,6 +355,26 @@ def frame_media_type(path: Path) -> str:
     return FRAME_EXTS.get(path.suffix.lower(), "application/octet-stream")
 
 
+def _repo_demo(card: dict) -> bool:
+    raw = str(card.get("demo") or "")
+    return bool(card.get("builtin")) and (raw.startswith("docs/") or raw.startswith("assets/"))
+
+
+def demo_path(style_id: Any) -> Path | None:
+    """Файл демо встроенного стиля в репозитории (docs/ и assets/: mp4, webm, png, gif) или None."""
+    card = get_style(style_id)
+    if not _repo_demo(card):
+        return None
+    path = (ROOT / str(card["demo"])).resolve()
+    if ROOT not in path.parents or path.suffix.lower() not in DEMO_EXTS or not path.is_file():
+        return None
+    return path
+
+
+def demo_media_type(path: Path) -> str:
+    return DEMO_EXTS.get(path.suffix.lower(), "application/octet-stream")
+
+
 # --------------------------------------------------------------------------- #
 # Вид для API и агентов
 # --------------------------------------------------------------------------- #
@@ -362,14 +389,28 @@ def _frame_url(card: dict) -> str | None:
     return f"/media/style-catalog/{card['id']}/frame?v={int(path.stat().st_mtime)}"
 
 
+def _demo_url(card: dict) -> str:
+    if not _repo_demo(card):
+        return card.get("demo") or ""
+    path = demo_path(card["id"])
+    return f"/media/style-catalog/{card['id']}/demo?v={int(path.stat().st_mtime)}" if path else ""
+
+
+def _extras(card: dict) -> dict:
+    out: dict = {k: list(card[k]) for k in EXTRA_LISTS if card.get(k)}
+    if isinstance(card.get("camera"), dict):
+        out["camera"] = {k: list(card["camera"].get(k) or []) for k in ("allowed", "forbidden")}
+    return out
+
+
 def view(card: dict) -> dict:
     return {
         "id": card["id"], "version": int(card.get("version") or 1), "name": card["name"],
         "category": card["category"], "summary": card.get("summary") or "", "look": card.get("look") or "",
         "sound": card.get("sound") or "", "do": list(card.get("do") or []), "dont": list(card.get("dont") or []),
-        "frame_url": _frame_url(card), "palette": list(card.get("palette") or []), "demo": card.get("demo") or "",
+        "frame_url": _frame_url(card), "palette": list(card.get("palette") or []), "demo": _demo_url(card),
         "prompt": card.get("prompt") or "", "apply": card.get("apply"), "builtin": bool(card.get("builtin")),
-        "based_on": card.get("based_on"), "updated_at": card.get("updated_at"),
+        "based_on": card.get("based_on"), "updated_at": card.get("updated_at"), **_extras(card),
     }
 
 
@@ -391,9 +432,9 @@ def agent_card(card: dict, rules: bool = False) -> dict:
     """Карточка для агента: вид, звук, можно/нельзя, промпт; ``rules`` — с общими правилами режиссуры и техники."""
     out = {**brief(card), "look": card.get("look") or "", "sound": card.get("sound") or "",
            "do": card.get("do") or [], "dont": card.get("dont") or [], "prompt": card.get("prompt") or "",
-           "workflow": FIRST_FRAME_RULE}
+           "workflow": FIRST_FRAME_RULE, **_extras(card)}
     if card.get("demo"):
-        out["demo"] = card["demo"]
+        out["demo"] = _demo_url(card) or card["demo"]
     if card.get("apply"):
         out["apply_hint"] = f"apply_style(style=\"{card['apply']}\") ставит образ, субтитры, переход, фон и эффект"
     if rules:
@@ -484,6 +525,14 @@ def block_for_plan(store: Any, clip_plan_id: int) -> str:
         lines.append("Делай: " + "; ".join(card["do"]))
     if card.get("dont"):
         lines.append("Не делай: " + "; ".join(card["dont"]))
+    if card.get("not"):
+        lines.append("Это НЕ: " + "; ".join(card["not"]))
+    camera = card.get("camera") if isinstance(card.get("camera"), dict) else {}
+    if camera.get("allowed") or camera.get("forbidden"):
+        lines.append("Камера: можно — " + "; ".join(camera.get("allowed") or ["—"]) + "; нельзя — "
+                     + "; ".join(camera.get("forbidden") or ["—"]))
+    if card.get("pitfalls"):
+        lines.append("Грабли (проблема → исправление): " + "; ".join(card["pitfalls"]))
     if card.get("apply"):
         lines.append(f"Оформление одним вызовом: apply_style(style=\"{card['apply']}\").")
     lines.append(f"Порядок: {FIRST_FRAME_RULE} Правки и замки владельца главнее карточки.")
@@ -513,6 +562,8 @@ def check_builtin() -> list[str]:
             problems.append(f"{cid}: нет правил do/dont")
         if card.get("frame") and frame_path(cid) is None:
             problems.append(f"{cid}: кадр {card['frame']} не найден")
+        if _repo_demo(card) and demo_path(cid) is None:
+            problems.append(f"{cid}: демо {card['demo']} не найдено")
     return problems
 
 

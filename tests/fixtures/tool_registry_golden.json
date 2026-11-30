@@ -1772,6 +1772,31 @@
 "module": null,
 "handler": "h_gauntlet_log",
 "label": true
+},
+{
+"name": "make_paper_asset",
+"title": "Рисую бумажный ассет",
+"description": "f7dabceb719d44e3",
+"parameters": "6604135a7c8762c5",
+"mutating": false,
+"scope": "global",
+"module": "paper_assets",
+"handler": "h_make_paper_asset",
+"label": true,
+"cost": [
+"cpu"
+]
+},
+{
+"name": "paper_presets",
+"title": "Смотрю пресеты бумаги",
+"description": "d19d94ca8d1a2b24",
+"parameters": "55753501802e539f",
+"mutating": false,
+"scope": "global",
+"module": "paper_assets",
+"handler": "h_paper_presets",
+"label": true
 }
 ],
 "discovery": [

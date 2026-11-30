@@ -30,6 +30,7 @@
 .sty-rules--do strong { color: var(--success); }
 .sty-rules--dont { border-color: var(--danger); background: var(--danger-soft); }
 .sty-rules--dont strong { color: var(--danger); }
+.sty-rules--note { background: var(--surface-2, transparent); }
 .sty-workflow { font-size: 12.5px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--warn); background: var(--warn-soft); }
 .sty-prompt { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; background: var(--surface-2); }
 .sty-prompt-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
