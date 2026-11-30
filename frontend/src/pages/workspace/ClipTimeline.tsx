@@ -142,9 +142,14 @@ export function ClipTimeline({
   onAudioEditChange,
   canvas,
   overlay,
+  agentLocks,
+  onToggleAgentLock,
 }: {
   /** Поверх дорожек (как плейхед): метки и каретка агента голосового монтажа. */
   overlay?: (pps: number, duration: number) => React.ReactNode;
+  /** 🔒 Дорожки, запертые для агентов (g0…g7, audio, camera, inserts — app/human_edits.py); нет — замков не видно. */
+  agentLocks?: string[];
+  onToggleAgentLock?: (track: string, locked: boolean) => void;
   pieces: AiSegment[];
   inserts: MontageInsert[];
   subLines: SubtitleLine[];
@@ -443,7 +448,7 @@ export function ClipTimeline({
     return (
       <div
         key={l.id}
-        className={`ctl-block ctl-block--layer ctl-block--${l.type}${selectedLayer === l.id ? " on" : ""}${l.hidden ? " is-hidden" : ""}`}
+        className={`ctl-block ctl-block--layer ctl-block--${l.type}${selectedLayer === l.id ? " on" : ""}${l.hidden ? " is-hidden" : ""}${agentLocks?.includes(l.type === "audio" ? "audio" : `g${l.track ?? 0}`) ? " is-agent-locked" : ""}`}
         style={{ left: lv.a * pps, width: Math.max(8, (lv.b - lv.a) * pps) }}
         onPointerDown={(e) => startDrag(e, { kind: "layer", index: i, mode: "move", a: l.start, b: l.end, track: l.track ?? 0 })}
         title={`${layerTitle(l)} · ${formatDuration(l.start)}–${formatDuration(l.end)}`}
@@ -456,6 +461,39 @@ export function ClipTimeline({
         ))}
         <span className="ctl-grip" data-resize="end" />
       </div>
+    );
+  };
+
+  // Заголовок дорожки: 🔒 — агентам нельзя (app/human_edits.py), 👁/🔈 — скрыть или заглушить все её слои.
+  const lockButton = (key: string) => {
+    if (!agentLocks || !onToggleAgentLock) return null;
+    const on = agentLocks.includes(key);
+    return (
+      <button
+        type="button"
+        className={`ctl-label-btn${on ? " on" : ""}`}
+        title={on ? "Дорожка заперта для агентов: ассистент, MCP и голосовой монтаж её не трогают. Нажмите — отпереть" : "Запереть дорожку для агентов"}
+        onClick={() => onToggleAgentLock(key, !on)}
+      >
+        {on ? "🔒" : "🔓"}
+      </button>
+    );
+  };
+  const trackEye = (track: number | null) => {
+    const own = layers.filter((l) => (track === null ? l.type === "audio" : l.type !== "audio" && (l.track ?? 0) === track));
+    if (!own.length || !onLayersChange) return null;
+    const hidden = own.every((l) => l.hidden);
+    const ids = new Set(own.map((l) => l.id));
+    const label = track === null ? (hidden ? "🔇" : "🔈") : hidden ? "🙈" : "👁";
+    return (
+      <button
+        type="button"
+        className={`ctl-label-btn${hidden ? " off" : ""}`}
+        title={track === null ? (hidden ? "Включить звуки дорожки" : "Заглушить все звуки дорожки") : hidden ? "Показать слои дорожки" : "Скрыть все слои дорожки"}
+        onClick={() => onLayersChange(layers.map((l) => (ids.has(l.id) ? ({ ...l, hidden: !hidden } as Layer) : l)))}
+      >
+        {label}
+      </button>
     );
   };
 
@@ -633,14 +671,26 @@ export function ClipTimeline({
           <div className="ctl-label ctl-label--ruler" />
           {gTracks.map((tr) => (
             <div key={tr} className="ctl-label ctl-label--g">
-              Графика {tr + 1}
+              <span className="ctl-label-name">Графика {tr + 1}</span>
+              {trackEye(tr)}
+              {lockButton(`g${tr}`)}
             </div>
           ))}
           <div className="ctl-label">Клипы</div>
           <div className="ctl-label">Субтитры</div>
-          <div className="ctl-label">Вставки</div>
-          <div className="ctl-label ctl-label--g">Звуки</div>
-          <div className="ctl-label ctl-label--cam">Камера</div>
+          <div className="ctl-label">
+            <span className="ctl-label-name">Вставки</span>
+            {lockButton("inserts")}
+          </div>
+          <div className="ctl-label ctl-label--g">
+            <span className="ctl-label-name">Звуки</span>
+            {trackEye(null)}
+            {lockButton("audio")}
+          </div>
+          <div className="ctl-label ctl-label--cam">
+            <span className="ctl-label-name">Камера</span>
+            {lockButton("camera")}
+          </div>
           <div className="ctl-label" title="Звук видео. Протяните мышью по дорожке — заглушить отрезок (картинка останется)">
             Звук
           </div>

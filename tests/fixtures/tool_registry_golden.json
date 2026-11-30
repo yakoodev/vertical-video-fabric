@@ -144,6 +144,17 @@
 "label": false
 },
 {
+"name": "get_motion_rules",
+"title": "Правила движения",
+"description": "c8abf8f3ecc291d2",
+"parameters": "142d4333d14be1ce",
+"mutating": false,
+"scope": "global",
+"module": null,
+"handler": "h_get_motion_rules",
+"label": true
+},
+{
 "name": "get_scene_reference",
 "title": "Справка по 3D-сценам",
 "description": "4374e4eb54dd6761",
@@ -169,7 +180,7 @@
 "name": "add_layers",
 "title": "Добавляю слои",
 "description": "174ff7b4a374fdf8",
-"parameters": "fc81e31ce3cce5da",
+"parameters": "a03c7a3befed4652",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -246,7 +257,7 @@
 "name": "set_camera",
 "title": "Наезды камеры",
 "description": "624ab4e6ceca67a6",
-"parameters": "836c898ef8415e49",
+"parameters": "8a78bddaa492c91d",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -268,7 +279,7 @@
 "name": "flow_transition",
 "title": "Ставлю перетекающий переход",
 "description": "9539b398e8a83a5d",
-"parameters": "3e7eaa9378f24ec3",
+"parameters": "39c97bf053630c9f",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -674,8 +685,8 @@
 {
 "name": "set_music",
 "title": "Подкладываю музыку",
-"description": "544e2a5a430f4a5e",
-"parameters": "377fb5303bd8e036",
+"description": "3d02ebc2176f5224",
+"parameters": "a8fbaed3293d1656",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -1214,11 +1225,22 @@
 "name": "auto_mix",
 "title": "Свожу звук",
 "description": "b0b85d8c2f4b7b77",
-"parameters": "a792daf66888e77e",
+"parameters": "2bcc85eb3a98ea60",
 "mutating": true,
 "scope": "clip",
 "module": null,
 "handler": "h_auto_mix",
+"label": true
+},
+{
+"name": "balance_sfx",
+"title": "Выравниваю звуки",
+"description": "2a3130ecfdcd46fc",
+"parameters": "9d9db5eecce8d06a",
+"mutating": true,
+"scope": "clip",
+"module": null,
+"handler": "h_balance_sfx",
 "label": true
 },
 {
@@ -1235,7 +1257,7 @@
 {
 "name": "audio_fx_reference",
 "title": "Смотрю звуковые эффекты",
-"description": "a5d98aff1e59324b",
+"description": "c621e53e07f8cd40",
 "parameters": "47055dafa1144126",
 "mutating": false,
 "scope": "global",
@@ -1702,6 +1724,31 @@
 "scope": "global",
 "module": "amv",
 "handler": "h_amv_status",
+"label": true
+},
+{
+"name": "check_render",
+"title": "Проверяю готовый файл",
+"description": "4db09e9c6945c478",
+"parameters": "744948fad29aec3b",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_check_render",
+"label": false,
+"cost": [
+"cpu"
+]
+},
+{
+"name": "gauntlet_log",
+"title": "Таблица кругов проверяющего",
+"description": "f922c52bb552056c",
+"parameters": "8536d7eef9aa8e08",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_gauntlet_log",
 "label": true
 }
 ],

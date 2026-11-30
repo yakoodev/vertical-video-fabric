@@ -27,7 +27,8 @@
 Где живёт: ``render_settings.music_fit`` — ``{mode: "end"}`` (подбирать; по умолчанию у ``set_music`` без
 start_sec и у нового трека в редакторе, ``editor_save``), ``{mode: "off"}`` (старт выбран владельцем или агентом —
 не трогаем), None — старые клипы, как было; ещё ``min_start``, ``end_at`` и ``start``/``prev`` (что записал подбор —
-отличить его старт от сдвинутого руками). Подобранный старт
+отличить его старт от сдвинутого руками), ``cut_in`` — нарастание на точке входа (``CUT_IN_SEC``, у новых подборов:
+трек открывается с середины без щелчка). Подобранный старт
 пишется в ``music_start_sec``: превью, карта долей, реакция слоёв и рендер слышат одно и то же. Перед рендером
 (``refit_plan``) старт пересчитывается под текущую длину ролика (вырезы, стоп-кадры меняют её) — со сдвигом на
 целые такты, если сетка известна, чтобы привязанные к долям слои не съехали; клип с текстом песни (слои
@@ -79,6 +80,10 @@ GRID_MIN_CONFIDENCE = 0.25
 # Пересчёт перед рендером: меньше этого сдвига — не трогаем.
 REFIT_MIN_SHIFT_SEC = 0.05
 LYRIC_PREFIX = "lyric"
+# Вход трека с середины: короткое нарастание на точке входа (motion-video-kit backtime-music --fade-in 0.04), чтобы
+# не щёлкнул обрыв волны. Пишется в music_fit.cut_in у НОВЫХ подборов; у старых клипов поля нет — звук как был.
+CUT_IN_SEC = 0.04
+CUT_IN_MAX_SEC = 2.0
 
 
 # --------------------------------------------------------------------------- #
@@ -342,7 +347,22 @@ def normalize_fit(raw: Any) -> dict | None:
             continue
         if math.isfinite(value) and 0.0 <= value <= 3600.0:
             out[key] = round(value, 2)
+    try:
+        cut = float(raw.get("cut_in"))
+    except (TypeError, ValueError):
+        cut = None
+    if cut is not None and math.isfinite(cut) and 0.0 <= cut <= CUT_IN_MAX_SEC:
+        out["cut_in"] = round(cut, 3)
     return out
+
+
+def cut_in_sec(rs: dict, start_sec: float | None = None) -> float:
+    """Нарастание музыки на точке входа (с): только если трек начинается не с 0 и у подбора записан ``cut_in``."""
+    cfg = normalize_fit(rs.get("music_fit"))
+    start = float(rs.get("music_start_sec") or 0.0) if start_sec is None else float(start_sec or 0.0)
+    if not cfg or start <= 0.0:
+        return 0.0
+    return float(cfg.get("cut_in") or 0.0)
 
 
 def fit_mode(rs: dict) -> str | None:
@@ -486,7 +506,8 @@ def editor_save(current: dict, incoming: dict) -> dict:
         return out
     if incoming.get("track_id") != current.get("track_id"):
         if abs(new_start) < 0.01:
-            out["music_fit"] = {"mode": "end", **({"min_start": cur["min_start"]} if cur and "min_start" in cur else {})}
+            out["music_fit"] = {"mode": "end", "cut_in": CUT_IN_SEC,
+                                **({"min_start": cur["min_start"]} if cur and "min_start" in cur else {})}
         return out
     if abs(new_start - old_start) < 0.01:
         return out

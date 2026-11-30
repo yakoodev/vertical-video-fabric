@@ -30,6 +30,7 @@ from typing import Any, Callable
 
 from app import agent_tools
 from app.agent_tools import ToolContext
+from app.editor_pointers import publish_change
 from app.ai.agent_loop import MAX_OUTPUT_TOKENS, TurnBusy, TurnCancelled, TurnPolicy, TurnState, run_loop  # noqa: F401
 from app.settings import settings
 
@@ -152,6 +153,8 @@ class ClipPolicy(TurnPolicy):
             else:
                 result, ok = agent_tools.run_tool(self.ctx, name, args, validate=True)
                 _step_from_result(step, result, ok)
+                # Открытая монтажка клипа показывает правку сразу, не дожидаясь конца хода.
+                publish_change(self.clip_plan_id, name, ok, "chat")
                 if self.hooks:
                     self.hooks.decorate(step, name, result, ok)
         if ok and name in LINT_TOOLS and isinstance(result, dict):

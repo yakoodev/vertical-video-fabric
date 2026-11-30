@@ -4,7 +4,7 @@
  * выбранного на дорожке «Камера».
  */
 import { useState } from "react";
-import { DEFAULT_FOV, EASING_NAMES, type CameraKey } from "@/motion";
+import { DEFAULT_FOV, EASING_LABELS, EASING_NAMES, type CameraKey } from "@/motion";
 import { motionApi } from "@/api/motion";
 
 type Props = {
@@ -282,7 +282,7 @@ export function CameraPanel({ camera, selectedIndex, now, clipDuration, onChange
             <select className="input" value={key.ease ?? "inOutCubic"} onChange={(e) => patch({ ease: e.target.value as CameraKey["ease"] })}>
               {EASING_NAMES.map((n) => (
                 <option key={n} value={n}>
-                  {n}
+                  {EASING_LABELS[n] ? `${EASING_LABELS[n]} (${n})` : n}
                 </option>
               ))}
             </select>

@@ -27,6 +27,7 @@ from app.end_screen import normalize_end_screen
 from app.freeze import normalize_freezes
 from app.montage_assets import normalize_inserts
 from app.music_fit import normalize_fit
+from app.human_edits import normalize_marks
 from app.motion import normalize_camera, normalize_layers, normalize_motion_blur
 from app.stream_layout import normalize_layout
 from app.transitions import normalize_transition
@@ -129,7 +130,8 @@ def normalize_render_settings(raw: object) -> dict:
     """Coerce whatever was stored/sent into the full settings shape."""
     src = raw if isinstance(raw, dict) else {}
     engine = src.get("sub_engine")
-    return {
+    layers = normalize_layers(src.get("layers"))
+    out = {
         "preset_id": _opt_int(src.get("preset_id")),
         "subs_on": _bool(src.get("subs_on")),
         "sub_id": _opt_int(src.get("sub_id")),
@@ -153,7 +155,7 @@ def normalize_render_settings(raw: object) -> dict:
         "inserts": normalize_inserts(src.get("inserts")),
         # Моушн-слои и наезды камеры (docs/motion/spec.md). Рендер читает их
         # прямо из настроек плана, как и вставки, — в kwargs рендера их нет.
-        "layers": normalize_layers(src.get("layers")),
+        "layers": layers,
         "camera": normalize_camera(src.get("camera")),
         # Раскладка стрима: вебка сверху + геймплей и т.п. (app/stream_layout.py).
         # Как и слои, рендер читает её прямо из настроек плана; single — как раньше.
@@ -201,6 +203,9 @@ def normalize_render_settings(raw: object) -> dict:
         # Входы новых текстов без своего in берутся отсюда (add_layers).
         "style": _style_mark(src.get("style")),
     }
+    # Правки и замки человека (app/human_edits.py): только непустые — клип без них нормализуется как раньше.
+    out.update(normalize_marks(src, layers))
+    return out
 
 
 def _style_mark(raw: object) -> dict | None:

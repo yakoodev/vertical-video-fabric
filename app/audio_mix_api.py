@@ -3,7 +3,9 @@
 
 * ``GET  /api/audio-fx/reference`` — эффекты, параметры, пресеты;
 * ``GET  /api/clip-plans/{id}/audio-mix?use_render=true`` — отчёт сведения по стемам;
-* ``POST /api/clip-plans/{id}/auto-mix`` ``{dry_run?, target_lufs?, music_under_voice_db?, duck_db?}``.
+* ``POST /api/clip-plans/{id}/auto-mix`` ``{dry_run?, target_lufs?, music_under_voice_db?, duck_db?, sfx_mode?}``;
+* ``POST /api/clip-plans/{id}/balance-sfx`` ``{dry_run?, target_db?, cap_db?, soften?}`` — MCP ``balance_sfx``
+  (звуки-эффекты в своей полосе над подложкой, app/sfx_gain.py).
 """
 
 # Без from __future__ import annotations: FastAPI читает аннотации вида _auth: auth_dep при объявлении.
@@ -46,12 +48,32 @@ def build_audio_mix_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRo
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         args = {k: payload[k] for k in ("dry_run", "target_lufs", "music_under_voice_db", "duck_db",
-                                        "sfx_under_voice_db") if k in payload}
+                                        "sfx_under_voice_db", "sfx_mode") if k in payload}
         ctx = ToolContext(store=store, clip_plan_id=clip_plan_id,
                           on_first_change=lambda: snapshot(store, clip_plan_id, "автосведение"))
         result, ok = run_tool(ctx, "auto_mix", args)
         if not ok:
             raise HTTPException(status_code=400, detail=(result or {}).get("error") or "автосведение не вышло")
+        return result
+
+    @router.post("/api/clip-plans/{clip_plan_id}/balance-sfx",
+                 summary="🎚 Звуки-эффекты в своей полосе над голосом и музыкой (2–8 кГц под пределом)")
+    def api_balance_sfx(clip_plan_id: int, _auth: auth_dep,  # type: ignore[valid-type]
+                        payload: dict = Body(default={})) -> dict:
+        from app.agent_tools import ToolContext, run_tool
+        from app.clip_history import snapshot
+
+        store = get_store()
+        try:
+            store.get_clip_plan(clip_plan_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        args = {k: payload[k] for k in ("dry_run", "target_db", "cap_db", "peak_cap_db", "soften") if k in payload}
+        ctx = ToolContext(store=store, clip_plan_id=clip_plan_id,
+                          on_first_change=lambda: snapshot(store, clip_plan_id, "громкость звуков"))
+        result, ok = run_tool(ctx, "balance_sfx", args)
+        if not ok:
+            raise HTTPException(status_code=400, detail=(result or {}).get("error") or "звуки не выровнялись")
         return result
 
     return router

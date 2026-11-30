@@ -1,5 +1,6 @@
 import { LintPanel } from "@/pages/workspace/LintPanel";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
+import { ClipQcSection } from "@/pages/workspace/editor/inspector/ClipQcSection";
 
 /** Вкладка «Проверка»: проверка перед сдачей. */
 export function InspectorCheckPane({ session }: { session: DraftsEditorSession }) {
@@ -20,6 +21,14 @@ export function InspectorCheckPane({ session }: { session: DraftsEditorSession }
           />
         ) : null}
       </section>
+      {activePlan ? (
+        <section className="insp-section">
+          <div className="insp-section-head">
+            <span className="insp-section-title">Готовый файл: ✗ / ! / ✓</span>
+          </div>
+          <ClipQcSection clipPlanId={activePlan.id} onSeek={(t) => seekClipTime(t, false)} />
+        </section>
+      ) : null}
     </div>
   );
 }

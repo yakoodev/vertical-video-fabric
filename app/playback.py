@@ -21,6 +21,13 @@ from urllib.parse import quote
 SOURCE_FADE_NOTE = "громкость ролика (−14 LUFS) рендер выравнивает в конце; в предпросмотре — как в записи"
 
 
+def _cut_in_sec(rs: dict) -> float:
+    """Нарастание музыки на входе трека с середины (app/music_fit.py) — как в рендере."""
+    from app.music_fit import cut_in_sec
+
+    return cut_in_sec(rs)
+
+
 def revision(store: Any, clip_plan_id: int) -> str:
     """Отпечаток монтажа клипа: сменился — кто-то (агент, другая вкладка) правил клип."""
     plan = store.get_clip_plan(clip_plan_id)
@@ -279,7 +286,7 @@ def playback_plan(store: Any, clip_plan_id: int) -> dict:
                 "fixed_db": mix.get("music_db"),
                 "start_sec": max(0.0, float(rs.get("music_start_sec") or 0)),
                 "loop": bool(preset.get("music_loop", True)),
-                "fade_in": float(preset.get("music_fade_in_sec") or 0),
+                "fade_in": max(float(preset.get("music_fade_in_sec") or 0), _cut_in_sec(rs)),
                 "fade_out": max(float(preset.get("music_fade_out_sec") or 0), hold),
                 "duck": bool(preset.get("music_duck", True)) and mix.get("sidechain") is not False,
                 "duck_amount": 0.6 if preset.get("music_duck_amount") is None else float(preset["music_duck_amount"]),

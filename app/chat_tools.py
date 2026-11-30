@@ -49,7 +49,7 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "auto_edit", "add_layers", "update_layer", "remove_layers", "clear_layers", "set_camera", "camera_preset",
         "flow_transition", "add_annotation", "add_physics", "set_motion_blur", "add_glitch",
         "add_insert", "remove_insert", "search_video_memes", "place_video_meme", "describe_video_meme",
-        "get_motion_reference", "add_pngtuber", "freeze_frame", "set_backdrop",
+        "get_motion_reference", "get_motion_rules", "add_pngtuber", "freeze_frame", "set_backdrop",
         "set_transition", "list_brands", "apply_brand", "compose_cover", "generate_covers", "list_covers",
         "choose_cover", "create_cover_doc", "update_cover_doc", "render_cover_doc", "share_cover_doc", "make_thumbnail", "track_layer", "untrack_layer", "snap_to_beats", "get_scene_reference",
         "preview_scene_frame", "suggest_surfaces", "track_surface", "track_object")),
@@ -61,7 +61,7 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
     "audio": ("звук: карта звука, мат, громкость, музыка, звуки, дорожки", (
         "audio_map", "listen", "find_noises", "censor_profanity", "mute_audio", "set_source_gain", "set_music",
         "list_music", "add_music_from_url", "add_sound_from_url", "set_music_duck", "set_audio_fx",
-        "set_audio_keys", "set_audio_joins", "set_source_audio", "source_loudness", "audio_mix_report", "auto_mix", "set_mix", "audio_fx_reference",
+        "set_audio_keys", "set_audio_joins", "set_source_audio", "source_loudness", "audio_mix_report", "auto_mix", "balance_sfx", "set_mix", "audio_fx_reference",
         "set_audio_chain", "auto_sfx", "audio_crossfade")),
     "cuts": ("куски и кадр: вырезы, обрезка, скорость/реверс куска, цвет куска, фокус, где аватар/вебка, раскладка, "
              "хромакей, формат, части для TikTok", (
@@ -82,9 +82,9 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "get_source_transcript", "get_shots", "source_contact_sheet", "chat_activity", "get_chat", "create_clip",
         "make_compilation", "import_local_window", "add_torrent_source", "torrent_status", "start_torrent", "cancel_torrent")),
     "feed": ("лента готовых работ: сдать версию с файлами, вердикт владельца, отметка «выложено»; сводка сервиса; "
-             "независимый критик готового ролика перед сдачей", (
+             "независимый критик готового ролика перед сдачей, проверка готового файла ✗/!/✓ и круги проверяющего", (
         "feed_create_work", "feed_add_version", "feed_set_status", "feed_mark_posted", "feed_list", "home_summary",
-        "critique_render")),
+        "critique_render", "check_render", "gauntlet_log")),
     # До 17.11 эти лежали в «other», и агент их не находил: реклама сайта (плейбук ad-voiceover) без web_search и
     # page_*, мувик (frag-movie) без game_events — первое задание карточки так и писало «группа other».
     "web": ("сайты как материал: поиск в интернете, снимок страницы, правка копии, слой page, блоки страницы слоями", (
@@ -569,6 +569,10 @@ def run(store: Any, name: str, args: dict, *, project_id: int | None,
             return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:300]}"}, False, clip_id
         return result, not (isinstance(result, dict) and result.get("ok") is False), clip_id
     result, ok = agent_tools.run_tool(ctx, name, args, validate=True, injected=frozenset(injected))
+    if tool.scope == "clip":  # правка клипа из чата проекта — открытая монтажка этого клипа видит её сразу
+        from app.editor_pointers import publish_change
+
+        publish_change(ctx.clip_plan_id, name, ok, "chat")
     return result, ok, clip_id
 
 

@@ -321,6 +321,10 @@ def _music_settings(store: Any, rs: dict, mix: dict) -> dict | None:
         music["fixed_db"] = float(mix["music_db"])
     if mix.get("music_fx"):
         music["fx"] = mix["music_fx"]
+    from app.music_fit import cut_in_sec
+
+    if cut_in_sec(rs):
+        music["cut_in_sec"] = cut_in_sec(rs)
     return music
 
 

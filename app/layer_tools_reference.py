@@ -110,6 +110,16 @@ def h_preview_scene_frame(ctx: ToolContext, args: dict) -> ImageResult:
     return ImageResult(data=sheet, mime_type="image/jpeg", info=info)
 
 
+def h_get_motion_rules(_ctx: ToolContext, args: dict) -> dict:
+    """Правила движения по замерам профи (app/motion_rules.py: motionmaxxing + motion-video-kit)."""
+    from app.motion_rules import motion_rules
+
+    try:
+        return motion_rules(args.get("topic"))
+    except KeyError as exc:
+        raise ToolError(str(exc.args[0])) from exc
+
+
 def h_get_motion_reference(ctx: ToolContext, args: dict) -> dict:
     """Шпаргалка под формат: из аргументов, иначе — формата текущего клипа (если он есть)."""
     from app.formats import settings_layers_format, settings_render_format
@@ -169,6 +179,8 @@ def motion_reference(fmt: Any = None, layers_format: Any = None) -> str:
 
 
 def _motion_reference_text() -> str:
+    from app.motion_rules import pointer_line
+
     enums = motion_enums()
     fields = "; ".join(f"{kind}: {', '.join(props)}" for kind, props in motion.PROPS.items())
     return f"""\
@@ -202,6 +214,7 @@ react {{source voice|music|mix, prop scale|glow|opacity|y|shake, band full|bass|
   pivot {{x, y}} (доли кадра) у слоя — rotX/rotY и ключи scale вокруг этой точки: одинаковые pivot и ключи у группы
   слоёв — наклон и наезд группы как одного экрана
 ease: {', '.join(enums['easings'])} или bezier(x1,y1,x2,y2)
+{pointer_line()}
 ДВИЖЕНИЕ ГРУППЫ (подробно — docs/motion/spec.md, «Как ставить движение»): ведущий слой движется первым и дальше всех,
   второстепенные меньше, декор только проявляется (fade); шаг задержек к концу короче (0, 0.12, 0.21, 0.27), не
   одинаковый; масштаб входа с 0.9–0.97, не с 0 (pop — только мелким акцентам: стикер, значок); out на 40–50% короче in;

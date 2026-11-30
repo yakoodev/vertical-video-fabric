@@ -107,6 +107,10 @@ def _ease(name: Any, p: float) -> float:
     """Кривые как во frontend/src/motion/easing.ts (Back/Elastic — без «пружинки»)."""
     p = min(1.0, max(0.0, p))
     name = str(name or "inOutCubic")
+    from app.motion_easings import MEASURED
+
+    if name in MEASURED:  # замеренные кривые (motionmaxxing) — как measuredEasings.ts, с перелётом
+        return MEASURED[name](p)
     if name == "linear" or name.startswith("bezier"):
         return p
     if name == "step":

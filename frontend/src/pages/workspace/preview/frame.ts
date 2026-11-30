@@ -49,7 +49,14 @@ import {
 import { applyChromaKey, paintBackdrop, type Backdrop, type ChromaKey } from "@/pages/workspace/chromaKey";
 import { drawKaraoke, type SubtitleStyle, type SubtitleWord } from "@/pages/workspace/subtitlePreview";
 import { browserEnv } from "@/pages/workspace/motion/runtime";
-import { drawSelection } from "@/pages/workspace/motion/edit";
+import { drawSelection, drawSizeBadge } from "@/pages/workspace/motion/edit";
+import type { LayerBox } from "@/motion";
+
+/**
+ * Рамка выделенного слоя с последнего кадра — по холсту: кнопка «Спросить ИИ про это» встаёт рядом с ней.
+ * Координаты — пиксели холста (кадр в полном разрешении).
+ */
+export const selectionBoxes = new WeakMap<HTMLCanvasElement, LayerBox | null>();
 
 // ---------------------------------------------------------------- фокус кадра
 
@@ -687,14 +694,20 @@ export function composeFrame(input: ComposeInput): void {
   const drawn = captionsOn || (style && words?.length ? drawKaraoke(octx, ov, words, style, t, input.subPosPct) : false);
   if (!drawn) drawSubtitle(octx, ov, input.subLines, t, input.subPosPct);
   if (input.editing === false) return;
-  // Рамка выделенного слоя — поверх всего, только в редакторе.
+  // Рамка выделенного слоя — поверх всего, только в редакторе; под ней — размер в пикселях кадра.
   const sel = motion?.selected ? shownLayers.find((l) => l.id === motion.selected) : null;
+  let selBox: LayerBox | null = null;
   if (sel && sel.type !== "audio") {
     const env = browserEnv(ov.width, ov.height, format);
     const box = layerBox(octx, sel, clipT, env, { words: motion?.words, chat: motion?.chat, voice: motion?.voice, levels: motion?.levels }, followCam);
     const cssScale = ov.width / (ov.getBoundingClientRect().width || ov.width);
-    if (box) drawSelection(octx, box, cssScale, Boolean(sel.locked));
+    if (box) {
+      drawSelection(octx, box, cssScale, Boolean(sel.locked));
+      drawSizeBadge(octx, box, cssScale);
+      selBox = box;
+    }
   }
+  selectionBoxes.set(ov, selBox);
   const g = motion?.guides;
   if (g && (g.v || g.h)) {
     octx.save();

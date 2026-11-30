@@ -46,7 +46,20 @@ export type NamedEasing =
   | "inOutBack"
   | "outElastic"
   | "outBounce"
-  | "step";
+  | "step"
+  // Замеренные кривые (frontend/src/motion/measuredEasings.ts, motionmaxxing — Apache-2.0).
+  | "crashIn"
+  | "popOver"
+  | "bounceHard"
+  | "snapSettle"
+  | "softLand"
+  | "whip"
+  | "glide"
+  | "cruise"
+  | "softInOut"
+  | "gentleIn"
+  | "accelExit"
+  | "crashOut";
 
 /** Имя кривой или CSS cubic-bezier строкой: "bezier(x1,y1,x2,y2)", x ∈ [0,1], y — любые (перелёт). */
 export type Easing = NamedEasing | `bezier(${string})`;

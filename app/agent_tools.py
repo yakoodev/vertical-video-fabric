@@ -31,6 +31,7 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import difflib
 import json
 from typing import Any
@@ -144,9 +145,13 @@ def h_get_clip(ctx: ToolContext, _args: dict) -> dict:
     boxes = _subject_boxes(ctx)
     pieces = [{**piece, "subject_box": box} for piece, box in zip(timeline["pieces"], boxes["pieces"])] \
         if boxes["pieces"] and len(boxes["pieces"]) == len(timeline["pieces"]) else timeline["pieces"]
+    from app.human_edits import agent_view, annotate_layers
+
+    human = agent_view(render)  # что закрепил и запер владелец — в начале, чтобы не срезалось
     return {
         "clip_id": plan["id"],
         "title": plan["title"],
+        **({"human": human} if human else {}),
         "description": plan.get("description") or "",
         **_project_view(ctx, source),
         "source": {"id": source["id"], "name": source.get("original_filename") or "",
@@ -184,7 +189,7 @@ def h_get_clip(ctx: ToolContext, _args: dict) -> dict:
         # Готовые места на кадре — как монтирует владелец: заголовок сверху по центру,
         # субтитры строго по центру под лицом (с учётом раскладки «вебка снизу»).
         "positions": _recommended_positions(ctx, render, boxes),
-        "layers": layers,
+        "layers": annotate_layers(render, layers),
         "camera": _camera_of(render),
         "inserts": inserts,
         "subtitles": _subtitles_view(ctx.store, ctx.plan_id, timeline["pieces"]),
@@ -577,7 +582,7 @@ def clip_warnings(ctx: ToolContext) -> list[str]:
 TOOL_ORDER = (
     "get_clip", "get_transcript", "export_timeline_package", "view_frame", "find_noises", "listen", "contact_sheet",
     "source_contact_sheet", "source_loudness", "chat_activity", "get_chat", "set_source_audio",
-    "get_motion_reference", "get_scene_reference", "preview_scene_frame", "add_layers", "add_pngtuber",
+    "get_motion_reference", "get_motion_rules", "get_scene_reference", "preview_scene_frame", "add_layers", "add_pngtuber",
     "update_layer", "track_layer", "untrack_layer", "remove_layers", "clear_layers", "set_camera", "camera_preset",
     "flow_transition", "add_annotation", "add_physics", "list_motion_templates", "add_motion_template", "suggest_graphics",
     "list_styles", "apply_style", "list_3d_presets", "check_3d_plan", "list_animations",
@@ -705,12 +710,14 @@ def registry() -> dict[str, Tool]:
         from app.world_track_tools import tools as world_track_tools
         # AMV: песня, сцены исходников, план по приоритетам референса, рендер в клип — app/amv_tools.py.
         from app.amv_tools import tools as amv_tools
+        # Проверка готового файла ✗/!/✓ и круги независимого проверяющего — app/clip_qc_tools.py.
+        from app.clip_qc_tools import tools as clip_qc_tools
 
         _REGISTRY = {tool.name: tool for tool in [*_build_registry(), *audio_tools(), *cover_tools(), *lint_tools(),
                                                   *render_tools(), *webpage_tools(), *voice_tools(),
                                                   *video_meme_tools(), *meme_edit_tools(), *tiktok_parts_tools(),
                                                   *game_events_tools(), *lyrics_tools(), *world_track_tools(),
-                                                  *amv_tools()]}
+                                                  *amv_tools(), *clip_qc_tools()]}
     return _REGISTRY
 
 
@@ -814,8 +821,18 @@ def run_tool(ctx: ToolContext, name: str, args: dict | None, *, validate: bool =
     framing = _framing_call(name, args)
     if framing and getattr(ctx, "framing_stop", ""):
         return {"ok": False, "error": "кадрирование остановлено: " + ctx.framing_stop, "stop_framing": True}, False
+    from app import human_edits
+
     try:
-        result = tool.handler(ctx, args)
+        # Вызов модели — правка агента: замки и закрепления человека (app/human_edits.py).
+        with human_edits.collect_notes() as kept, (
+                human_edits.acting_as(human_edits.AGENT) if validate else contextlib.nullcontext()):
+            result = tool.handler(ctx, args)
+        if kept and isinstance(result, dict):
+            result = {**result, "human_kept": kept}
+    except human_edits.AgentLockError as exc:
+        result = {"ok": False, "locked": True, "error": "заперто человеком — правка не принята",
+                  "problems": exc.problems + ["замки ставит и снимает только владелец — спроси его, если без этого никак"]}
     except ToolError as exc:
         result = {"ok": False, "error": str(exc), "problems": exc.problems}
     except KeyError as exc:

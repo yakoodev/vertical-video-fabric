@@ -591,7 +591,11 @@ def apply_montage(store: Any, clip_plan_id: int, spec: dict) -> tuple[dict, list
         store.set_clip_plan_montage_backup(clip_plan_id, {k: current[k] for k in _EDITABLE if k in current})
     # Недоделанные слои из автосохранения не должны блокировать применение:
     # моушн-часть только нормализуется (как при откате).
-    return apply_spec(store, clip_plan_id, spec, check_motion=False)
+    from app.human_edits import AGENT, acting_as
+
+    # Пересборка ИИ целиком: запертое и закреплённое человеком возвращается как было, без отказа.
+    with acting_as(AGENT, soft=True):
+        return apply_spec(store, clip_plan_id, spec, check_motion=False)
 
 
 def undo_montage(store: Any, clip_plan_id: int) -> tuple[dict, list[str]]:

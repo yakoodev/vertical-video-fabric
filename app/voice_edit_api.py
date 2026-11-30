@@ -104,6 +104,18 @@ def build_voice_edit_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIR
     def api_save_hotkeys(_auth: auth_dep, payload: dict = Body(...)) -> dict:
         return call(VS.save_hotkeys, payload.get("keys") if isinstance(payload.get("keys"), dict) else payload)
 
+    @router.put("/api/editor/pointers/{clip_id}", summary="Что владелец показывает в монтажке (для агентов по MCP)")
+    def api_put_pointers(clip_id: int, _auth: auth_dep, payload: dict = Body(...)) -> dict:
+        from app import editor_pointers
+
+        return editor_pointers.put(clip_id, payload if isinstance(payload, dict) else {})
+
+    @router.get("/api/editor/pointers", summary="Указатели монтажки: клипа (clip_id) или где указывали последним")
+    def api_get_pointers(_auth: auth_dep, clip_id: int | None = None) -> dict:
+        from app import editor_pointers
+
+        return {"pointers": editor_pointers.get(clip_id)}
+
     @router.post("/api/voice-edit/command", summary="Голосовая команда: запись (или текст) + контекст монтажки")
     def api_command(
         _auth: auth_dep,
@@ -184,7 +196,7 @@ def build_voice_edit_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIR
             idle = 0.0
             yield f"event: hello\ndata: {json.dumps({'seq': seq})}\n\n"
             while True:
-                batch = EV.since(clip_id, seq)
+                batch = EV.since_with_global(clip_id, seq)
                 for event in batch:
                     seq = event["seq"]
                     yield _sse(event)

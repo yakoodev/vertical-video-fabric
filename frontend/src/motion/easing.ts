@@ -2,7 +2,10 @@
  * Кривые сглаживания из спеки. Все принимают p ∈ [0, 1] и возвращают 0 в начале
  * и 1 в конце (Back/Elastic по пути выходят за пределы — это и есть «пружинка»).
  * Кроме именованных есть CSS-кривая `bezier(x1,y1,x2,y2)` — как cubic-bezier().
+ * 12 замеренных кривых (softLand, accelExit, snapSettle…) — из motionmaxxing (Apache-2.0),
+ * см. ./measuredEasings.ts.
  */
+import { MEASURED_EASINGS, MEASURED_LABELS, type MeasuredEasing } from "./measuredEasings";
 import type { Easing, NamedEasing } from "./types";
 
 export const DEFAULT_EASE: NamedEasing = "inOutCubic";
@@ -38,9 +41,29 @@ export const EASINGS: Record<NamedEasing, (p: number) => number> = {
   outBounce,
   // Ступенька: держим значение точки до самого следующего ключа.
   step: (p) => (p >= 1 ? 1 : 0),
+  // Замеренные кривые (motionmaxxing, Apache-2.0): вход — softLand/snapSettle, уход — accelExit/crashOut.
+  ...MEASURED_EASINGS,
 };
 
 export const EASING_NAMES = Object.keys(EASINGS) as NamedEasing[];
+
+/** Подписи кривых по-русски (редактор: камера, ключи). */
+export const EASING_LABELS: Partial<Record<NamedEasing, string>> = {
+  linear: "Линейно",
+  inQuad: "Разгон (слабый)",
+  outQuad: "Торможение (слабое)",
+  inOutQuad: "Плавно (слабо)",
+  inCubic: "Разгон",
+  outCubic: "Торможение",
+  inOutCubic: "Плавно",
+  inBack: "Замах назад",
+  outBack: "Перелёт",
+  inOutBack: "Замах и перелёт",
+  outElastic: "Пружина",
+  outBounce: "Отскок",
+  step: "Скачком",
+  ...(MEASURED_LABELS as Record<MeasuredEasing, string>),
+};
 
 /* ---------- cubic-bezier ---------- */
 

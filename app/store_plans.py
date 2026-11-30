@@ -333,6 +333,10 @@ class ClipPlansStore:
         plan = self.get_clip_plan(clip_plan_id)
         clean = normalize_render_settings(settings)
         before = normalize_render_settings(plan.get("render_settings") or {})
+        # Кто пишет (app/human_edits.py): правка человека — в закрепления, агента — замки и правки человека.
+        from app.human_edits import guard_render_write
+
+        clean = guard_render_write(before, clean)
         if (
             plan.get("render_settings")
             and clean["transition"] != before["transition"]

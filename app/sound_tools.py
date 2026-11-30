@@ -242,7 +242,7 @@ def h_add_sound_from_url(ctx: ToolContext, args: dict) -> dict:
 
 def h_set_music(ctx: ToolContext, args: dict) -> dict:
     """Фоновая музыка клипа: on + track_id (list_music), start_sec — с какой секунды трека."""
-    from app.music_fit import describe, fit_plan, min_start_for, normalize_fit
+    from app.music_fit import CUT_IN_SEC, describe, fit_plan, min_start_for, normalize_fit
 
     render = _current_render(ctx)
     on = args.get("on") is not False
@@ -275,7 +275,8 @@ def h_set_music(ctx: ToolContext, args: dict) -> dict:
 
             [track] = ensure_energy(ctx.store, [track])
             min_start = _num(args.get("min_start_sec"))
-            cfg = {"mode": "end",
+            cut_in = _num(args.get("cut_in_sec"))
+            cfg = {"mode": "end", "cut_in": CUT_IN_SEC if cut_in is None else max(0.0, min(2.0, cut_in)),
                    "min_start": min_start if min_start is not None else min_start_for(track, _is_promo(ctx, render))}
             if args.get("track_end_sec") is not None:
                 cfg["end_at"] = _num(args.get("track_end_sec"), 0.0) or 0.0
@@ -317,6 +318,8 @@ def _fit_view(cfg: dict, fit: dict | None, describe) -> dict:
         view["note"] = "старт подбирается под концовку трека; перед рендером пересчитается под длину ролика"
         return view
     view["note"] = describe(fit)
+    if cfg.get("cut_in"):
+        view["cut_in_sec"] = cfg["cut_in"]
     if fit.get("ok"):
         ending = fit["ending"]
         view.update({"ending": {"kind": ending["kind"], "track_sec": ending["anchor"]},
@@ -566,7 +569,7 @@ def tools() -> list[Tool]:
             "пересчитывается под длину ролика (music_fit в ответе: что и где легло). start_sec — свой старт "
             "(секунда трека на 0 с клипа, подбор тогда выключен); fit_end=false — без подбора (с начала трека), "
             "fit_end=true — подобрать заново; track_end_sec — секунда финального удара трека, если найдена не та "
-            "концовка; min_start_sec — старт не раньше. Громкость сама: заметно тише голоса и приглушается под "
+            "концовка; min_start_sec — старт не раньше; cut_in_sec — нарастание на входе с середины трека (0.04 с — без щелчка). Громкость сама: заметно тише голоса и приглушается под "
             "речь; эффекты при музыке — реже. / Background music; by default its real ending lands on the clip end.",
             _obj({"on": {"type": "boolean"}, "track_id": {"type": "integer"},
                   "start_sec": {"type": "number", "description": "секунда трека на 0 с клипа (свой старт)"},
@@ -574,7 +577,10 @@ def tools() -> list[Tool]:
                               "description": "true — старт под концовку трека (по умолчанию у нового трека); "
                                              "false — без подбора"},
                   "track_end_sec": {"type": "number", "description": "секунда трека, где его финальный удар"},
-                  "min_start_sec": {"type": "number", "description": "старт не раньше этой секунды трека"}}),
+                  "min_start_sec": {"type": "number", "description": "старт не раньше этой секунды трека"},
+                  "cut_in_sec": {"type": "number",
+                                 "description": "нарастание на точке входа трека с середины, с (0.04 по умолчанию, "
+                                                "0 — без; 0.3–1 — мягкий вход)"}}),
             h_set_music, mutating=True,
             label=lambda a: "Музыка " + ("выкл" if a.get("on") is False else f"трек {a.get('track_id') or ''}".strip()),
         ),

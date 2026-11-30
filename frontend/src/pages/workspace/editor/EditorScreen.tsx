@@ -10,6 +10,7 @@ import { EditorTimeline } from "@/pages/workspace/editor/EditorTimeline";
 import { EditorInspector } from "@/pages/workspace/editor/EditorInspector";
 import { useVoiceEdit } from "@/pages/workspace/editor/voice/useVoiceEdit";
 import { VoiceLog } from "@/pages/workspace/editor/voice/VoicePanel";
+import { useAgentPointers } from "@/pages/workspace/editor/agentPointers";
 
 /** Шапка редактора: назад к клипу или черновикам, название, шаг назад, ИИ-монтаж. */
 export function EditorViewBar({ session }: { session: DraftsEditorSession }) {
@@ -96,15 +97,17 @@ export function EditorScreen({ session }: { session: DraftsEditorSession }) {
   } = session;
   // 🎙 Голосовой монтаж: держи клавишу и говори — агент правит клип, его каретка и метки видны на таймлайне.
   const voice = useVoiceEdit(session);
+  // «Показать агенту»: выделенное, момент, отрезок, область кадра — плашками в чат клипа.
+  const pointers = useAgentPointers(session);
   return (
     <div className={`ed${libTab === "frame" ? " ed--wide-lib" : ""}`}>
       <EditorLibrary session={session} />
 
-      <EditorCenter session={session} />
+      <EditorCenter session={session} pointers={pointers} />
 
       <EditorInspector session={session} />
 
-      <EditorTimeline session={session} voice={voice} />
+      <EditorTimeline session={session} voice={voice} pointers={pointers} />
 
       <VoiceLog voice={voice} />
     </div>
