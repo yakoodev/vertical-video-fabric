@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+import { proxyDispatcher } from './proxy-tunnel.mjs';
 import { activeChannel, brandUploadRequest, ChannelError, publicIdentities, selectChannel } from './youtube-channel.mjs';
 
 async function readStdin() {
@@ -263,12 +264,8 @@ export function clientFetch({ cookieJar, agent = null, target = {}, fetchImpl = 
 async function main(cookieJar) {
   const payload = JSON.parse(await readStdin());
   const { Innertube } = await import('youtubei.js');
-  const proxyUrl = payload.proxyUrl || '';
-  let agent = null;
-  if (proxyUrl) {
-    const { ProxyAgent } = await import('undici');
-    agent = new ProxyAgent(proxyUrl);
-  }
+  // Прокси аккаунта — свой туннель (node/proxy-tunnel.mjs): ProxyAgent режет DPI на www.youtube.com.
+  const agent = await proxyDispatcher(payload.proxyUrl || '');
   const result = await run(payload, {
     cookieJar,
     // accountIndex — вход Google (X-Goog-AuthUser), onBehalfOfUser — pageId канала-бренда,
