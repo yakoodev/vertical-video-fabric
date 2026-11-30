@@ -72,7 +72,14 @@ def _brief(t: dict) -> dict:
         "duration": t.get("duration"), **({"place": t["place"]} if t.get("place") else {}),
         "params": [{k: p[k] for k in ("name", "label", "type", "default", "options", "min", "max") if k in p}
                    for p in t.get("params") or []],
+        **_pitfalls(t),
     }
+
+
+def _pitfalls(t: dict) -> dict:
+    """«Известные грабли» шаблона (frontend/src/motion/templates/pitfalls.ts) — только если есть."""
+    items = [str(p) for p in t.get("pitfalls") or [] if str(p).strip()]
+    return {"pitfalls": items} if items else {}
 
 
 def h_list_motion_templates(_ctx: ToolContext, args: dict) -> dict:
@@ -85,7 +92,8 @@ def h_list_motion_templates(_ctx: ToolContext, args: dict) -> dict:
     categories = sorted({str(t.get("category")) for t in templates})
     return {
         "templates": [_brief(t) for t in found] if (category or query) else
-        [{k: t.get(k) for k in ("id", "name", "category", "description", "duration")} for t in found],
+        [{**{k: t.get(k) for k in ("id", "name", "category", "description", "duration")}, **_pitfalls(t)}
+         for t in found],
         "categories": categories,
         "themes": FLAT_THEMES_HINT,
         "next": "add_motion_template(template, params?, at) — параметры, которых нет, берутся по умолчанию; "
@@ -194,6 +202,7 @@ def h_add_motion_template(ctx: ToolContext, args: dict) -> dict:
         _save_render(ctx, {**fresh, "camera": normalize_camera(merged)})
         out["camera_keys_added"] = len(camera)
     out["template"] = template_id
+    out.update(_pitfalls(template))  # грабли — сразу после вставки, пока есть что поправить
     if template.get("place") == "end":
         out["at"] = at
     return out
@@ -210,7 +219,8 @@ def tools() -> list[Tool]:
             "заголовок, карточка с числом, сравнение полосами, чек-лист в окне, уведомление, окно браузера/чата, "
             "счётчик-пилюля, чип, фон под плашками; theme red|dark|light|brand — одна палитра на ролик), БРЕНД "
             "(заставка и концовка логотипом кистью: logo-intro / logo-outro), 3D. Без аргументов — короткий список; category "
-            "или q (слово/ id) — с параметрами (имя, подпись, тип, умолчание). Вставка — add_motion_template. "
+            "или q (слово/ id) — с параметрами (имя, подпись, тип, умолчание). pitfalls — известные грабли шаблона: "
+            "прочти до вставки. Вставка — add_motion_template. "
             "/ List motion gallery templates.",
             _obj({"category": {"type": "string", "description": "категория: Титры, Плашки, Инфографика, Призывы, "
                                                                  "Акценты, Списки, Мемы, Промо, Реклама, Плоский UI, "
