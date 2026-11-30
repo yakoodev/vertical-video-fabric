@@ -206,8 +206,12 @@ ease: {', '.join(enums['easings'])} или bezier(x1,y1,x2,y2)
   второстепенные меньше, декор только проявляется (fade); шаг задержек к концу короче (0, 0.12, 0.21, 0.27), не
   одинаковый; масштаб входа с 0.9–0.97, не с 0 (pop — только мелким акцентам: стикер, значок); out на 40–50% короче in;
   вход — outCubic (длинный хвост), камера — inOutCubic, уход за край — inCubic; «дорогой» перелёт 1–5%
-  (bezier(0.3,1.3,0.5,1)), outBack ~10% — игриво, для мемов; opacity и цвет не пружинят; в интерфейсной графике
-  без outBounce/outElastic/drop; титр после входа замер — без pulse/wiggle/float.
+  (bezier(0.3,1.3,0.5,1)), outBack ~10% — игриво, для мемов; перелёт — редкость: не больше одного на сцену, на
+  главном ударе; opacity и цвет не пружинят; в интерфейсной графике без outBounce/outElastic/drop; титр после входа
+  замер — без pulse/wiggle/float. Упреждение: перед сильным ударом или наездом — 0.1–0.2 с в обратную сторону (камера
+  отъезжает на 2–3 %, слово чуть оседает), потом удар; холд: посадка → замер 0.3–0.6 с → следующее действие; перед
+  панчлайном — пауза-вдох до 0.6 с. 3D-серии и 3D-мемы (движок scene3d) — те же принципы через spec.animation
+  (antic, hold, overshoot, «на двойках»), а не ручными ключами.
 props по типу:
   text: text (≤400, \\n), font (family из list_fonts; свой — upload_font), weight 100..900, size 12..400, color, gradient [c1,c2]|null, stroke {{color,width}},
         bg {{color,opacity,radius,padX,padY}}|null, align, maxWidth, lineHeight, letterSpacing, uppercase, italic,

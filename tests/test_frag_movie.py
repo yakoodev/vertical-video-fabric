@@ -342,7 +342,7 @@ def test_frag_movie_analysis_preset_reaches_old_installs_without_touching_owner_
     db.init()
     assert db.query_one("SELECT 1 FROM prompt_presets WHERE label = 'Фраг-мувик'")
     assert db.query_one("SELECT prompt FROM prompt_presets WHERE label = 'Apex analysis'")["prompt"].endswith("мой текст")
-    assert db_module.DEFAULT_PROMPT_SEED_VERSION == "20261116-prompts-v24"
+    assert int(db_module.DEFAULT_PROMPT_SEED_VERSION.rsplit("-v", 1)[1]) >= 24  # v24 принёс пресет; дальше — новые версии
     # Режим «список боёв»: свой контракт без порога 30 с.
     assert "no 30-second" in analysis_output_rules(FRAG_MOVIE_ANALYSIS_PROMPT)
     assert "one clip per fight" in analysis_mode_instructions(FRAG_MOVIE_ANALYSIS_PROMPT)
