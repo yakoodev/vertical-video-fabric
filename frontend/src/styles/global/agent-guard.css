@@ -1,0 +1,34 @@
+/* 🔒 Замки для агентов и закрепления человека (app/human_edits.py): заголовки дорожек и строка над инспектором слоя. */
+/* Заголовкам дорожек нужно место под 👁 и 🔒 рядом с «Графика N». */
+.ctl-body { grid-template-columns: 118px minmax(0, 1fr); }
+.ctl-label { gap: 2px; min-width: 0; }
+.ctl-label-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctl-label-btn {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  font-size: 10.5px;
+  line-height: 18px;
+  cursor: pointer;
+  opacity: 0.45;
+}
+.ctl-label-btn:hover { opacity: 1; background: var(--surface-2); }
+.ctl-label-btn.on { opacity: 1; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.ctl-label-btn.off { opacity: 0.9; }
+.ctl-block--layer.is-agent-locked { outline: 1px dashed rgba(255, 255, 255, 0.7); outline-offset: -2px; }
+
+.lag { display: grid; gap: 4px; padding: 6px 8px; margin-bottom: 6px; border-radius: 8px; background: var(--surface-2); font-size: 12px; }
+.lag.is-locked { box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.lag-row { display: flex; align-items: center; gap: 6px; }
+.lag-cap { font-weight: 600; color: var(--text-dim); white-space: nowrap; }
+.lag-state { color: var(--text-dim); }
+.lag-lock.on { font-weight: 600; }
+.lag-pins { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.lag-pin { display: inline-flex; align-items: center; gap: 2px; padding: 1px 2px 1px 7px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--border); }
+.lag-pin-x { border: 0; background: transparent; color: var(--text-faint); cursor: pointer; font-size: 10px; padding: 0 4px; }
+.lag-pin-x:hover { color: var(--text); }
+.lag-clear { padding: 1px 6px; }

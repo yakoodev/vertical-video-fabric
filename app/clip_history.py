@@ -71,6 +71,16 @@ def restore(store: Any, clip_plan_id: int, state: dict) -> tuple[dict, list[str]
     """Вернуть клип к сохранённому состоянию (снимок истории или чата агента)."""
     spec = dict((state or {}).get("spec") or {})
     spec["pieces"] = _relink_pieces(store, clip_plan_id, spec.get("pieces") or [])
+    if isinstance(spec.get("render"), dict):
+        # Замки человека (app/human_edits.py) — не правка монтажа: шаг назад их не снимает и не ставит.
+        # Слой, которого сейчас нет, возвращается со своим замком из снимка.
+        current = store.get_clip_plan(clip_plan_id, include_segments=False).get("render_settings") or {}
+        locks = dict(current.get("locks") or {})
+        present = {str(l.get("id")) for l in current.get("layers") or [] if isinstance(l, dict)}
+        back = [i for i in (spec["render"].get("locks") or {}).get("layers") or [] if str(i) not in present]
+        if back:
+            locks["layers"] = [*(locks.get("layers") or []), *back]
+        spec["render"] = {**{k: v for k, v in spec["render"].items() if k != "locks"}, **({"locks": locks} if locks else {})}
     # Снимок — то, что уже было сохранено: возвращаем как есть, без придирок к слоям.
     fresh, changes = apply_spec(store, clip_plan_id, spec, check_motion=False)
     if "subtitles" in (state or {}):

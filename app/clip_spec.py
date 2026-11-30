@@ -262,6 +262,12 @@ def validate_spec(store: AppStore, clip_plan_id: int, spec: Any, *, check_motion
             problems.extend(f"render.{p}" for p in validate_camera(render.get("camera")))
         if normalize_cuts(render.get("cuts")) != stored["cuts"]:
             problems.extend(f"render.{p}" for p in validate_cuts(render.get("cuts")))
+    if isinstance(render, dict):
+        # Агент тронул запертое человеком (app/human_edits.py) — отказ до первой записи.
+        from app.human_edits import agent_spec_problems
+
+        stored = normalize_render_settings(plan.get("render_settings") or {})
+        problems.extend(f"render: {p}" for p in agent_spec_problems(stored, normalize_render_settings(render)))
 
     if problems:
         raise SpecError(problems)
@@ -339,12 +345,15 @@ def apply_spec(
     else:
         # Куски поменяли, монтаж не трогали — его времена едут за кусками
         # (подрезка начала не сдвигает титры на чужие фразы).
+        from app.human_edits import acting_as
         from app.piece_remap import remap_render
 
         after = store.get_clip_plan(clip_plan_id).get("segments") or []
         moved, note = remap_render(stored_render, plan.get("segments") or [], after)
         if moved is not stored_render and moved != stored_render:
-            store.set_clip_plan_render_settings(clip_plan_id, moved)
+            # Сдвиг за кусками делает сервис: не правка человека и не нарушение замка агентом.
+            with acting_as(None):
+                store.set_clip_plan_render_settings(clip_plan_id, moved)
         if note:
             changes.append(note)
 
@@ -412,6 +421,12 @@ def json_schema() -> dict:
                     "layers": {"type": "array", "description": "моушн-слои: text/shape/image/emoji/counter/"
                                "progress/chart/callout/nameplate/audio; время — секунды готового клипа"},
                     "camera": {"type": "array", "description": "ключи камеры {t, zoom 1..4, x, y, ease?, shake?}"},
+                    "overrides": {"type": "object", "readOnly": True,
+                                  "description": "{id слоя: [путь]} — свойства, что владелец поставил руками; правка агента "
+                                                 "по ним вернётся как было (docs/specs/human-overrides.md)"},
+                    "locks": {"type": "object", "readOnly": True,
+                              "description": "{layers: [id], tracks: [g0…g7|audio|camera|inserts]} — заперто владельцем: "
+                                             "агенту менять/удалять нельзя (отказ 423/422)"},
                     "cuts": {
                         "type": "array",
                         "maxItems": MAX_CUTS,
