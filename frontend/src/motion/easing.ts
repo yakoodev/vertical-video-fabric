@@ -41,6 +41,13 @@ export const EASINGS: Record<NamedEasing, (p: number) => number> = {
   outBounce,
   // Ступенька: держим значение точки до самого следующего ключа.
   step: (p) => (p >= 1 ? 1 : 0),
+  // Синус и 4-я степень (камера по планам, переходы push_through/shift — shots.ts, flow.ts).
+  inSine: (p) => 1 - Math.cos((p * Math.PI) / 2),
+  outSine: (p) => Math.sin((p * Math.PI) / 2),
+  inOutSine: (p) => -(Math.cos(Math.PI * p) - 1) / 2,
+  inQuart: (p) => p ** 4,
+  outQuart: (p) => 1 - (1 - p) ** 4,
+  inOutQuart: (p) => (p < 0.5 ? 8 * p ** 4 : 1 - (-2 * p + 2) ** 4 / 2),
   // Замеренные кривые (motionmaxxing, Apache-2.0): вход — softLand/snapSettle, уход — accelExit/crashOut.
   ...MEASURED_EASINGS,
 };
@@ -62,6 +69,12 @@ export const EASING_LABELS: Partial<Record<NamedEasing, string>> = {
   outElastic: "Пружина",
   outBounce: "Отскок",
   step: "Скачком",
+  inSine: "Синус: разгон",
+  outSine: "Синус: торможение",
+  inOutSine: "Синус: плавно",
+  inQuart: "Разгон (сильный)",
+  outQuart: "Торможение (сильное)",
+  inOutQuart: "Плавно (сильно)",
   ...(MEASURED_LABELS as Record<MeasuredEasing, string>),
 };
 
@@ -124,10 +137,34 @@ export function parseBezier(name: string): ((p: number) => number) | null {
   return fn;
 }
 
+/**
+ * Имена кривых GSAP → наши (power1 — квадрат, power2 — куб, power3 — 4-я степень, как в GSAP).
+ * Бэкенд переводит их при нормализации (app/motion_normalize.py), здесь — на случай сырых данных.
+ */
+export const GSAP_EASE_ALIASES: Record<string, NamedEasing> = {
+  "none": "linear",
+  "power0": "linear",
+  "power1.in": "inQuad",
+  "power1.out": "outQuad",
+  "power1.inOut": "inOutQuad",
+  "power2.in": "inCubic",
+  "power2.out": "outCubic",
+  "power2.inOut": "inOutCubic",
+  "power3.in": "inQuart",
+  "power3.out": "outQuart",
+  "power3.inOut": "inOutQuart",
+  "sine.in": "inSine",
+  "sine.out": "outSine",
+  "sine.inOut": "inOutSine",
+  "back.out": "outBack",
+  "back.in": "inBack",
+  "back.inOut": "inOutBack",
+};
+
 /** Функция кривой по имени; неизвестное имя — кривая по умолчанию. */
 export function easingFn(name: Easing | string | undefined): (p: number) => number {
   if (!name) return EASINGS[DEFAULT_EASE];
-  const named = EASINGS[name as NamedEasing];
+  const named = EASINGS[name as NamedEasing] ?? EASINGS[GSAP_EASE_ALIASES[name]];
   if (named) return named;
   if (name.startsWith("bezier(")) return parseBezier(name) ?? EASINGS[DEFAULT_EASE];
   return EASINGS[DEFAULT_EASE];

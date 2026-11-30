@@ -622,6 +622,22 @@ CAMERA_FIELDS: dict = {
     "y": Num(0.5, 0, 1, 4),
 }
 
+# План по слою (frontend/src/motion/shots.ts): ключ {t, frameOn, fill|shot, move?, push?, textAfterArrival?, texts?}.
+# zoom/x/y такого ключа считает движок по рамке слоя; здесь — только пределы. Числа — как SHOT_* в shots.ts.
+SHOT_FILL = {"wide": 0.35, "medium": 0.6, "close": 0.9, "extreme_close": 1.4}
+SHOT_SIZES = tuple(SHOT_FILL)
+SHOT_LABELS = {"wide": "Общий", "medium": "Средний", "close": "Крупный", "extreme_close": "Деталь"}
+SHOT_ALIASES = {"general": "wide", "long": "wide", "ws": "wide", "общий": "wide", "mid": "medium", "ms": "medium",
+                "средний": "medium", "closeup": "close", "close_up": "close", "cu": "close", "крупный": "close",
+                "extreme_close_up": "extreme_close", "extreme": "extreme_close", "ecu": "extreme_close",
+                "detail": "extreme_close", "деталь": "extreme_close"}
+SHOT_FIELDS: dict = {
+    "fill": Num(0.6, 0.1, 2, 3),
+    "move": Num(0.75, 0, 2, 3),
+    "push": Num(1.06, 1, 1.15, 4),
+}
+SHOT_MAX_TEXTS = 30
+
 # Как ключ камеры понимает x/y (frontend/src/motion/camera.ts): "center" — центр окна
 # камеры (по умолчанию, точка уезжает в центр кадра); "in_place" — точка наезда стоит на
 # своём месте в кадре, кадр масштабируется вокруг неё.

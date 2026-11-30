@@ -8,14 +8,15 @@ from typing import Any
 
 from app.motion_limits import (
     MAX_LAYERS, MAX_CAMERA_KEYS, MAX_KEYS_PER_PROP, MIN_LAYER_SEC, DEFAULT_LAYER_SEC, MAX_TIME_SEC, MIN_ANIM_SEC,
-    LAYER_ID_RE, BEZIER_RE, LAYER_TYPES, EASINGS, ANIMATIONS, TEXT_ONLY_ANIMATIONS, ANIMATION_ALIASES,
+    LAYER_ID_RE, BEZIER_RE, LAYER_TYPES, EASINGS, GSAP_EASE_ALIASES, ANIMATIONS, TEXT_ONLY_ANIMATIONS, ANIMATION_ALIASES,
     DRAW_SHAPE_KINDS, LOOPS, TEXT_ONLY_LOOPS, LOOP_ALIASES, FX_KINDS, FX_ALIASES, REACT_SOURCES, REACT_PROPS,
     REACT_ALIASES, DEFAULT_CAPTIONS_Y, ANIMATABLE, ANIMATABLE_ONLY, EFFECT_MAX_VOLUME, TRACK_MIN_GAIN_DB,
     TRACK_MAX_GAIN_DB
 )
 from app.motion_fields import _Report, _finite, _fmt, Num, Obj, _norm_fields
 from app.motion_schema import (
-    PROPS, ANIM, LOOP, REACT, LAYER_FIELDS, CAMERA_3D_FIELDS, CAMERA_FIELDS, CAMERA_ANCHORS, _CAMERA_ANCHOR_ALIASES
+    PROPS, ANIM, LOOP, REACT, LAYER_FIELDS, CAMERA_3D_FIELDS, CAMERA_FIELDS, CAMERA_ANCHORS, _CAMERA_ANCHOR_ALIASES,
+    SHOT_ALIASES, SHOT_FIELDS, SHOT_MAX_TEXTS, SHOT_SIZES
 )
 
 # ---------------------------------------------------------------- нормализация
@@ -62,6 +63,9 @@ def _norm_bezier(value: str, rep: _Report, where: str) -> str | None:
 def _norm_ease(value: Any, rep: _Report, where: str) -> str | None:
     if value in EASINGS:
         return str(value)
+    if isinstance(value, str) and value.strip() in GSAP_EASE_ALIASES:
+        # Имена GSAP (power2.inOut, sine.inOut…) — наши кривые без пометки: это та же формула.
+        return GSAP_EASE_ALIASES[value.strip()]
     if isinstance(value, str):
         bezier = _norm_bezier(value.strip(), rep, where)
         if bezier:
@@ -501,6 +505,41 @@ def _normalize_layers(raw: Any, rep: _Report) -> list[tuple[int, dict]]:
     return out
 
 
+def _norm_shot(item: dict, key: dict, rep: _Report, where: str) -> None:
+    """План по слою (frontend/src/motion/shots.ts): поля — только если задан frameOn; старые ключи прежние."""
+    target = item.get("frameOn", item.get("frame_on"))
+    if target in (None, ""):
+        return
+    if not isinstance(target, str) or not LAYER_ID_RE.match(target):
+        rep(f"{where}.frameOn", "нужен id слоя — план отброшен, ключ — обычный")
+        return
+    key["frameOn"] = target
+    shot = item.get("shot")
+    if shot not in (None, ""):
+        name = str(shot).strip().lower()
+        name = SHOT_ALIASES.get(name, name)
+        if name in SHOT_SIZES:
+            key["shot"] = name
+        else:
+            rep(f"{where}.shot", f"одно из {', '.join(SHOT_SIZES)} — взят medium")
+            key["shot"] = "medium"
+    for name, spec in SHOT_FIELDS.items():
+        if item.get(name) is not None:
+            key[name] = spec.norm(item[name], rep, f"{where}.{name}")
+    if "fill" not in key and "shot" not in key:
+        key["shot"] = "medium"
+    after = item.get("textAfterArrival", item.get("text_after_arrival"))
+    if after:
+        key["textAfterArrival"] = True
+    texts = item.get("texts")
+    if isinstance(texts, list):
+        ids = [str(i) for i in texts if isinstance(i, str) and LAYER_ID_RE.match(i)][:SHOT_MAX_TEXTS]
+        if ids:
+            key["texts"] = ids
+    elif texts is not None:
+        rep(f"{where}.texts", "нужен список id текстовых слоёв")
+
+
 def _normalize_camera(raw: Any, rep: _Report) -> list[dict]:
     if raw is None:
         return []
@@ -550,6 +589,7 @@ def _normalize_camera(raw: Any, rep: _Report) -> list[dict]:
         if blur is not None:
             # Motion blur основы на отрезке от этого ключа (как ease): затвор 0..1, нет — клипа.
             key["motionBlur"] = Num(0, 0, 1, 3).norm(blur, rep, f"{where}.motionBlur")
+        _norm_shot(item, key, rep, where)
         if key["t"] in by_t:
             rep(where, f"второй ключ на t={_fmt(key['t'])} — остаётся последний")
         by_t[key["t"]] = key

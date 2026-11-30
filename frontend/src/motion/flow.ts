@@ -17,8 +17,30 @@ import type { LayerState } from "./animate";
 import type { Easing, Layer, LayerOf, RenderEnv } from "./types";
 import { layerUnit } from "./types";
 
-export const FLOW_KINDS = ["reveal_from", "zoom_through", "shared_element", "push_slide"] as const;
+export const FLOW_KINDS = ["reveal_from", "zoom_through", "shared_element", "push_slide", "push_through", "shift"] as const;
 export type FlowKind = (typeof FLOW_KINDS)[number];
+/** Подписи видов для редактора (те же — app/motion_flow.py KIND_LABELS). */
+export const FLOW_KIND_LABELS: Record<FlowKind, string> = {
+  reveal_from: "Раскрытие из элемента",
+  zoom_through: "Пролёт сквозь элемент",
+  shared_element: "Общий элемент",
+  push_slide: "Лента",
+  push_through: "Пролёт сквозь",
+  shift: "Сдвиг",
+};
+
+/**
+ * Пролёт сквозь (push_through; числа — bang-motion, MIT, docs/NOTICE-motion.md): камера влетает в A —
+ * масштаб 1 → 1.5 с разгоном power2.in (куб, как в GSAP) за 0.5 с, на пике скорости склейка, B стартует с 1.5 и
+ * садится в 1.0 кривой power3.out (4-я степень) за 0.95 с. Длина слоя другая — фазы в той же пропорции.
+ */
+export const PUSH_THROUGH = { inSec: 0.5, outSec: 0.95, peak: 1.5 };
+/**
+ * Сдвиг (shift): A уезжает на −d·q² за 0.28 с, B приезжает с +d·(1 − q)³ за 0.42 с, d = 96 px по горизонтали и
+ * 72 px по вертикали при кадре шириной 1080 (масштаб — по короткой стороне кадра); на стыке — короткий
+ * перекрёстный наплыв 0.12 с.
+ */
+export const SHIFT = { outSec: 0.28, inSec: 0.42, dx: 96, dy: 72, fadeSec: 0.12 };
 export const FLOW_DIRECTIONS = ["left", "right", "up", "down"] as const;
 export type FlowDirection = (typeof FLOW_DIRECTIONS)[number];
 export const FLOW_SHAPES = ["circle", "rect"] as const;
@@ -238,6 +260,11 @@ export function flowState(tr: TransitionLayer, t: number, env: RenderEnv, region
     const cb = matchBox ?? region;
     a = about(1 + 0.1 * p, ca.cx, ca.cy, 1 - smoothstep(0, 0.55, p));
     b = about(0.92 + 0.08 * p, cb.cx, cb.cy, smoothstep(0.4, 1, p));
+  } else if (kind === "push_through" || kind === "shift") {
+    // Свои точные кривые по фазам: ход — линейное время слоя, props.ease не действует.
+    const xf = kind === "push_through" ? pushThroughXf(tr, t, W, H, region) : shiftXf(tr, t, W, H);
+    a = xf.a;
+    b = xf.b;
   } else {
     const dir = P.direction ?? "left";
     const dx = dir === "left" ? -1 : dir === "right" ? 1 : 0;
@@ -256,6 +283,57 @@ export function flowState(tr: TransitionLayer, t: number, env: RenderEnv, region
     b = slide(p - 1, fade ? smoothstep(0.3, 0.7, p) : 1);
   }
   return { kind, p, a, b, fill, ring };
+}
+
+/** Линейный ход слоя перехода 0..1 и его длина, с. */
+function linearProgress(tr: TransitionLayer, t: number): { u: number; dur: number } {
+  const dur = Math.max(0.05, tr.end - tr.start);
+  return { u: clamp01((t - tr.start) / dur), dur };
+}
+
+/** push_through: A влетает (разгон) до пика, склейка, B садится с пика (торможение). Центр A — элемент/точка. */
+export function pushThroughXf(tr: TransitionLayer, t: number, W: number, H: number, region: FlowBox): { a: GroupXf; b: GroupXf } {
+  const { u } = linearProgress(tr, t);
+  const cut = PUSH_THROUGH.inSec / (PUSH_THROUGH.inSec + PUSH_THROUGH.outSec);
+  const peak = PUSH_THROUGH.peak;
+  if (u < cut) {
+    const s = 1 + (peak - 1) * ease("inCubic", u / cut);
+    return { a: about(s, region.cx, region.cy), b: { ...IDENTITY_XF, alpha: 0 } };
+  }
+  const q = (u - cut) / (1 - cut);
+  const s = peak - (peak - 1) * ease("outQuart", q);
+  return { a: { ...about(peak, region.cx, region.cy), alpha: 0 }, b: about(s, W / 2, H / 2) };
+}
+
+/** Путь сдвига в px кадра: 96/72 при короткой стороне 1080. */
+export function shiftDistance(direction: FlowDirection, W: number, H: number): { dx: number; dy: number } {
+  const k = Math.min(W, H) / 1080;
+  const sx = direction === "left" ? -1 : direction === "right" ? 1 : 0;
+  const sy = direction === "up" ? -1 : direction === "down" ? 1 : 0;
+  return { dx: sx * SHIFT.dx * k, dy: sy * SHIFT.dy * k };
+}
+
+/**
+ * shift: A уходит в сторону `direction` на d·q² (разгон), B приходит с другой стороны: смещение d·(1 − q)³
+ * (торможение) до нуля. Фазы 0.28 + 0.42 с (другая длина слоя — та же пропорция), наплыв 0.12 с на стыке фаз.
+ */
+export function shiftXf(tr: TransitionLayer, t: number, W: number, H: number): { a: GroupXf; b: GroupXf } {
+  const { u } = linearProgress(tr, t);
+  const total = SHIFT.outSec + SHIFT.inSec;
+  const cut = SHIFT.outSec / total;
+  const half = SHIFT.fadeSec / total / 2;
+  const dir = tr.props?.direction ?? "left";
+  const { dx, dy } = shiftDistance(dir, W, H);
+  const qa = clamp01(u / cut);
+  const qb = clamp01((u - cut) / (1 - cut));
+  const ka = qa * qa;
+  // B приезжает с противоположной стороны: смещение −dir·d·(1 − q)³ (dir — куда уходит A).
+  const kb = (1 - qb) ** 3;
+  const fadeB = smoothstep(cut - half, cut + half, u);
+  return {
+    a: { s: 1, tx: dx * ka, ty: dy * ka, alpha: 1 - fadeB, mask: null },
+    b: { s: 1, tx: -dx * kb, ty: -dy * kb, alpha: fadeB, mask: null },
+  };
 }
 
 /** Группа рисуется ровно как без перехода. */

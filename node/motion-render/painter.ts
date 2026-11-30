@@ -17,6 +17,7 @@ import {
   paintEndScreen,
   paintLayerBlur,
   paintOpaqueBlur,
+  resolveShots,
   type Composition,
   type Ctx2D,
   type ImageLike,
@@ -48,14 +49,17 @@ type Painter = {
   paint(base: Buffer | null, t: number): void;
 };
 
-export function makePainter(comp: Composition, env: RenderEnv): Painter {
-  const W = comp.width;
-  const H = comp.height;
+export function makePainter(source: Composition, env: RenderEnv): Painter {
+  const W = source.width;
+  const H = source.height;
   // Основа может быть выше кадра: под ним полоса окошка раскладки (comp.baseHeight).
-  const BH = baseHeight(comp);
+  const BH = baseHeight(source);
   const banded = BH > H;
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d") as unknown as Ctx2D;
+  // Планы камеры по слоям (ключи frameOn, shots.ts) — в обычные ключи, тексты «после прибытия» — позже;
+  // тот же resolveShots зовёт превью (composeFrame), поэтому кадр рендера = кадр превью.
+  const comp = resolveShots(source, ctx, env);
   // Отдельный холст под кадр основы — нужен, только когда камера двигается.
   let frameCanvas: ReturnType<typeof createCanvas> | null = null;
   // Последний кадр основы: если основа короче композиции, держим его до конца.

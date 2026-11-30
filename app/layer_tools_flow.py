@@ -10,7 +10,7 @@ from app import motion
 from app.layer_lint import lint_layers
 from app.layer_tools_reference import motion_enums
 from app.motion_flow import (
-    FLOW_DEFAULT_SEC, FLOW_DIRECTIONS, FLOW_KINDS, FLOW_SHAPES, KIND_ABOUT, fit_timing, flow_groups, groupable,
+    FLOW_DEFAULT_SEC, FLOW_DIRECTIONS, FLOW_FIXED_CURVE, FLOW_KINDS, FLOW_SHAPES, KIND_ABOUT, KIND_LABELS, fit_timing, flow_groups, groupable,
     transition_problems,
 )
 from app.tool_core import _clip_duration, _current_render, _layers_of, _num, _obj, _save_render, Tool, ToolContext, ToolError
@@ -20,6 +20,8 @@ _KIND_ALIASES = {
     "zoom": "zoom_through", "zoom_in": "zoom_through", "through": "zoom_through",
     "shared": "shared_element", "morph": "shared_element", "match_cut": "shared_element",
     "push": "push_slide", "slide": "push_slide",
+    "push_in": "push_through", "fly_through": "push_through", "punch_through": "push_through",
+    "пролёт": "push_through", "nudge": "shift", "shift_slide": "shift", "сдвиг": "shift",
 }
 
 
@@ -108,11 +110,13 @@ def h_flow_transition(ctx: ToolContext, args: dict) -> dict:
                and float(l.get("start", 0)) < end and float(l.get("end", 0)) > at]
     if overlap:
         notes.append(f"на этом отрезке уже есть переход {', '.join(overlap)} — слой, попавший в оба, ведёт первый")
+    if kind in FLOW_FIXED_CURVE and args.get("ease") is not None:
+        notes.append(f"{kind}: кривые у него свои по фазам — ease не действует")
     if len(layers) + 1 > motion.MAX_LAYERS:
         raise ToolError(f"в клипе уже {len(layers)} слоёв, предел {motion.MAX_LAYERS}")
     fresh = _save_render(ctx, {**render, "layers": layers + [new]})
     saved = _layers_of(fresh)
-    out = {"ok": True, "id": new["id"], "kind": kind, "range": [new["start"], new["end"]],
+    out = {"ok": True, "id": new["id"], "kind": kind, "label": KIND_LABELS[kind], "range": [new["start"], new["end"]],
            "from": a_ids, "to": b_ids, "auto_groups": auto,
            "check": f"view_frame на {at + duration * 0.35:.2f}, {at + duration * 0.7:.2f} с — сцены перетекают",
            "warnings": transition_problems(new, saved) + lint_layers(saved, clip, only_ids={new["id"]})}
@@ -136,14 +140,20 @@ def flow_tools() -> list[Tool]:
             "остальное A гаснет, B приходит вокруг. push_slide — A и B одной лентой встык: direction "
             "left|right|up|down (куда уезжает A), dip 0..0.4 — отъезд камеры посередине (0.08), distance 0.2..1 — "
             "путь в долях кадра (меньше 1 — сцены едут на часть кадра и перетекают прозрачностью: у редких сцен нет "
-            "пустого кадра посередине). at — секунда начала, duration 0.2..3 (по умолчанию 0.55–0.8), "
+            "пустого кадра посередине). push_through («Пролёт сквозь») — камера влетает в A (1 → 1.5 разгоном "
+            "power2.in за 0.5 с, к target или точке x/y), на пике скорости склейка, B садится с 1.5 в 1.0 (power3.out "
+            "0.95 с); длина 1.45 с. shift («Сдвиг») — A уходит на 96 px (вверх/вниз — 72) разгоном q² за 0.28 с, B "
+            "приезжает с другой стороны торможением (1 − q)³ за 0.42 с, короткий наплыв на стыке; direction — куда "
+            "уходит A; длина 0.7 с. У этих двух кривые свои, ease не действует; другая duration — фазы в той же "
+            "пропорции. at — секунда начала, duration 0.2..3 (по умолчанию 0.55–0.8), "
             "ease — кривая (inOutCubic). Группы: from/to — id слоёв сцен A и B (или from_prefix/to_prefix); "
             "без них — по времени: A — слои, что кончаются к концу перехода, B — что начинаются на нём; фон, "
             "субтитры и слои через весь стык не трогаются. fit_timing (по умолчанию да): A живут ровно до конца "
             "перехода без своей анимации выхода, B начинаются с его начала без анимации входа (keep_in — "
             "оставить вход), ключи B сдвигаются, чтобы их время не изменилось. Между КАЖДЫМИ сценами промо — "
             "свой переход, склейка — только как осознанный удар. Проверка — view_frame на трети и двух третях "
-            "перехода. Убрать — remove_layers id. / Flowing scene transition (reveal, zoom-through, shared element, push).",
+            "перехода. Убрать — remove_layers id. / Flowing scene transition (reveal, zoom-through, shared element, push, "
+            "push-through, shift).",
             _obj({"kind": {"type": "string", "enum": list(FLOW_KINDS)},
                   "at": {"type": "number", "description": "секунда клипа: начало перехода"},
                   "duration": {"type": "number", "description": "длина, с (0.2..3)"},

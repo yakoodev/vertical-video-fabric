@@ -35,6 +35,7 @@ from app.layer_tools_reference import (  # noqa: F401
     motion_enums, motion_reference, _motion_reference_text, _AT_WORD_SCHEMA, _layer_schema,
 )
 from app.layer_tools_flow import flow_tools, h_flow_transition  # noqa: F401
+from app.layer_tools_shots import shot_tools, h_frame_shots, h_idle_drift  # noqa: F401
 from app.annotation_tools import tools as annotation_tools
 from app.physics_tools import tools as physics_tools
 from app.layer_tools_actions import (  # noqa: F401
@@ -338,9 +339,12 @@ def tools() -> list[Tool]:
             "кривых (softLand, accelExit, snapSettle, glide, cruise, popOver…) с длиной в кадрах и ролью; rules — "
             "«когда → делай — потому что» (вход, уход, стаггер, перелёт, камера, нажатие, концовка); pacing — темп "
             "(такты, склейки, стоп-кадры, доля кадра, звук); transitions — 6 правил и 16 механизмов переходов; "
-            "never_ship — что не сдавать; all (по умолчанию) — всё. Зови перед расстановкой ключей и переходов. "
-            "/ Measured motion rules: easings, WHEN/DO rules, pacing, transitions, never-ship list.",
-            _obj({"topic": {"type": "string", "enum": ["all", "easing", "rules", "pacing", "transitions", "never_ship"]}}),
+            "never_ship — что не сдавать; alive — живость (дрейф ассетов, ≥10 движущихся, покой персонажа, моргание, "
+            "шаг); shots — камера по планам (крупность, два темпа, край мира); all (по умолчанию) — всё. Зови перед "
+            "расстановкой ключей и переходов. "
+            "/ Measured motion rules: easings, WHEN/DO rules, pacing, transitions, never-ship list, alive rig, shots.",
+            _obj({"topic": {"type": "string", "enum": ["all", "easing", "rules", "pacing", "transitions", "never_ship",
+                                                       "alive", "shots"]}}),
             h_get_motion_rules, scope="global", label=lambda a: "Читаю правила движения",
         ),
         Tool(
@@ -611,4 +615,4 @@ def tools() -> list[Tool]:
                   "preset": {"type": "string"}}, ["layer_id"]),
             h_auto_crop_layer, mutating=True, label=lambda a: f"Веду окно слоя {a.get('layer_id') or ''}".strip(),
         ),
-    ] + flow_tools() + annotation_tools() + physics_tools()
+    ] + flow_tools() + shot_tools() + annotation_tools() + physics_tools()

@@ -5,7 +5,7 @@
 export * from "./types";
 export { DEFAULT_FORMAT, FORMATS, FORMAT_IDS, normalizeFormat, clipFormat, layersFormat, frameSize, formatRefSize, formatEnv, isLandscape, sourceStrategy, type FormatId, type FormatInfo } from "./formats";
 export { reframeBetween, reframeMotion, reframePlan, layerSize, assetKey, pyRound, type AssetSizes, type ReframePlan } from "./reframe";
-export { EASINGS, EASING_NAMES, EASING_LABELS, DEFAULT_EASE, ease, easingFn, cubicBezier, clamp, clamp01, lerp } from "./easing";
+export { EASINGS, EASING_NAMES, EASING_LABELS, DEFAULT_EASE, GSAP_EASE_ALIASES, ease, easingFn, cubicBezier, clamp, clamp01, lerp } from "./easing";
 export { MEASURED_EASING_NAMES, MEASURED_FRAMES_AT_30, MEASURED_LABELS, MEDIAN_MOVE_FRAMES, type MeasuredEasing } from "./measuredEasings";
 export { interpolateKeys, noise1, hashString, rand01 } from "./keys";
 export {
@@ -21,6 +21,7 @@ export {
   type Reveal,
   type RevealMode,
   WORD_ENTRANCES,
+  DRIFT,
 } from "./animate";
 export {
   cameraAt,
@@ -39,6 +40,32 @@ export {
   type CameraState,
   type CameraMatrix,
 } from "./camera";
+export {
+  SHOT_FILL,
+  SHOT_SIZES,
+  SHOT_LABELS,
+  SHOT_FILL_RANGE,
+  SHOT_MOVE_SEC,
+  SHOT_MOVE_RANGE,
+  SHOT_MOVE_EASE,
+  SHOT_PUSH,
+  SHOT_PUSH_RANGE,
+  SHOT_PUSH_EASE,
+  isShotKey,
+  hasShots,
+  shotFill,
+  clampCenter,
+  frameOnView,
+  measureTime,
+  layerBoxOf,
+  expandShots,
+  delayTextsAfterArrival,
+  resolveShots,
+  resolveShotCamera,
+  type ShotBox,
+  type ShotView,
+  type ShotSpan,
+} from "./shots";
 export {
   DEFAULT_FOV,
   FOV_MIN,
@@ -165,7 +192,7 @@ export { drawTrackedText, drawTrail, quadAt, quadUpright, squareToQuad, trailPoi
 export { blendOnto, boxBlur, PAINT_DEFAULTS, SURFACE_BLENDS, type PaintLook, type SurfaceBlend } from "./layers/trackedblend";
 export { BOIL_FPS, boilDrawing, boilHash } from "./layers/logoboil";
 export {
-  FLOW_KINDS, FLOW_DIRECTIONS, FLOW_SHAPES, flowGroups, flowRegion, flowState, flowProgress, morphLayers, isTransition, groupable,
+  FLOW_KINDS, FLOW_KIND_LABELS, FLOW_DIRECTIONS, FLOW_SHAPES, PUSH_THROUGH, SHIFT, pushThroughXf, shiftXf, shiftDistance, flowGroups, flowRegion, flowState, flowProgress, morphLayers, isTransition, groupable,
   type FlowKind, type FlowDirection, type FlowShape, type TransitionProps, type TransitionLayer, type FlowState, type GroupXf, type FlowMask,
 } from "./flow";
 export { flowRenderer, flowGeometry, flowTimes, FLOW_MAX, type FlowGeo } from "./layers/flow";

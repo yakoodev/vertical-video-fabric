@@ -55,10 +55,22 @@ LOGO_EXITS = ("none", "fade", "wipe", "slash", "scratch")
 EASINGS = (
     "linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic",
     "inBack", "outBack", "inOutBack", "outElastic", "outBounce", "step",
+    # Синус и 4-я степень (камера по планам, переходы push_through/shift; GSAP sine.*, power3.*).
+    "inSine", "outSine", "inOutSine", "inQuart", "outQuart", "inOutQuart",
     # 12 замеренных кривых (app/motion_easings.py, frontend/src/motion/measuredEasings.ts; motionmaxxing, Apache-2.0).
     "crashIn", "popOver", "bounceHard", "snapSettle", "softLand", "whip", "glide", "cruise", "softInOut",
     "gentleIn", "accelExit", "crashOut",
 )
+# Имена кривых GSAP → наши (как GSAP_EASE_ALIASES в frontend/src/motion/easing.ts): power1 — квадрат,
+# power2 — куб, power3 — 4-я степень.
+GSAP_EASE_ALIASES = {
+    "none": "linear", "power0": "linear",
+    "power1.in": "inQuad", "power1.out": "outQuad", "power1.inOut": "inOutQuad",
+    "power2.in": "inCubic", "power2.out": "outCubic", "power2.inOut": "inOutCubic",
+    "power3.in": "inQuart", "power3.out": "outQuart", "power3.inOut": "inOutQuart",
+    "sine.in": "inSine", "sine.out": "outSine", "sine.inOut": "inOutSine",
+    "back.in": "inBack", "back.out": "outBack", "back.inOut": "inOutBack",
+}
 DEFAULT_EASING = "inOutCubic"
 ANIMATIONS = (
     "none", "fade", "pop", "zoom", "slideUp", "slideDown", "slideLeft", "slideRight",
@@ -82,10 +94,12 @@ ANIMATION_ALIASES = {"decode": "scramble", "decrypt": "scramble", "hacker": "scr
                      "byLetter": "letters", "perLetter": "letters", "chars": "letters", "name": "letters"}
 # «draw» — обводка рисуется; у формы это линия, стрелка, круг (эллипс) и штриховка маркером.
 DRAW_SHAPE_KINDS = ("line", "arrow", "ellipse", "scribble")
-LOOPS = ("none", "pulse", "float", "shake", "wiggle", "spin", "blink", "glitch", "wave")
+# drift — «живой» дрейф ассета (x/y ±22–28 px, поворот ±1.5°, рост 1 → 1.06 за слой; фазы от id слоя).
+LOOPS = ("none", "pulse", "float", "shake", "wiggle", "spin", "blink", "glitch", "wave", "drift")
 # Циклы букв — только у текста; у остальных — похожий цикл движения.
 TEXT_ONLY_LOOPS = {"glitch": "shake", "wave": "float"}
-LOOP_ALIASES = {"waves": "wave", "sine": "wave", "flicker": "glitch", "breathe": "pulse"}
+LOOP_ALIASES = {"waves": "wave", "sine": "wave", "flicker": "glitch", "breathe": "pulse", "idle": "drift",
+                "idle_drift": "drift", "alive": "drift", "drift_idle": "drift"}
 BLENDS = ("normal", "multiply", "screen", "overlay", "add")
 # Эффект кадра (frontend/src/motion/layers/fx.ts): процедурно, поверх видео и слоёв ниже по дорожкам.
 FX_KINDS = ("vhs", "scanlines", "light_leak", "chromatic", "flash_frame", "grain_overlay",

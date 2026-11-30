@@ -36,6 +36,7 @@ const LOOP_TYPES: { v: LoopType; label: string }[] = [
   { v: "wiggle", label: "Покачивание" },
   { v: "spin", label: "Вращение" },
   { v: "blink", label: "Мигание" },
+  { v: "drift", label: "Живой дрейф" },
   { v: "glitch", label: "Глитч (текст)" },
   { v: "wave", label: "Волна букв (текст)" },
 ];

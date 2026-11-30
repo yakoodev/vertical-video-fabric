@@ -1,4 +1,4 @@
-import { frameCameraMatrix, interpolateKeys, layerBox, type Layer } from "@/motion";
+import { frameCameraMatrix, interpolateKeys, layerBox, resolveShots, type Layer } from "@/motion";
 import { browserEnv } from "@/pages/workspace/motion/runtime";
 import { handleAt, layerAt, setAnimated, type TransformHandle } from "@/pages/workspace/motion/edit";
 import { INSERT_GEOM, LEGACY_W, legacyCv } from "@/pages/workspace/preview/frame";
@@ -57,19 +57,22 @@ export function layerCanvasHandlers({
     const t = clipTimeExact();
     const env = browserEnv(cv.width, cv.height, aspect);
     const cssScale = cv.width / (cv.getBoundingClientRect().width || cv.width);
-    const view = motionViewRef.current;
+    // Планы камеры по слоям (frameOn) раскрыты так же, как в кадре превью (composeFrame) и в рендере.
+    const view = resolveShots(motionViewRef.current, ctx, env);
+    // Правка пишется в исходный слой: «тексты после прибытия» сдвигает только раскрытие, не сохранённый start.
+    const own = (l: Layer): Layer => motionViewRef.current.layers.find((o) => o.id === l.id) ?? l;
     // Слои followCamera нарисованы через камеру — рамка и попадание тоже.
     const cam = view.camera?.length ? frameCameraMatrix(view.camera, t, cv.width, cv.height) : null;
     const sel = view.selected ? view.layers.find((l) => l.id === view.selected) : null;
     if (sel && !sel.locked && sel.type !== "audio") {
       const box = layerBox(ctx, sel, t, env, { words: view.words, chat: view.chat, voice: view.voice, levels: view.levels }, cam);
       const handle = box ? handleAt(box, px, py, cssScale) : null;
-      if (box && handle) return { layer: sel, handle, box, t };
+      if (box && handle) return { layer: own(sel), handle, box, t, camScale: cam?.scale ?? 1 };
     }
     const hit = layerAt(ctx, view.layers, t, env, px, py, view.words, cam);
     if (!hit) return null;
     const box = layerBox(ctx, hit, t, env, { words: view.words, chat: view.chat, voice: view.voice, levels: view.levels }, cam);
-    return box ? { layer: hit, handle: "move" as TransformHandle, box, t } : null;
+    return box ? { layer: own(hit), handle: "move" as TransformHandle, box, t, camScale: cam?.scale ?? 1 } : null;
   };
 
   const onInsertPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -85,7 +88,7 @@ export function layerCanvasHandlers({
     }
     const picked = pickLayer(cv, px, py);
     if (picked) {
-      const { layer, handle, box, t } = picked;
+      const { layer, handle, box, t, camScale } = picked;
       setTlSelected({ kind: "layer", id: layer.id });
       motionViewRef.current = { ...motionViewRef.current, selected: layer.id };
       if (layer.locked) return;
@@ -106,7 +109,7 @@ export function layerCanvasHandlers({
         startY: py,
         cx: box.cx,
         cy: box.cy,
-        zoom: layer.followCamera && camera.length ? frameCameraMatrix(camera, t, cv.width, cv.height).scale : 1,
+        zoom: layer.followCamera && camera.length ? camScale : 1,
         from: layer,
         localT,
         x: interpolateKeys(layer.keys?.x, localT, layer.x ?? 0.5),

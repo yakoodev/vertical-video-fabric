@@ -121,6 +121,18 @@ def _ease(name: Any, p: float) -> float:
         return 1 - (1 - p) ** 2
     if name == "inOutQuad":
         return 2 * p * p if p < 0.5 else 1 - (-2 * p + 2) ** 2 / 2
+    if name == "inSine":
+        return 1 - math.cos(p * math.pi / 2)
+    if name == "outSine":
+        return math.sin(p * math.pi / 2)
+    if name == "inOutSine":
+        return -(math.cos(math.pi * p) - 1) / 2
+    if name == "inQuart":
+        return p ** 4
+    if name == "outQuart":
+        return 1 - (1 - p) ** 4
+    if name == "inOutQuart":
+        return 8 * p ** 4 if p < 0.5 else 1 - (-2 * p + 2) ** 4 / 2
     if name in ("inCubic", "inBack"):
         return p ** 3
     if name in ("outCubic", "outBack", "outElastic", "outBounce"):

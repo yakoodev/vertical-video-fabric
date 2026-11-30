@@ -54,7 +54,7 @@ from app.motion_fields import (  # noqa: F401
 from app.motion_schema import (  # noqa: F401
     STROKE, BORDER, TEXT_BG, HIGHLIGHT, SHADOW, FONT, TEXT_BACKDROP, TEXT_STYLE, CROP, PICTURE, PROPS, ANIM, LOOP,
     REACT, LAYER_FIELDS, CAMERA_3D_FIELDS, CAMERA_FIELDS, CAMERA_ANCHORS, _CAMERA_ANCHOR_ALIASES, in_place_center,
-    camera_pivot,
+    camera_pivot, SHOT_FILL, SHOT_SIZES, SHOT_LABELS, SHOT_FIELDS,
 )
 from app.motion_normalize import (  # noqa: F401
     new_layer_id, _label, _norm_bezier, _norm_ease, _norm_keys, _alias, _norm_anim, _normalize_layer, _norm_loop,
@@ -665,6 +665,13 @@ def schema_summary() -> dict:
             "ease": {"type": "enum", "options": list(EASINGS), "optional": True},
             "shake": {"type": "number", "min": 0, "max": 1, "optional": True},
             **{name: {**spec.describe(), "optional": True} for name, spec in CAMERA_3D_FIELDS.items()},
+            # План по слою (frontend/src/motion/shots.ts): zoom/x/y ключа считает движок по рамке слоя.
+            "frameOn": {"type": "string", "optional": True, "description": "id слоя: план на него с t"},
+            "shot": {"type": "enum", "options": list(SHOT_SIZES), "optional": True,
+                     "labels": dict(SHOT_LABELS), "fill": dict(SHOT_FILL)},
+            **{name: {**spec.describe(), "optional": True} for name, spec in SHOT_FIELDS.items()},
+            "textAfterArrival": {"type": "boolean", "optional": True},
+            "texts": {"type": "array", "optional": True, "description": "id текстов, что ждут прибытия камеры"},
         },
         "space3d": {
             "layer": "z — глубина (опорн. px, плюс — дальше; задана — слой в сцене, едет с камерой), rotX/rotY — "

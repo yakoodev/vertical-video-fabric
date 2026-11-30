@@ -9,6 +9,7 @@
 import type { BubblesProps, CarouselProps, FlowDiagramProps, LayerPivot, TileWallProps, WaveformProps } from "./adtypes";
 import type { FlatUiProps } from "./flat/kit";
 import type { TransitionProps } from "./flow";
+import type { ShotFields, ShotSize } from "./shotTypes";
 
 export type * from "./adtypes";
 
@@ -47,6 +48,13 @@ export type NamedEasing =
   | "outElastic"
   | "outBounce"
   | "step"
+  // Синус и 4-я степень (камера по планам и переходы push_through/shift; GSAP: sine.*, power3.*).
+  | "inSine"
+  | "outSine"
+  | "inOutSine"
+  | "inQuart"
+  | "outQuart"
+  | "inOutQuart"
   // Замеренные кривые (frontend/src/motion/measuredEasings.ts, motionmaxxing — Apache-2.0).
   | "crashIn"
   | "popOver"
@@ -122,7 +130,7 @@ export type InOutType =
 export type InOut = { type: InOutType; duration?: number };
 
 /** glitch и wave — только text (у остальных: glitch → shake, wave → float). */
-export type LoopType = "none" | "pulse" | "float" | "shake" | "wiggle" | "spin" | "blink" | "glitch" | "wave";
+export type LoopType = "none" | "pulse" | "float" | "shake" | "wiggle" | "spin" | "blink" | "glitch" | "wave" | "drift";
 
 export type Loop = { type: LoopType; speed?: number; amount?: number };
 
@@ -1202,7 +1210,9 @@ export type CameraKey = {
   baseZ?: number;
   /** Motion blur основы на отрезке от этого ключа (как `ease`), затвор 0..1; нет — клипа. */
   motionBlur?: number;
-};
+} & ShotFields; // План по слою (frameOn, shotTypes.ts / shots.ts).
+
+export type { ShotFields, ShotSize };
 
 export type Composition = {
   width: number;

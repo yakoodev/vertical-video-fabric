@@ -288,6 +288,34 @@ function mergeReveal(prev: Reveal | null, next: Reveal): Reveal {
   return next.fraction < prev.fraction ? next : prev;
 }
 
+/**
+ * «Живой» дрейф ассета (loop drift; числа — bang-motion, MIT, docs/NOTICE-motion.md): x и y ходят синусом
+ * от края до края за полупериод 1.3–1.8 с с размахом ±22–28 опорн. px, поворот ±1.5°, масштаб за жизнь слоя
+ * растёт 1 → 1.06 (inOutSine). Период, размах и фаза каждой оси — от id слоя: соседи не ходят в ногу.
+ * amount множит размах и рост, speed — частоту.
+ */
+export const DRIFT = {
+  amp: [22, 28] as const,
+  halfPeriod: [1.3, 1.8] as const,
+  rotation: 1.5,
+  grow: 0.06,
+};
+
+function applyDrift(st: LayerState, seed: number, local: number, dur: number, speed: number, amount: number, ref: { w: number; h: number }): void {
+  const tau = Math.PI * 2;
+  const axis = (k: number) => {
+    const half = DRIFT.halfPeriod[0] + (DRIFT.halfPeriod[1] - DRIFT.halfPeriod[0]) * rand01(seed + 71, k);
+    const amp = DRIFT.amp[0] + (DRIFT.amp[1] - DRIFT.amp[0]) * rand01(seed + 72, k);
+    const phase = tau * rand01(seed + 73, k);
+    return amp * Math.sin((Math.PI * speed * local) / half + phase);
+  };
+  st.x += (amount * axis(0)) / ref.w;
+  st.y += (amount * axis(1)) / ref.h;
+  st.rotation += (amount * DRIFT.rotation * axis(2)) / DRIFT.amp[1];
+  const p = dur > 0 ? clamp01(local / dur) : 0;
+  st.scale *= 1 + amount * DRIFT.grow * ease("inOutSine", p);
+}
+
 /** Постоянное движение. Тряска — детерминированный шум от id слоя, без Math.random. */
 function applyLoop(st: LayerState, layer: Layer, local: number, ref: { w: number; h: number }): void {
   const loop = layer.loop;
@@ -329,6 +357,9 @@ function applyLoop(st: LayerState, layer: Layer, local: number, ref: { w: number
       return;
     case "spin":
       st.rotation += 180 * speed * Math.max(amount, 0.05) * local;
+      return;
+    case "drift":
+      applyDrift(st, hashString(layer.id || "layer"), local, layerDuration(layer), speed, amount, ref);
       return;
     case "blink": {
       // Мягкий «квадрат»: долго виден, быстро гаснет и загорается.

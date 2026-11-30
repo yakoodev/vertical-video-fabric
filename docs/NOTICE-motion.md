@@ -54,3 +54,17 @@
     (`references/quality-bar.md`) → `app/motion_rules.py`.
 - Изменения: переписано на numpy без scipy (FFT-полосы вместо фильтров Баттерворта, бисекция вместо перебора),
   встроено в модель сведения клипа; тексты пересказаны по-русски.
+
+## bang-motion — MIT License
+
+ideas: bang-motion (MIT) — объяснялки на GSAP/Three.js. Взяты только идеи и числа, код и архитектура свои (без GSAP,
+без HTML на клип):
+
+- камера по крупности планов (доля кадра слоя, переезд power2.inOut 0.6–0.9 с, медленный наезд синусом 1.04–1.08 за
+  план, край мира не в кадре, тексты после прибытия) → `frontend/src/motion/shots.ts`, MCP `frame_shots`;
+- переходы «Пролёт сквозь» (1 → 1.5 power2.in 0.5 с, 1.5 → 1 power3.out 0.95 с) и «Сдвиг» (−d·q² 0.28 с, +d·(1 − q)³
+  0.42 с, d 96/72 px) → `frontend/src/motion/flow.ts` (`push_through`, `shift`), `app/motion_flow.py`;
+- «живые» умолчания: дрейф ассетов ±22–28 px за 1.3–1.8 с, ±1.5°, 1 → 1.06 за сцену, ≥ 10 движущихся в плотной сцене;
+  покой персонажа (тело ±1.1°/1.7 с, голова ±1.7°/2.3 с), моргание раз в ~3.5 с по 0.13 с, шаг sin(t·8), бедро 15°,
+  голень 18° → loop `drift` (`frontend/src/motion/animate.ts`), MCP `idle_drift`, `app/motion_rules.py` (темы
+  `alive`, `shots`, `transitions`).
