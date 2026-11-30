@@ -132,7 +132,7 @@ MODULES: list[Module] = [
                "aiv_define_location", "aiv_write_script", "aiv_update_script", "aiv_update_shot", "aiv_get_script",
                "aiv_estimate", "aiv_request_approval", "aiv_regenerate", "aiv_run_approved", "aiv_retry_job", "aiv_job_status",
                "aiv_select_version", "aiv_check_consistency", "aiv_check_continuity", "aiv_check_video",
-               "aiv_block_shot", "aiv_assemble"),
+               "aiv_block_shot", "aiv_assemble", "aiv_take_check", "aiv_reshoot", "aiv_antiartifact"),
         routes=("/api/ai-video/*", "/api/projects/{id}/ai-video*"),
         ui=("вкладка «ИИ-видео» на странице проекта вида ИИ-видео", "тип проекта «ИИ-видео»"),
         workers=("aivideo-gen",),

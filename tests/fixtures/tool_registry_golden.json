@@ -2323,7 +2323,7 @@
 "parameters": "a36d774c9b2fca68",
 "mutating": false,
 "scope": "project",
-"module": null,
+"module": "ai_video",
 "handler": "h_take_check",
 "label": false
 },
@@ -2334,7 +2334,7 @@
 "parameters": "d9552c674e3e2e10",
 "mutating": true,
 "scope": "project",
-"module": null,
+"module": "ai_video",
 "handler": "h_reshoot",
 "label": false
 },
@@ -2345,7 +2345,7 @@
 "parameters": "a7f6c5b5a9ad51ff",
 "mutating": true,
 "scope": "project",
-"module": null,
+"module": "ai_video",
 "handler": "h_antiartifact",
 "label": false
 },
