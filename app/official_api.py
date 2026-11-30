@@ -100,6 +100,8 @@ def save_config(store: Any, platform: str, values: dict, clear: bool = False) ->
         store.set_app_setting(CONFIG_KEYS[platform], {}, encrypted=True)
         return config_status(store, platform)
     current = load_config(store, platform)
+    if platform == "youtube":
+        values = _youtube_client_values(values, current)
     for field in _FIELDS[platform]:
         value = str(values.get(field) or "").strip()
         if value:
@@ -108,6 +110,26 @@ def save_config(store: Any, platform: str, values: dict, clear: bool = False) ->
             current[field] = value
     store.set_app_setting(CONFIG_KEYS[platform], current, encrypted=True)
     return config_status(store, platform)
+
+
+def _youtube_client_values(values: dict, current: dict) -> dict:
+    """YouTube: файл ключа из консоли (``client_json``) вместо двух полей и тип клиента — ``web`` (адрес возврата
+    сервиса) или ``desktop`` (личный режим Google, loopback). Тип из файла важнее выбранного руками. Меняет
+    ``current`` (тип) и возвращает поля ключа."""
+    from app import youtube_personal as YP
+
+    values = dict(values or {})
+    kind = str(values.get("client_type") or "").strip().lower()
+    raw = str(values.get("client_json") or "").strip()
+    if raw:
+        parsed = YP.parse_client_json(raw)
+        values["client_id"], values["client_secret"] = parsed["client_id"], parsed["client_secret"]
+        kind = parsed["client_type"] or kind
+    if kind:
+        if kind not in YP.CLIENT_TYPES:
+            raise ValueError("client_type: web или desktop")
+        current["client_type"] = kind
+    return values
 
 
 def client_credentials(store: Any, platform: str) -> tuple[str, str]:
@@ -145,6 +167,12 @@ def config_status(store: Any, platform: str, request_base: str = "") -> dict:
     if platform == "tiktok":
         out["terms_url"] = public + "/legal/terms"
         out["privacy_url"] = public + "/legal/privacy"
+    if platform == "youtube":
+        from app import youtube_personal as YP
+
+        out["client_type"] = YP.client_type(store)
+        out["desktop_redirect_uri"] = YP.LOOPBACK_REDIRECT
+        out.update(YP.personal_links())
     return out
 
 

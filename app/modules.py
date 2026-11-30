@@ -423,7 +423,7 @@ MODULES: list[Module] = [
                 "/api/clips/{id}/publish-check", "/api/settings/session-keepalive", "/api/settings/official-api*",
                 "/api/oauth/*"),
         ui=("пункты меню «Публикации» и «Аккаунты», кнопки «Опубликовать»",),
-        workers=("job-worker", "session-keeper"),
+        workers=("job-worker", "session-keeper", "google-rotation"),
     ),
     Module(
         "publish_meta", "ИИ-заголовки и описания", "publish",

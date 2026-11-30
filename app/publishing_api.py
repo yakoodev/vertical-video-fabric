@@ -92,6 +92,14 @@ class AccountRead(BaseModel):
     oauth_checked_at: str | None = None
     oauth_connected_at: str | None = None
     ai_label: bool = False
+    # YouTube по cookie: сервис раз в ~10 мин продлевает вход Google (RotateCookies, app/google_rotation.py).
+    # gsession_rotate — своё значение (None — по умолчанию: включено), gsession_on — что действует; gsession_state —
+    # ok / warn / error / dead / no_google / no_proxy.
+    gsession_rotate: bool | None = None
+    gsession_on: bool = False
+    gsession_at: str | None = None
+    gsession_state: str = ""
+    gsession_reason: str = ""
     created_at: str
     updated_at: str
 
@@ -290,6 +298,22 @@ def build_publishing_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIR
             return get_store().set_account_keepalive(account_id, payload.enabled)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @router.put(
+        "/api/accounts/{account_id}/google-rotation",
+        response_model=AccountRead,
+        tags=["Accounts"],
+        summary="YouTube cookie accounts: turn the ~10-minute Google sign-in refresh (RotateCookies) on or off",
+    )
+    def api_set_google_rotation(account_id: int, payload: AccountKeepalive, _auth: auth_dep) -> dict:
+        from app import google_rotation
+
+        try:
+            return google_rotation.set_rotation(get_store(), account_id, payload.enabled)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @router.get("/api/settings/session-keepalive", tags=["Accounts"],
                 summary="Keep-alive browser settings (interval, freshness before upload)")

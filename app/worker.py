@@ -5,7 +5,7 @@ import threading
 import time
 from pathlib import Path
 
-from app import official_api, publish_master, session_health, session_keepalive
+from app import official_api, publish_hold, publish_master, session_health, session_keepalive
 from app.ai.publish_meta import platform_texts
 from app.providers.base import safe_provider_error
 from app.providers.registry import get_provider
@@ -73,7 +73,11 @@ class JobWorker:
         return True
 
     def _process_targets(self, fresh_job: dict, master: publish_master.MasterResult) -> None:
+        scheduled = bool(str(fresh_job.get("scheduled_at") or "").strip())
         for target in fresh_job["targets"]:
+            # Автопост на аккаунт с умершим входом — ждёт новых cookie, а не падает (app/publish_hold.py).
+            if target.get("status") == "queued" and publish_hold.is_held(self.store, target["account_id"], scheduled):
+                continue
             if not self.store.mark_target_running(target["id"]):
                 continue
             try:

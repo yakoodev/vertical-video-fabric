@@ -20,6 +20,9 @@ export const accountsApi = {
   /** Браузер аккаунта держит вход: true/false; null — по умолчанию (включён, если у аккаунта свой прокси). */
   setKeepalive: (id: number, enabled: boolean | null) =>
     api.put<Account>(`/api/accounts/${id}/keepalive`, { enabled }),
+  /** YouTube по cookie: продлевать вход Google (RotateCookies) раз в ~10 мин; null — по умолчанию (включено). */
+  setGoogleRotation: (id: number, enabled: boolean | null) =>
+    api.put<Account>(`/api/accounts/${id}/google-rotation`, { enabled }),
   remove:(id: number | string) => api.del<{ deleted: boolean }>(`/api/accounts/${id}`),
   /** Здоровье входа всех аккаунтов: способ, адрес выхода, удачный вход, ротация, предупреждения. */
   health: () => api.get<AccountHealth[]>("/api/accounts/session-health"),
@@ -62,6 +65,13 @@ export interface OfficialPlatformStatus {
   redirect_uri_local: string;
   terms_url?: string;
   privacy_url?: string;
+  /** YouTube: web — адрес возврата сервиса; desktop — личный режим Google (адрес вставляют руками). */
+  client_type?: "web" | "desktop";
+  /** YouTube, личный режим: куда Google вернёт после «Разрешить» (страница не откроется — так задумано). */
+  desktop_redirect_uri?: string;
+  personal_url?: string;
+  personal_deep_link?: string;
+  api_library?: { name: string; url: string }[];
 }
 
 export interface OfficialApiStatus {
@@ -75,14 +85,25 @@ export type PublishMethod = "cookies" | "api" | "inbox";
 export const officialApi = {
   status: () => api.get<OfficialApiStatus>("/api/settings/official-api"),
   savePublicUrl: (public_url: string) => api.put<OfficialApiStatus>("/api/settings/official-api", { public_url }),
-  saveYouTube: (body: { client_id?: string; client_secret?: string; clear?: boolean }) =>
-    api.put<OfficialApiStatus>("/api/settings/official-api/youtube", body),
+  saveYouTube: (body: {
+    client_id?: string;
+    client_secret?: string;
+    client_json?: string;
+    client_type?: "web" | "desktop";
+    clear?: boolean;
+  }) => api.put<OfficialApiStatus>("/api/settings/official-api/youtube", body),
   saveTikTok: (body: { client_key?: string; client_secret?: string; clear?: boolean }) =>
     api.put<OfficialApiStatus>("/api/settings/official-api/tiktok", body),
   createAccount: (platform: "youtube" | "tiktok", label: string) =>
     api.post<Account>("/api/accounts/official", { platform, label }),
   start: (id: number, body: { use_method?: boolean; force_consent?: boolean }) =>
-    api.post<{ auth_url: string; redirect_uri: string }>(`/api/accounts/${id}/oauth/start`, body),
+    api.post<{ auth_url: string; redirect_uri: string; mode?: "web" | "desktop" }>(
+      `/api/accounts/${id}/oauth/start`,
+      body,
+    ),
+  /** Личный режим Google: адрес из строки браузера после «Разрешить» → токены и канал. */
+  finishDesktop: (url: string) =>
+    api.post<{ ok: boolean; message: string; account: Account }>("/api/oauth/youtube/desktop", { url }),
   check: (id: number) => api.post<{ ok: boolean; message: string; account: Account }>(`/api/accounts/${id}/oauth/check`),
   disconnect: (id: number) => api.post<Account>(`/api/accounts/${id}/oauth/disconnect`),
   setMethod: (id: number, method: PublishMethod) =>

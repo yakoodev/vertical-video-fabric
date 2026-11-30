@@ -107,3 +107,34 @@ test('request failure: error text and the cookies Google already rotated', async
   assert.match(result.error, /401/);
   assert.deepEqual(result.refreshedCookies, { SIDCC: 'x' });
 });
+
+// Клиент понарошку с другим ответом списка каналов (остальное — как у fakeClient).
+function withAccountsList(answer) {
+  const base = fakeClient({ menuData: menu('Vtubika store', '@vtubika', VTUBIKA) });
+  const factory = async (jar) => {
+    const yt = await base.factory(jar);
+    const execute = yt.actions.execute;
+    yt.actions.execute = async (path, args) => (path === '/account/accounts_list' ? answer() : execute(path, args));
+    return yt;
+  };
+  return { factory, calls: base.calls };
+}
+
+test('listChannels: count of channels for the login (empty list = dead login), only reads', async () => {
+  const live = fakeClient({ menuData: menu('Vtubika store', '@vtubika', VTUBIKA) });
+  const ok = await check({ cookie: 'SID=1', listChannels: true }, { createClient: live.factory });
+  assert.deepEqual(ok.channels, { count: 1 });
+  assert.equal(ok.channel, null);
+  assert.deepEqual(live.calls, ['/account/account_menu', '/account/accounts_list']);
+  // Меню отвечает, а каналов у входа ни одного (12–16.11).
+  const empty = withAccountsList(async () => ({ data: switcher([]) }));
+  const none = await check({ cookie: 'SID=1', listChannels: true }, { createClient: empty.factory });
+  assert.deepEqual(none.channels, { count: 0 });
+});
+
+test('listChannels: the first login did not answer — unknown, not «no channels»', async () => {
+  const broken = withAccountsList(async () => { throw new Error('Request failed with status code 500'); });
+  const result = await check({ cookie: 'SID=1', listChannels: true }, { createClient: broken.factory });
+  assert.equal(result.loggedIn, true);
+  assert.equal(result.channels, null);
+});

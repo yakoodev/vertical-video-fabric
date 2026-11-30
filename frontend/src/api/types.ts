@@ -517,6 +517,13 @@ export interface Account {
   oauth_connected_at?: string | null;
   /** YouTube API: помечать ролики как созданные ИИ (containsSyntheticMedia). */
   ai_label?: boolean;
+  /** YouTube по cookie: продление входа Google раз в ~10 мин — своё значение (null — включено) и что действует. */
+  gsession_rotate?: boolean | null;
+  gsession_on?: boolean;
+  gsession_at?: string | null;
+  /** ok / warn / error / dead / no_google / no_proxy; '' — ещё не продлевали. */
+  gsession_state?: string;
+  gsession_reason?: string;
   updated_at: string;
 }
 

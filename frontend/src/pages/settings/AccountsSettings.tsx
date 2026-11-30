@@ -9,6 +9,7 @@ import { useToast } from "@/components/Toast";
 import { Badge, ErrorState, Loading } from "@/components/ui";
 import { AccountSessionPanel, BrowserLoginDialog } from "@/pages/settings/AccountSession";
 import { AccountOfficialRow, OfficialApiSettings } from "@/pages/settings/OfficialApiSettings";
+import { YouTubeCookieGuide } from "@/pages/settings/OfficialApiPersonal";
 
 export function AccountsSettings() {
   const qc = useQueryClient();
@@ -113,6 +114,7 @@ export function AccountsSettings() {
             placeholder="Вставьте экспортированные cookies (Netscape или JSON)"
           />
         </label>
+        {platform === "youtube" ? <YouTubeCookieGuide /> : null}
         <div>
           <button
             className="btn primary"
@@ -202,6 +204,15 @@ const SESSION_TEXT: Record<string, string> = {
   error: "проверка не удалась",
 };
 
+const ROTATION_TEXT: Record<string, string> = {
+  ok: "вход продлевается",
+  warn: "Google не продлил вход, но YouTube пускает — следим",
+  error: "продление не удалось (сеть) — повтор",
+  dead: "вход умер — сними новые куки в приватном окне",
+  no_google: "в куках нет google.com — сними куки заново по подсказке у поля Cookies",
+  no_proxy: "нет прокси аккаунта — продление не идёт",
+};
+
 /** Вход аккаунта: что увидела проверка сервиса и переключатель «держать вход».
  * TikTok — браузер сервиса, YouTube — без браузера (тем же клиентом, что загрузка). */
 function AccountSessionRow({ account }: { account: Account }) {
@@ -218,6 +229,17 @@ function AccountSessionRow({ account }: { account: Account }) {
     onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось сохранить"),
   });
   const bad = state === "needs_reauth" || state === "captcha";
+  // YouTube по cookie: сервис раз в ~10 мин продлевает вход Google (RotateCookies).
+  const rotation = useMutation({
+    mutationFn: (enabled: boolean) => accountsApi.setGoogleRotation(account.id, enabled),
+    onSuccess: (acc) => {
+      toast.success(acc.gsession_on ? "Вход будет продлеваться" : "Продление выключено");
+      qc.invalidateQueries({ queryKey: qk.accounts });
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось сохранить"),
+  });
+  const cookieYouTube = account.platform === "youtube" && (account.publish_method ?? "") !== "api";
+  const rotationState = account.gsession_state ?? "";
   return (
     <div className="muted" style={{ fontSize: 13, display: "grid", gap: 4 }}>
       {state ? (
@@ -239,6 +261,28 @@ function AccountSessionRow({ account }: { account: Account }) {
             : "Держать вход живым (сервис проверяет вход раз в 4–6 ч, без браузера)"}
         </span>
       </label>
+      {cookieYouTube ? (
+        <>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={Boolean(account.gsession_on)}
+              disabled={rotation.isPending}
+              onChange={(e) => rotation.mutate(e.target.checked)}
+            />
+            <span>Продлевать вход Google каждые ~10 мин (через прокси аккаунта)</span>
+          </label>
+          {account.gsession_on && rotationState ? (
+            <span
+              style={rotationState === "ok" ? undefined : { color: "var(--warn)" }}
+              title={account.gsession_reason || undefined}
+            >
+              {ROTATION_TEXT[rotationState] ?? rotationState}
+              {account.gsession_at ? ` · ${account.gsession_at} UTC` : ""}
+            </span>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
