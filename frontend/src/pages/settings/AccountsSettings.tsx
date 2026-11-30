@@ -7,6 +7,7 @@ import { ApiError } from "@/api/client";
 import { useDeleteMutation } from "@/hooks/useDeleteMutation";
 import { useToast } from "@/components/Toast";
 import { Badge, ErrorState, Loading } from "@/components/ui";
+import { AccountOfficialRow, OfficialApiSettings } from "@/pages/settings/OfficialApiSettings";
 
 export function AccountsSettings() {
   const qc = useQueryClient();
@@ -41,6 +42,7 @@ export function AccountsSettings() {
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
+      <OfficialApiSettings />
       <div className="panel" style={{ display: "grid", gap: 12, maxWidth: 640 }}>
         <strong>Добавить аккаунт</strong>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -120,9 +122,13 @@ export function AccountsSettings() {
                 <strong>
                   {acc.platform} · {acc.label}
                 </strong>
-                <Badge status={acc.has_required_cookies ? "ok" : "needs_reauth"}>
-                  {acc.has_required_cookies ? "готов" : "re-auth"}
-                </Badge>
+                {acc.oauth_connected && (acc.publish_method === "api" || acc.publish_method === "inbox") ? (
+                  <Badge status="ok">готов · API</Badge>
+                ) : (
+                  <Badge status={acc.has_required_cookies ? "ok" : "needs_reauth"}>
+                    {acc.has_required_cookies ? "готов" : "re-auth"}
+                  </Badge>
+                )}
               </div>
               <div className="muted" style={{ fontSize: 13, display: "grid", gap: 3 }}>
                 <span>cookies: {acc.cookie_count}</span>
@@ -131,6 +137,7 @@ export function AccountsSettings() {
               </div>
               {acc.platform === "youtube" || acc.platform === "tiktok" ? <AccountSessionRow account={acc} /> : null}
               {acc.platform === "youtube" ? <AccountChannelForm account={acc} /> : null}
+              {acc.platform === "youtube" || acc.platform === "tiktok" ? <AccountOfficialRow account={acc} /> : null}
               <AccountProxyForm account={acc} />
               <div>
                 <button className="btn ghost sm" onClick={() => del.mutate(acc.id)}>

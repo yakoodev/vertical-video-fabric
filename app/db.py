@@ -760,6 +760,10 @@ class Database:
             from app.voice_edit_store import ensure_schema as ensure_voice_edit
 
             ensure_voice_edit(conn)
+            # Официальные API площадок (YouTube Data API, TikTok «во входящие»): способ публикации и токены аккаунта.
+            from app.official_api_schema import ensure_schema as ensure_official_api
+
+            ensure_official_api(conn)
 
     def _ensure_column(
         self,

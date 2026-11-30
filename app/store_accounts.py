@@ -11,6 +11,7 @@ from app.cookies import (
     required_cookie_status,
 )
 from app.store_common import VALID_PLATFORMS
+from app.official_api_schema import public_view
 
 
 def _valid_proxy_url(proxy_url: str) -> bool:
@@ -143,7 +144,8 @@ class AccountsStore:
             """
             SELECT id, platform, label, encrypted_proxy_url, user_agent, handle, cookie_count, has_required_cookies,
                    missing_cookies, created_at, updated_at, keepalive, keepalive_at, session_state, session_reason,
-                   session_checked_at
+                   session_checked_at, publish_method, oauth_secret, oauth_remote_id, oauth_remote_name, oauth_scope,
+                   oauth_state, oauth_reason, oauth_checked_at, oauth_connected_at, ai_label
             FROM accounts
             WHERE deleted_at IS NULL
             ORDER BY platform, label
@@ -167,7 +169,7 @@ class AccountsStore:
         self.db.execute(
             """
             UPDATE accounts
-            SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+            SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP, oauth_secret = ''
             WHERE id = ?
             """,
             (account_id,),
@@ -285,6 +287,8 @@ class AccountsStore:
             data["keepalive"] = None if own is None else bool(own)
             data["keepalive_on"] = bool(own) if own is not None else bool(proxy_url)
         data.pop("session_alerted", None)
+        # Официальные API (app/official_api_schema.py): токены не отдаём, только «подключено» и канал.
+        public_view(data)
         # Тот же запасной прокси, что берёт get_account_proxy_url (настройка сервиса, затем env).
         data["proxy_display"] = _redact_proxy_url(proxy_url) if proxy_url else (
             "global proxy" if self.get_global_proxy_url() else "direct"

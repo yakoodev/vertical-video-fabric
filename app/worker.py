@@ -5,7 +5,7 @@ import threading
 import time
 from pathlib import Path
 
-from app import publish_master, session_health, session_keepalive
+from app import official_api, publish_master, session_health, session_keepalive
 from app.ai.publish_meta import platform_texts
 from app.providers.base import safe_provider_error
 from app.providers.registry import get_provider
@@ -79,12 +79,15 @@ class JobWorker:
             try:
                 # Браузер аккаунта давно не заходил — короткий заход сейчас: загрузка пойдёт со свежей сессией
                 # (app/session_keepalive.py). Сбой захода загрузке не мешает.
-                if target["platform"] in session_keepalive.PLATFORMS:
-                    session_keepalive.before_upload(self.store, target["account_id"])
                 account = self.store.get_account(target["account_id"], include_secret=False)
+                # Официальный API (YouTube Data API / TikTok «во входящие», app/official_api.py) — cookie-сессию
+                # не трогаем; иначе прежний путь по cookie.
+                official = official_api.provider_for(self.store, account)
+                if official is None and target["platform"] in session_keepalive.PLATFORMS:
+                    session_keepalive.before_upload(self.store, target["account_id"])
                 cookies = self.store.get_account_cookies(target["account_id"])
                 proxy_url = self.store.get_account_proxy_url(target["account_id"])
-                provider = get_provider(target["platform"])
+                provider = official or get_provider(target["platform"])
                 # Формат клипа (16:9 на YouTube — обычное видео, не Shorts; app/publish_format.py).
                 # У 9:16 и файла без клипа — пусто, вызов площадки прежний.
                 extras = upload_extras(self.store, fresh_job, target["platform"])
