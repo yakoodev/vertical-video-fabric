@@ -25,7 +25,10 @@ export type LintCheck =
   | "slide_chrome"
   | "zero_scale"
   | "entrances"
-  | "assertions";
+  | "assertions"
+  | "direction"
+  // Раскладка графики до рендера (app/layout_lint.py): наложения, за кадром, зоны, мелкий текст — ✗ / ! / ✓.
+  | "layout";
 export type LintSeverity = "warn" | "info";
 /** P0 — брак, сдавать нельзя; P1 — поправить до сдачи; P2 — шлифовка. */
 export type LintPriority = "P0" | "P1" | "P2";
@@ -65,6 +68,8 @@ export type LintResult = {
   render_stale?: string;
   loop?: { score: number | null; visual: number | null; audio: number | null; frame_diff?: number | null };
   flashes?: { max_per_sec: { general: number; red: number }; seconds: number; limit_per_sec: number };
+  /** Итог проверки раскладки: ✗ брак · ! предупреждения · ✓ в норме. */
+  layout?: { mark: string; layers: number; fail: number; warn: number };
 };
 
 export const LINT_CHECK_LABELS: Record<LintCheck, string> = {
@@ -87,6 +92,8 @@ export const LINT_CHECK_LABELS: Record<LintCheck, string> = {
   zero_scale: "Рост из нуля",
   entrances: "Входы слов",
   assertions: "Проверки клипа",
+  direction: "Направление на склейках",
+  layout: "Раскладка графики",
 };
 
 export const lintApi = {

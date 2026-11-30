@@ -122,6 +122,14 @@ export function LintPanel({ clipPlanId, beforeRun, onSeek }: Props) {
                 вспышек ≤ {Math.max(result.flashes.max_per_sec.general, result.flashes.max_per_sec.red)}/с
               </span>
             ) : null}
+            {result.layout ? (
+              <span
+                className={`lint-chip ${result.layout.fail ? "bad" : result.layout.warn ? "" : "good"}`}
+                title={`Раскладка графики: слоёв ${result.layout.layers}, брак ${result.layout.fail}, предупреждений ${result.layout.warn} (наложения, за кадром, зоны площадок, мелкий текст)`}
+              >
+                раскладка {result.layout.mark}
+              </span>
+            ) : null}
             <label className="lint-opt">
               <input type="checkbox" checked={showInfo} onChange={(e) => setShowInfo(e.target.checked)} />
               подсказки
@@ -175,7 +183,8 @@ export function LintPanel({ clipPlanId, beforeRun, onSeek }: Props) {
         <p className="cut-empty">
           Текст и субтитры под кнопками TikTok/Reels/Shorts, титры, которые не успеть прочитать, вспышки чаще 3 в секунду,
           стык конца с началом; перед сдачей — кадр 0 (обложка), мёртвые куски дольше 3 с, «встало и сразу ушло»,
-          длинная концовка, мелкий главный объект, слайдовая обвязка, рост из нуля, повтор входов слов. P0 — брак,
+          длинная концовка, мелкий главный объект, слайдовая обвязка, рост из нуля, повтор входов слов; раскладка графики —
+          наложения титров и формул/схем, вылет за кадр, мелкий текст (✗ / ! / ✓). P0 — брак,
           P1 — поправить до сдачи, P2 — шлифовка.
         </p>
       )}

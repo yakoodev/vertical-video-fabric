@@ -433,6 +433,11 @@ def lint_layers(layers: list[dict], duration: float | None = None, only_ids: set
             warnings.append(f"{lid}: на {t:.1f} с на экране {len(together)} слоя графики — перегруз "
                             f"(≤ {limits['max_graphics']})")
     warnings.extend(caption_overlap_warnings(visible, only_ids, ref_h))
+    if only_ids is not None:
+        # Раскладка новых/правленых слоёв (app/layout_lint.py): наложения, за кадром, мелкий текст — ✗ / !.
+        from app.layout_lint import layout_warnings
+
+        warnings.extend(layout_warnings(layers, fmt, only_ids, camera, duration))
     promo = promo_warnings(layers, duration, only_ids, canvas=canvas, backdrop=backdrop, camera=camera, sizes=sizes,
                            fmt=fmt)
     if promo:
