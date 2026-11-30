@@ -212,6 +212,9 @@ PRESETS: dict[str, dict] = {
                   "chain": [{"fx": "lowpass", "f": 18000, "to": 300}]},
     "thin_out": {"about": "уход «в трубу» (highpass 40 → 1500)", "chain": [{"fx": "highpass", "f": 40, "to": 1500}]},
     "slowdown": {"about": "замедление с понижением тона (как выключили)", "chain": [{"fx": "speed", "rate": 0.75}]},
+    # Смягчить запись эффекта (motion-video-kit soften-sfx.sh, MIT; app/sfx_gain.py): без гула и шипа.
+    "soft_sfx": {"about": "смягчить звук-эффект: срез низа 150 Гц и верха 6.5 кГц (щелчки, шип, гул; фейды — balance_sfx)",
+                 "chain": [{"fx": "highpass", "f": 150}, {"fx": "lowpass", "f": 6500}]},
 }
 
 

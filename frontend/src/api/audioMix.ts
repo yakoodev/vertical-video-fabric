@@ -46,12 +46,23 @@ export type AutoMixResult = {
   note: string;
 };
 
+export type BalanceSfxResult = {
+  ok: boolean;
+  applied: boolean;
+  rows: { id: string; start: number; gain_db: number; limited_by: string; band: [number, number] }[];
+  changes: string[];
+  note: string;
+};
+
 export const audioMixApi = {
   reference: () => api.get<FxReference>("/api/audio-fx/reference"),
   report: (clipPlanId: number, useRender = true) =>
     api.get<MixReport>(`/api/clip-plans/${clipPlanId}/audio-mix?use_render=${useRender ? "true" : "false"}`),
   autoMix: (clipPlanId: number, body: { dry_run?: boolean; target_lufs?: number; music_under_voice_db?: number } = {}) =>
     api.post<AutoMixResult>(`/api/clip-plans/${clipPlanId}/auto-mix`, body),
+  /** Звуки-эффекты в своей полосе над голосом и музыкой (MCP balance_sfx, app/sfx_gain.py). */
+  balanceSfx: (clipPlanId: number, body: { dry_run?: boolean; target_db?: number; cap_db?: number; soften?: "off" | "auto" | "all" } = {}) =>
+    api.post<BalanceSfxResult>(`/api/clip-plans/${clipPlanId}/balance-sfx`, body),
 };
 
 /** Эффект с параметрами по умолчанию (как подставит сервер). */

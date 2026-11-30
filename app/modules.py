@@ -530,7 +530,7 @@ CORE_TOOLS: frozenset[str] = frozenset({
     # озвучка клипа/холста своим текстом и анализатор озвучки (app/voice_tools.py); платное — только с confirm
     "add_voiceover", "check_voiceover",
     # слои, камера, библиотека
-    "get_motion_reference", "get_scene_reference", "preview_scene_frame", "add_layers", "update_layer", "remove_layers", "clear_layers", "set_camera",
+    "get_motion_reference", "get_motion_rules", "get_scene_reference", "preview_scene_frame", "add_layers", "update_layer", "remove_layers", "clear_layers", "set_camera",
     "camera_preset", "flow_transition", "add_annotation", "add_physics", "add_glitch", "list_motion_templates", "add_motion_template", "list_3d_presets",
     # графика по типу фразы и карточки стилей ролика (app/phrase_graphics.py, app/style_cards.py)
     "suggest_graphics", "list_styles", "apply_style",
@@ -558,7 +558,7 @@ CORE_TOOLS: frozenset[str] = frozenset({
     # сведение: замер по стемам (app/audio_mix.py)
     "audio_mix_report", "auto_mix", "set_mix",
     # эффекты звука (app/audio_fx.py) и звуки на монтаж из пака
-    "audio_fx_reference", "set_audio_chain", "auto_sfx", "audio_crossfade",
+    "audio_fx_reference", "set_audio_chain", "auto_sfx", "audio_crossfade", "balance_sfx",
 })
 
 TOOL_MODULE: dict[str, str] = {tool: m.id for m in MODULES for tool in m.tools}

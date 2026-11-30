@@ -5,7 +5,8 @@
 export * from "./types";
 export { DEFAULT_FORMAT, FORMATS, FORMAT_IDS, normalizeFormat, clipFormat, layersFormat, frameSize, formatRefSize, formatEnv, isLandscape, sourceStrategy, type FormatId, type FormatInfo } from "./formats";
 export { reframeBetween, reframeMotion, reframePlan, layerSize, assetKey, pyRound, type AssetSizes, type ReframePlan } from "./reframe";
-export { EASINGS, EASING_NAMES, DEFAULT_EASE, ease, easingFn, cubicBezier, clamp, clamp01, lerp } from "./easing";
+export { EASINGS, EASING_NAMES, EASING_LABELS, DEFAULT_EASE, ease, easingFn, cubicBezier, clamp, clamp01, lerp } from "./easing";
+export { MEASURED_EASING_NAMES, MEASURED_FRAMES_AT_30, MEASURED_LABELS, MEDIAN_MOVE_FRAMES, type MeasuredEasing } from "./measuredEasings";
 export { interpolateKeys, noise1, hashString, rand01 } from "./keys";
 export {
   resolveLayer,

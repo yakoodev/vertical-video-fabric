@@ -3,9 +3,11 @@
  *
  * Значение — строка движка: имя кривой («outBack») или «bezier(x1,y1,x2,y2)».
  * y можно тянуть за 0..1 — так получается перелёт и отскок, как в After Effects.
+ * «Замеры профи» — 12 кривых, снятых с профессиональных роликов (motionmaxxing, Apache-2.0):
+ * frontend/src/motion/measuredEasings.ts.
  */
 import { useRef } from "react";
-import { easingFn, type Easing } from "@/motion";
+import { easingFn, MEASURED_EASING_NAMES, MEASURED_FRAMES_AT_30, MEASURED_LABELS, type Easing, type MeasuredEasing } from "@/motion";
 
 const PRESETS: { label: string; value: Easing }[] = [
   { label: "Плавно", value: "inOutCubic" },
@@ -46,6 +48,7 @@ export function BezierEditor({ value, onChange }: { value: Easing; onChange: (ne
     return `${i ? "L" : "M"}${sx(x).toFixed(1)},${sy(fn(x)).toFixed(1)}`;
   }).join(" ");
   const custom = Boolean(parseBezier(value));
+  const measured = (MEASURED_EASING_NAMES as string[]).includes(value) ? (value as MeasuredEasing) : null;
   const point = (e: React.PointerEvent) => {
     const r = svgRef.current!.getBoundingClientRect();
     return { x: ux(((e.clientX - r.left) / r.width) * W), y: uy(((e.clientY - r.top) / r.height) * H) };
@@ -75,6 +78,19 @@ export function BezierEditor({ value, onChange }: { value: Easing; onChange: (ne
           Своя
         </button>
       </div>
+      <select
+        className="input bz-measured"
+        value={measured ? value : ""}
+        title="Кривые, снятые покадрово с профессиональных роликов: вход — «Мягкая посадка», уход — «Уход с разгоном». Число — обычная длина движения в кадрах (30 к/с)"
+        onChange={(e) => e.target.value && onChange(e.target.value as Easing)}
+      >
+        <option value="">Замеры профи…</option>
+        {MEASURED_EASING_NAMES.map((n) => (
+          <option key={n} value={n}>
+            {MEASURED_LABELS[n]} · ≈{MEASURED_FRAMES_AT_30[n]} к
+          </option>
+        ))}
+      </select>
       <svg
         ref={svgRef}
         className="bz-graph"

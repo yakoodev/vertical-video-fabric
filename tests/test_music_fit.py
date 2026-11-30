@@ -157,7 +157,7 @@ def test_editor_save_rules():
                                                                                   "prev": 32.0}}
     # Новый трек, старт сброшен редактором в 0 — подберёт рендер.
     out = F.editor_save(cur, {"music_on": True, "track_id": 2, "music_start_sec": 0})
-    assert out["music_fit"] == {"mode": "end"}
+    assert out["music_fit"] == {"mode": "end", "cut_in": F.CUT_IN_SEC}  # вход с середины трека — без щелчка
     # Владелец сдвинул старт — его выбор.
     out = F.editor_save(cur, {"music_on": True, "track_id": 1, "music_start_sec": 12.0})
     assert out["music_fit"] == {"mode": "off"} and out["music_start_sec"] == 12.0
@@ -289,7 +289,7 @@ def test_editor_api_marks_new_track_for_fit(tmp_path, monkeypatch):
     payload = {**current, "music_on": True, "track_id": track["id"], "music_start_sec": 0}
     payload.pop("music_fit", None)
     client.patch(f"/api/clip-plans/{plan['id']}/render-settings", json={"settings": payload}).raise_for_status()
-    assert store.get_clip_plan(plan["id"])["render_settings"]["music_fit"] == {"mode": "end"}
+    assert store.get_clip_plan(plan["id"])["render_settings"]["music_fit"] == {"mode": "end", "cut_in": F.CUT_IN_SEC}
     payload["music_start_sec"] = 9.5
     client.patch(f"/api/clip-plans/{plan['id']}/render-settings", json={"settings": payload}).raise_for_status()
     rs = store.get_clip_plan(plan["id"])["render_settings"]

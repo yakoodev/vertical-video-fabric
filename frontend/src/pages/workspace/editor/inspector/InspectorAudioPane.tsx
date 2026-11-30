@@ -11,7 +11,7 @@ import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorS
 /** Вкладка «Звук»: музыка, тишина, громкость, дорожки видео, сведение и эффекты. */
 export function InspectorAudioPane({ session }: { session: DraftsEditorSession }) {
   const {
-    videoRef, tracks, musicPreviewRef, musicFromUrl, mixReport, autoMix, censorMat, activePlan, tcSegsRef,
+    videoRef, tracks, musicPreviewRef, musicFromUrl, mixReport, autoMix, balanceSfx, censorMat, activePlan, tcSegsRef,
     tlSelected, setTlSelected, musicOn, setMusicOn, trackId, setTrackId, musicStartSec, setMusicStartSec, musicUrl,
     setMusicUrl, mute, setMute, gain, setGain, mixSettings, setMixSettings, censorStyle, setCensorStyle, source,
     isCanvas, seekClipTime, inspActive,
@@ -309,6 +309,15 @@ export function InspectorAudioPane({ session }: { session: DraftsEditorSession }
             title="Громкость музыки под голосом, ducking на каждую фразу, звуки слоёв под голос, −14 LUFS"
           >
             {autoMix.isPending ? "Свожу…" : "Автосведение"}
+          </button>
+          <button
+            type="button"
+            className="btn sm"
+            disabled={!activePlan || balanceSfx.isPending}
+            onClick={() => activePlan && balanceSfx.mutate(activePlan.id)}
+            title="Каждый звук-эффект на +3.5 дБ над голосом и музыкой в своей полосе частот, резкие 2–8 кГц не выше +4 дБ, повторы одинаково; резкие записи смягчаются. Сначала — Автосведение"
+          >
+            {balanceSfx.isPending ? "Выравниваю…" : "Звуки по полосе"}
           </button>
         </div>
         {mixReport.data ? (

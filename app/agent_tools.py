@@ -582,7 +582,7 @@ def clip_warnings(ctx: ToolContext) -> list[str]:
 TOOL_ORDER = (
     "get_clip", "get_transcript", "export_timeline_package", "view_frame", "find_noises", "listen", "contact_sheet",
     "source_contact_sheet", "source_loudness", "chat_activity", "get_chat", "set_source_audio",
-    "get_motion_reference", "get_scene_reference", "preview_scene_frame", "add_layers", "add_pngtuber",
+    "get_motion_reference", "get_motion_rules", "get_scene_reference", "preview_scene_frame", "add_layers", "add_pngtuber",
     "update_layer", "track_layer", "untrack_layer", "remove_layers", "clear_layers", "set_camera", "camera_preset",
     "flow_transition", "add_annotation", "add_physics", "list_motion_templates", "add_motion_template", "suggest_graphics",
     "list_styles", "apply_style", "list_3d_presets", "check_3d_plan", "list_animations",

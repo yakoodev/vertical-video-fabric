@@ -53,6 +53,9 @@ LOGO_EXITS = ("none", "fade", "wipe", "slash", "scratch")
 EASINGS = (
     "linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic",
     "inBack", "outBack", "inOutBack", "outElastic", "outBounce", "step",
+    # 12 замеренных кривых (app/motion_easings.py, frontend/src/motion/measuredEasings.ts; motionmaxxing, Apache-2.0).
+    "crashIn", "popOver", "bounceHard", "snapSettle", "softLand", "whip", "glide", "cruise", "softInOut",
+    "gentleIn", "accelExit", "crashOut",
 )
 DEFAULT_EASING = "inOutCubic"
 ANIMATIONS = (

@@ -8,7 +8,44 @@ export type Vec = number[];
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
+/* 12 «замеренных» кривых: motionmaxxing (Tejas Makwana, Apache-2.0, github.com/Tejashmakwana/motionmaxxing —
+ * runtime/motion.js), см. docs/NOTICE-motion.md. Те же формулы — frontend/src/motion/measuredEasings.ts и
+ * app/motion_easings.py (держать одинаковыми). Вход — softLand/snapSettle, уход — accelExit/crashOut. */
+const powerOut = (p: number) => (t: number) => 1 - Math.pow(1 - t, p);
+const powerIn = (p: number) => (t: number) => Math.pow(t, p);
+const expoOut = (k: number) => { const d = 1 - Math.exp(-k); return (t: number) => (1 - Math.exp(-k * t)) / d; };
+const snapRamp = (w: number, tau: number) => {
+  const n = w * (1 - Math.exp(-1 / tau)) + (1 - w);
+  return (t: number) => (w * (1 - Math.exp(-t / tau)) + (1 - w) * t) / n;
+};
+const snapOver = (a: number, ta: number, td: number) => {
+  const f = (t: number) => (1 + a * Math.exp(-t / td)) * (1 - Math.exp(-t / ta)); const n = f(1);
+  return (t: number) => f(t) / n;
+};
+const spring = (c: number, om: number) => {
+  const f = (t: number) => 1 - Math.exp(-c * t) * (Math.cos(om * t) + (c / om) * Math.sin(om * t)); const n = f(1);
+  return (t: number) => f(t) / n;
+};
+const smoothP = (p: number) => (t: number) => { const a = Math.pow(t, p), b = Math.pow(1 - t, p); return a / (a + b); };
+const guard = (f: (t: number) => number) => (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : f(t));
+
+export const MEASURED_EASE: Record<string, (x: number) => number> = {
+  crashIn: guard(snapOver(2.0, 0.19, 0.218)),
+  popOver: guard(spring(2.67, 4.36)),
+  bounceHard: guard(spring(1.34, 5.07)),
+  snapSettle: guard(snapRamp(0.942, 0.118)),
+  softLand: guard(expoOut(3.41)),
+  whip: guard(powerOut(2.52)),
+  glide: guard(powerOut(1.7)),
+  cruise: (t) => t,
+  softInOut: guard(smoothP(1.42)),
+  gentleIn: guard(powerIn(2.07)),
+  accelExit: guard(powerIn(2.6)),
+  crashOut: guard(powerIn(3.97)),
+};
+
 export const EASE: Record<string, (x: number) => number> = {
+  ...MEASURED_EASE,
   linear: (x) => x,
   step: (x) => (x < 1 ? 0 : 1),
   inSine: (x) => 1 - Math.cos((x * Math.PI) / 2),

@@ -201,6 +201,11 @@ class PlanRender:
 
         mix = normalize_mix((plan.get("render_settings") or {}).get("mix"))
         pass_mix = dict(mix)
+        from app.music_fit import cut_in_sec
+
+        cut_in = cut_in_sec(plan.get("render_settings") or {}, music_start_sec)
+        if cut_in > 0:
+            pass_mix["music_cut_in"] = cut_in  # нарастание на входе трека с середины (только для прохода музыки)
         if pass_mix.get("voice_fx"):
             # Цепочка голоса: у холста — на слоях-голосе (проход звуков слоёв), у клипа с исходником —
             # своим проходом по звуку основы (_finalize_render, до музыки).
