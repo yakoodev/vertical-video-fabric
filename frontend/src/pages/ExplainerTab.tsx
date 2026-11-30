@@ -16,6 +16,7 @@ import {
   type Pose,
 } from "@/api/explainer";
 import { releaseKeys } from "@/api/releases";
+import { ExplainerGatesPanel } from "@/pages/ExplainerGates";
 import { navKeys } from "@/api/nav";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { useToast } from "@/components/Toast";
@@ -191,7 +192,7 @@ function ApprovalBanners({ o }: { o: ExplainerOverview }) {
 function NewVideo({ o, mascot, onCreated }: { o: ExplainerOverview; mascot: Mascot; onCreated: (video: ExplainerVideo) => void }) {
   const toast = useToast();
   const invalidate = useInvalidate(o.project.id);
-  const [form, setForm] = useState({ topic: "", duration: 45, tone: TONES[0], render: false });
+  const [form, setForm] = useState({ topic: "", duration: 45, tone: TONES[0], render: false, gates: true });
   const create = useMutation({
     mutationFn: () => explApi.createVideo(mascot.id, form),
     onSuccess: (video) => {
@@ -230,6 +231,9 @@ function NewVideo({ o, mascot, onCreated }: { o: ExplainerOverview; mascot: Masc
         </select>
         <label className="aiv-check" title="После сборки: рендер, обложки, заголовок и описание">
           <input type="checkbox" checked={form.render} onChange={(e) => setForm({ ...form, render: e.target.checked })} /> сразу рендер и обложка
+        </label>
+        <label className="aiv-check" title="Ролик остановится 4 раза и подождёт вашего «Одобрить»: тема и ресерч, текст до озвучки, раскадровка, готовый ролик">
+          <input type="checkbox" checked={form.gates} onChange={(e) => setForm({ ...form, gates: e.target.checked })} /> согласовать по шагам
         </label>
         <button className="btn primary sm" disabled={form.topic.trim().length < 3 || !mascot.sheet || create.isPending} onClick={() => create.mutate()}>
           ✨ Сделать ролик
@@ -351,6 +355,7 @@ function VideoRow({
         </div>
       ) : null}
       {v.voice_used ? <div className="muted expl-voice-used">{v.voice_used.label}</div> : null}
+      {v.options?.gates ? <ExplainerGatesPanel videoId={v.id} /> : null}
       <ConfirmDialog
         open={asking}
         title="Пересобрать?"

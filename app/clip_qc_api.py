@@ -74,7 +74,7 @@ def build_clip_qc_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRout
             return add_round(clip_plan_id, items=body.get("items"), verdict=body.get("verdict"),
                              reviewer=body.get("reviewer"), brief=body.get("brief"),
                              render_clip_id=body.get("render_clip_id"), note=body.get("note"),
-                             measures=body.get("measures"))
+                             measures=body.get("measures"), chapter=body.get("chapter"))
         except GauntletError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

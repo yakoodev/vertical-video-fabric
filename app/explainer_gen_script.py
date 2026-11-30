@@ -22,7 +22,10 @@ def script_schema() -> dict:
         "title": {"type": "string"}, "hook": {"type": "string"}, "intro": {"type": "string"},
         "points": {"type": "array", "items": {"type": "object", "properties": {
             "title": {"type": "string"}, "body": {"type": "string"}}, "required": ["title", "body"]}},
-        "cta": {"type": "string"}},
+        "cta": {"type": "string"},
+        # Согласование (app/explainer_gates.py): у каждого числа и термина в тексте — источник из research.
+        "claims": {"type": "array", "items": {"type": "object", "properties": {
+            "text": {"type": "string"}, "source": {"type": "string"}}, "required": ["text", "source"]}}},
         "required": ["title", "hook", "points", "cta"]}
 
 
@@ -55,6 +58,14 @@ def script_context(store: Any, video: dict) -> dict:
     for key in ("niche", "angle", "owner_feedback"):
         if options.get(key):
             out[key] = options[key]
+    if options.get("gates"):  # одобренный владельцем ресерч: числа и термины — только отсюда, с id источника
+        from app import explainer_gates as GT
+
+        research = GT.research_of(GT._rows(store, int(video["id"])))
+        if research:
+            out["research"] = {"brief": research.get("brief"), "summary": research.get("summary"),
+                               "facts": research.get("facts"),
+                               "sources": [{"id": x["id"], "title": x["title"]} for x in research.get("sources") or []]}
     return out
 
 
@@ -111,6 +122,10 @@ def set_script(store: Any, video_id: int, data: dict, source: str = "agent") -> 
     moving = tuple(s for s in E.VIDEO_STATUSES if s != "cancelled")
     if not E.set_status(store, video_id, "scripted", moving, **fields, error="", approval_id=None):
         E.set_status(store, video_id, "cancelled", ("cancelled",), **fields)
+    if isinstance((data or {}).get("claims"), list) and data["claims"]:
+        from app import explainer_gates as GT  # куски текста → источники ресерча (шаг «Текст до озвучки»)
+
+        GT.set_claims(store, video_id, {"claims": data["claims"]}, actor=source, merge=source != "gemini")
     return E.get_video(store, video_id)
 
 

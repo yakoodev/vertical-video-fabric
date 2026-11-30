@@ -50,7 +50,7 @@ def h_gauntlet_log(ctx: ToolContext, args: dict) -> dict:
         return G.add_round(ctx.plan_id, items=args.get("items"), verdict=args.get("verdict"),
                            reviewer=args.get("reviewer"), brief=args.get("brief"),
                            render_clip_id=args.get("render_clip_id"), note=args.get("note"),
-                           measures=args.get("measures"))
+                           measures=args.get("measures"), chapter=args.get("chapter"))
     except G.GauntletError as exc:
         raise ToolError(f"gauntlet_log: {exc}") from None
 
@@ -84,13 +84,13 @@ def tools() -> list[Tool]:
             "статус fixed/partial/not_fixed, регрессии) и сводку; с items — дописать круг: items [{finding, severity "
             "P0|P1|P2, t, status (прошлые пункты — fixed/partial/not_fixed, новые — not_fixed), regression (сломано "
             "правкой)}], verdict «сдавать» / «ещё проход» (по умолчанию — по открытым P0/P1), reviewer, render_clip_id, "
-            "measures {lufs, true_peak…}. Пишет ПРОВЕРЯЮЩИЙ, не монтажёр. Больше 3 кругов — неси владельцу как есть. "
+            "measures {lufs, true_peak…}, chapter — глава объяснялки (explainer_chapter_qc: круги по главе). Пишет ПРОВЕРЯЮЩИЙ, не монтажёр. Больше 3 кругов — неси владельцу как есть. "
             "/ Independent reviewer rounds table.",
             _obj({"items": {"type": "array", "maxItems": 30, "items": {"type": ["object", "string"]}},
                   "verdict": {"type": "string", "enum": ["сдавать", "ещё проход"]},
                   "reviewer": {"type": "string"}, "brief": {"type": "string"},
                   "render_clip_id": {"type": "integer"}, "note": {"type": "string"},
-                  "measures": {"type": "object"}}),
+                  "measures": {"type": "object"}, "chapter": {"type": "string"}}),
             h_gauntlet_log,
             label=lambda a: "Пишу круг проверяющего" if a.get("items") else "Смотрю круги проверяющего",
         ),

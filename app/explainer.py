@@ -155,6 +155,9 @@ def ensure_explainer_schema(conn) -> None:
     """Таблицы объяснялок (из ``Database.init`` после ИИ-видео) + расширение этапа генерации."""
     for sql in EXPL_SCHEMA_SQL:
         conn.execute(sql)
+    from app import explainer_gates  # 4 точки согласования владельца: таблица и карточка
+
+    explainer_gates.ensure_schema(conn)
     _register()
 
 
@@ -254,11 +257,14 @@ def create_video(store: Any, mascot_id: int, topic: str, duration: Any = 45, ton
     if sheet_path(store, mascot) is None:
         raise ExplError(f"у маскота «{mascot['name']}» нет листа (sheet) — загрузи картинку "
                         "(explainer_save_mascot sheet_asset_id) или нарисуй (explainer_generate_sheet)")
+    options = dict(options or {})
+    # Согласование владельца по 4 точкам (app/explainer_gates.py) — у ролика навсегда, как его создали.
+    options["gates"] = bool(options.get("gates", settings.explainer_gates))
     cur = store.db.execute(
         "INSERT INTO expl_videos (project_id, mascot_id, topic, duration_target, tone, options_json, requested_by) "
         "VALUES (?, ?, ?, ?, ?, ?, ?)",
         (int(mascot["project_id"]), int(mascot_id), topic, round(seconds, 1), P._text(tone, 60) or "дружелюбно",
-         _json(options or {}), P._text(requested_by, 40)))
+         _json(options), P._text(requested_by, 40)))
     return get_video(store, int(cur.lastrowid))
 
 

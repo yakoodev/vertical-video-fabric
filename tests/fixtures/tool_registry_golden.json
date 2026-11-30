@@ -1743,8 +1743,8 @@
 {
 "name": "gauntlet_log",
 "title": "Таблица кругов проверяющего",
-"description": "f922c52bb552056c",
-"parameters": "8536d7eef9aa8e08",
+"description": "d8059438d634d92d",
+"parameters": "4d3de6e79be817e3",
 "mutating": false,
 "scope": "clip",
 "module": null,
@@ -2407,7 +2407,7 @@
 {
 "name": "explainer_create",
 "title": "Делаю объяснялку",
-"description": "28e60a46f8232158",
+"description": "85e53c19c279cea3",
 "parameters": "3562587435a4fa46",
 "mutating": true,
 "scope": "project",
@@ -2480,6 +2480,53 @@
 "module": "explainer",
 "handler": "h_import_pilot",
 "label": false
+},
+{
+"name": "explainer_gates",
+"title": "Согласование объяснялки",
+"description": "713b001e46605121",
+"parameters": "d22b5861b6e00ed4",
+"mutating": false,
+"scope": "project",
+"module": "explainer",
+"handler": "h_gates",
+"label": false
+},
+{
+"name": "explainer_set_research",
+"title": "Пишу ресерч объяснялки",
+"description": "bd283fc39a7aa8e4",
+"parameters": "7eaa4e1c0a97d479",
+"mutating": true,
+"scope": "project",
+"module": "explainer",
+"handler": "h_set_research",
+"label": false
+},
+{
+"name": "explainer_mark_claims",
+"title": "Связываю числа с источниками",
+"description": "a9e09c55b1cb795b",
+"parameters": "935e256ff7261853",
+"mutating": true,
+"scope": "project",
+"module": "explainer",
+"handler": "h_mark_claims",
+"label": false
+},
+{
+"name": "explainer_chapter_qc",
+"title": "Проверка объяснялки по главам",
+"description": "6d5e641a955e826d",
+"parameters": "111364ab841b79bf",
+"mutating": false,
+"scope": "project",
+"module": "explainer",
+"handler": "h_chapter_qc",
+"label": false,
+"cost": [
+"cpu"
+]
 },
 {
 "name": "explainer_channel_setup",

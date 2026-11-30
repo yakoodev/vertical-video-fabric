@@ -167,6 +167,9 @@ class Settings:
         # Объяснялки (app/explainer.py): потолок одной карточки ролика (новые позы + платная озвучка),
         # сверх — отказ ещё при запросе. 45 с с нуля ≈ 18 поз × 3 ₽ + озвучка ≈ 57 ₽.
         self.explainer_video_cap_rub = float(os.getenv("EXPLAINER_VIDEO_CAP_RUB", "150") or 150)
+        # Объяснялки: 4 точки согласования владельца (тема и ресерч → текст до озвучки → раскадровка → ролик,
+        # app/explainer_gates.py) у новых роликов. 0 — по-старому, без остановок (ролик может включить сам).
+        self.explainer_gates = os.getenv("EXPLAINER_GATES", "1").strip().lower() not in ("0", "false", "no", "off")
         # Истории (app/stories.py): потолок одной карточки эпизода (новые сцены, листы актёров, плиты
         # локаций, кадр стиля, платная озвучка). Первый эпизод 50 с ≈ 25–30 картинок × 3–4.5 ₽ ≈ 80–130 ₽.
         self.stories_episode_cap_rub = float(os.getenv("STORIES_EPISODE_CAP_RUB", "200") or 200)
