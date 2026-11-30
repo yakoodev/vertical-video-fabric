@@ -6,7 +6,7 @@
   "scripts": {
     "build:motion": "esbuild node/motion-render.ts --bundle --platform=node --format=esm --target=node20 --external:@napi-rs/canvas --outfile=node/motion-render.mjs --log-level=warning",
     "test:motion": "npm run build:motion && node --test node/motion.test.mjs node/endscreen.test.mjs node/motion-blocks.test.mjs node/motion-page.test.mjs node/motion-ads.test.mjs node/motion-flow.test.mjs node/motion-flat.test.mjs node/motion-logo.test.mjs node/motion-tracked.test.mjs node/motion-physics.test.mjs node/motion-figure.test.mjs node/motion-shots.test.mjs",
-    "test:youtube": "node --test node/youtube-upload.test.mjs",
+    "test:youtube": "node --test node/youtube-upload.test.mjs node/proxy-tunnel.test.mjs",
     "test:keepalive": "node --test node/session-keepalive.test.mjs node/youtube-session.test.mjs",
     "test:extension": "node --test browser-extension/tests/lib.test.js",
     "test:gltrans": "node --test node/gltrans/gltrans.test.mjs",
