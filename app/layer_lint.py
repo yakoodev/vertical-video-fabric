@@ -173,6 +173,10 @@ def _layer_box(layer: dict, ref_h: float = 1920.0) -> tuple[float, float]:
         height = _num(props.get("size"), 160.0) or 160.0
     elif kind in ("shape", "progress", "chart"):
         height = _num(props.get("h"), 120.0) or 120.0
+    elif kind == "figure":
+        from app.motion_schema_figure import figure_size
+
+        height = figure_size(props)[1]
     elif kind == "callout":
         height = 180.0
     elif kind == "nameplate":

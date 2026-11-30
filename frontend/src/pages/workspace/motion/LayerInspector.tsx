@@ -13,6 +13,7 @@ import { SceneInspector } from "@/pages/workspace/motion/SceneInspector";
 import { AudioSection } from "./inspector/AudioSection";
 import { CaptionsSection } from "./inspector/CaptionsSection";
 import { CalloutSection, ChartSection, NameplateSection, SocialSection } from "./inspector/DataSections";
+import { FigureSection } from "./inspector/FigureSection";
 import { FxSection, ParticlesSection } from "./inspector/EffectSections";
 import { PhysicsSection } from "./inspector/PhysicsSection";
 import { Section } from "./inspector/fields";
@@ -106,6 +107,8 @@ export function LayerInspector({ layer, words = [], fonts, now, clipDuration, on
       ) : null}
 
       {layer.type === "chart" ? <ChartSection layer={layer} patchProps={patchProps} /> : null}
+
+      {layer.type === "figure" ? <FigureSection layer={layer} patchProps={patchProps} /> : null}
 
       {layer.type === "callout" ? <CalloutSection layer={layer} refWidth={refWidth} patchProps={patchProps} /> : null}
 

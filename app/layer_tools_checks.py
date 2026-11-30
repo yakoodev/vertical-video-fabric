@@ -85,6 +85,8 @@ def _layer_summary(layer: dict) -> str:
         "counter": lambda: f"счётчик {props.get('from', 0)}→{props.get('to', '')}",
         "progress": lambda: "шкала",
         "chart": lambda: f"график {props.get('kind') or ''}",
+        "figure": lambda: {"formula": f"формула «{_short(props.get('tex'))}»", "chart": f"график {props.get('chart') or 'bar'}",
+                           "diagram": f"схема из {len(props.get('nodes') or [])} блоков"}.get(props.get("kind") or "formula", "формула"),
         "callout": lambda: f"плашка «{_short(props.get('title'))}»",
         "nameplate": lambda: f"плашка канала {props.get('platform') or ''} «{_short(props.get('handle'))}»",
         "social": lambda: ("пост" if props.get("style") == "post" else "комментарий")

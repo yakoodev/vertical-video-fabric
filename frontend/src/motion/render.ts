@@ -32,6 +32,7 @@ import { chatRenderer } from "./layers/chat";
 import { rgba } from "./layers/common";
 import { calloutRenderer } from "./layers/callout";
 import { chartRenderer } from "./layers/chart";
+import { figureRenderer } from "./layers/figure";
 import { counterRenderer, progressRenderer } from "./layers/counter";
 import { nameplateRenderer } from "./layers/nameplate";
 import { emojiRenderer, imageRenderer } from "./layers/image";
@@ -83,6 +84,7 @@ const RENDERERS: Partial<Record<LayerType, LayerRenderer>> = {
   counter: counterRenderer as LayerRenderer,
   progress: progressRenderer as LayerRenderer,
   chart: chartRenderer as LayerRenderer,
+  figure: figureRenderer as LayerRenderer,
   callout: calloutRenderer as LayerRenderer,
   nameplate: nameplateRenderer as LayerRenderer,
   social: socialRenderer as LayerRenderer,

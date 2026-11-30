@@ -285,6 +285,10 @@ def layer_size(layer: dict, sizes: dict[str, tuple[int, int]] | None = None) -> 
         return w, (w * natural[1] / natural[0] if natural and natural[0] > 0 and natural[1] > 0 else w)
     if kind in ("shape", "progress", "chart"):
         return _num(props.get("w"), 400), _num(props.get("h"), 400 if kind != "progress" else 40)
+    if kind == "figure":
+        from app.motion_schema_figure import figure_size
+
+        return figure_size(props)
     if kind in AD_BOXES:
         # Слои рекламного пакета: рамка w×h (у карусели — ширина ленты и высота карточки), как reframe.ts.
         w, h, h_key = AD_BOXES[kind]

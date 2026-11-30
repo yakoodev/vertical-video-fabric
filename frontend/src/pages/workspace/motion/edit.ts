@@ -337,6 +337,8 @@ export function layerTitle(layer: Layer): string {
       return layer.props.device === "phone" ? "Страница в телефоне" : "Страница сайта";
     case "chart":
       return layer.props.title || "График";
+    case "figure":
+      return layer.props.title || ({ formula: "Формула", chart: "График", diagram: "Схема" } as const)[layer.props.kind] || "Формула / схема";
     case "progress":
       return "Прогресс";
     case "shape":
@@ -433,6 +435,7 @@ export const LAYER_ICON: Record<Layer["type"], string> = {
   counter: "#",
   progress: "▭",
   chart: "📊",
+  figure: "∑",
   callout: "▤",
   nameplate: "@",
   social: "❝",

@@ -294,6 +294,18 @@ props по типу:
          w, h, radius, feather, depth, edge, edgeWidth, fill, direction, dip; start..end слоя — отрезок перехода
   progress: w, h, value 0..1, track, fill (цвет или [c1,c2]), radius, label, font, labelColor
   chart: kind {'|'.join(enums['charts'])}, data [{{label,value,color?}}] ≤12, w, h, palette, font, labelColor, showValues, title
+  figure (объяснялки: формула / график / схема — пишется по шагам за половину слоя ≤ 2.5 с; свой темп — ключи progress):
+         kind formula|chart|diagram, title (подпись сверху), panel (null — без тёмной карточки), color, accent, font,
+         build write (по элементам, по умолчанию) | fade | none.
+         formula: tex — TeX-подмножество (в JSON слэш двойной: "\\\\frac{{a}}{{b}}"): ^ _ \\frac \\sqrt[n]{{}} \\left( \\right) \\text{{}}
+           \\mathbf \\color{{#hex}}{{}} \\boxed{{}} \\hl{{}} (маркер) \\hat \\bar \\vec, \\sum \\prod \\int \\lim (пределы над/под),
+           греческие, \\cdot \\times \\pm \\le \\ge \\ne \\approx \\equiv \\to \\Rightarrow \\in \\subset \\cup \\infty \\partial,
+           \\sin \\log …, пробелы \\, \\; \\quad, перенос строки \\\\; size (кегль, 110), w (предел ширины 920 — длинная
+           формула ужимается), align. Пример: {{kind: formula, title: "Сложный процент", tex: "S = P\\\\left(1+\\\\frac{{r}}{{n}}\\\\right)^{{nt}}"}}
+         chart: chart bar|hbar|line|pie|donut, data [{{label, value, color?}}] ≤12, w 880, h 700, palette, showValues, centerLabel
+         diagram: nodes [{{id, label, sub?, color?, shape box|pill|circle|diamond}}] ≤12, edges [{{from, to, label?, dashed?}}] ≤16,
+           direction lr (слева направо) | tb (сверху вниз — лучше для 9:16), w 960, h 720, size (кегль подписей 40);
+           блоки появляются по уровням, стрелки дорисовываются к следующим
   callout: title, subtitle, accent, style {'|'.join(enums['callouts'])}, font, w
   social (карточка «в стиле соцсети», без логотипов): style comment|post, theme dark|light, name, handle, time, text (≤500,
          перенос по словам, сверх maxLines — «…»), avatar (эмодзи/буквы), accent, avatarImage, image (post, 5:3), likes, likesTo

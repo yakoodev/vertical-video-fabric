@@ -6,6 +6,7 @@ from app.scene_engine import SceneSpec
 from app.motion_flow import TRANSITION as FLOW_TRANSITION
 from app.motion_schema_ads import AD_PROPS, COUNTER_ROLL, PIVOT
 from app.motion_schema_flat import FLAT_PROPS
+from app.motion_schema_figure import FIGURE_PROPS
 from app.motion_limits import (
     MAX_TRACK, MAX_TIME_SEC, MAX_TEXT, MAX_CHART_ITEMS, MAX_NAME, MIN_ANIM_SEC, MAX_ANIM_SEC, ANIMATIONS, LOOPS,
     BLENDS, FX_KINDS, REACT_SOURCES, REACT_PROPS, REACT_BANDS, SHAPE_KINDS, PARTICLE_KINDS, PARTICLE_SHAPES, MAX_PARTICLES,
@@ -554,6 +555,8 @@ PROPS["trail"] = {
 
 PROPS.update(AD_PROPS)
 PROPS.update(FLAT_PROPS)
+# Формула / график / схема для объяснялок (app/motion_schema_figure.py).
+PROPS.update(FIGURE_PROPS)
 # Перетекающий переход между сценами (app/motion_flow.py): группы слоёв A/B, вид, маска, кривая.
 PROPS["transition"] = FLOW_TRANSITION
 

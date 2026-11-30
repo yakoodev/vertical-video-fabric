@@ -12,6 +12,7 @@
  * на сервере — ffprobe, в браузере — загруженные <img>/<video>.
  */
 import { inPlaceCenter } from "./camera";
+import { figureBox } from "./figure/size";
 import { formatRefSize, normalizeFormat } from "./formats";
 import type { CameraKey, Layer } from "./types";
 import { REF_H, REF_W } from "./types";
@@ -220,6 +221,7 @@ export function layerSize(layer: Obj, sizes: AssetSizes | null = null): [number,
   }
   if (kind === "shape" || kind === "progress" || kind === "chart")
     return [num(props.w, 400), num(props.h, kind !== "progress" ? 400 : 40)];
+  if (kind === "figure") return figureBox(props);
   // Слои рекламного пакета: рамка w×h (у карусели — ширина ленты и высота карточки), как app/aspect.layer_size.
   if (Object.prototype.hasOwnProperty.call(AD_BOXES, kind)) {
     const [w, h, hKey] = AD_BOXES[kind];
