@@ -104,7 +104,12 @@ def _music_hold(music: dict) -> float:
 
 def _music_sidechain(music: dict, music_label: str, key_label: str, out_label: str) -> str:
     """Мягкий ducking музыки под речью (sidechain по звуку клипа): только заметная речь тянет
-    музыку вниз, под ней она остаётся слышна. ``duck_amount`` — глубина."""
+    музыку вниз, под ней она остаётся слышна. ``duck_amount`` — глубина. Сведение выбрало компрессор
+    (``mix.duck_mode: sidechain``, app/audio_duck.py) — его ручки ``sidechain_params``."""
+    if isinstance(music.get("sidechain_params"), dict):
+        from app.audio_duck import sidechain_duck_filter
+
+        return sidechain_duck_filter(music_label, key_label, out_label, music["sidechain_params"])
     duck_amount = max(0.0, min(1.0, float(music.get("duck_amount") if music.get("duck_amount") is not None else 0.6)))
     ratio = _ff_number(1.5 + duck_amount * 3.5)
     return (f"[{music_label}][{key_label}]sidechaincompress=threshold=0.1:ratio={ratio}:attack=20:release=400:"
@@ -228,6 +233,9 @@ def _music_mix_fields(mix: dict | None) -> dict:
         out["sidechain"] = False
     if mix.get("music_fx"):
         out["fx"] = mix["music_fx"]
+    from app.audio_duck import music_fields
+
+    out.update(music_fields(mix))  # duck_mode sidechain: компрессор по голосу вместо мягкого sidechain
     if mix.get("music_cut_in"):
         # Не ручка сведения: render_plan кладёт сюда music_fit.cut_in на время рендера (в клип не пишется).
         out["cut_in_sec"] = float(mix["music_cut_in"])

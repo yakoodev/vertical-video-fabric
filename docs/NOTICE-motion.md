@@ -54,3 +54,23 @@
     (`references/quality-bar.md`) → `app/motion_rules.py`.
 - Изменения: переписано на numpy без scipy (FFT-полосы вместо фильтров Баттерворта, бисекция вместо перебора),
   встроено в модель сведения клипа; тексты пересказаны по-русски.
+
+## vox-explainer-skill и bang-motion — MIT License
+
+ideas: vox-explainer-skill (MIT), bang-motion (MIT)
+
+- Разбор: `docs/research/repos-3-2026-11-30.md`. Из обоих проектов взяты только идеи; код, тексты правил и промпты
+  написаны заново (у vox-explainer-skill кода нет вовсе — четыре markdown-файла).
+- vox-explainer-skill:
+  - скелет сценария «холодный старт с фактом → «чтобы понять X, вернёмся…» → нарастание → осложнение → развязка»,
+    25–35 слов на бит, числа словами → `app/explainer_vox.py` (опция `skeleton: "vox"` у `explainer_create`,
+    находки шага «Текст до озвучки» в `app/explainer_gates.py`), числа словами — свой `app/ru_numbers.py`;
+  - время клипа по замеренной озвучке → `explainer_vox.beat_timing` / `fit_scene_durations` (timeline.vox ролика);
+  - ducking музыки компрессором sidechaincompress → `app/audio_duck.py` (`mix.duck_mode: "sidechain"`,
+    `auto_mix(duck_mode)`, `set_mix(duck_mode, sidechain_params)`).
+- bang-motion:
+  - бриф стиля: 3 кандидата, источник каждого цвета, «отличие от прошлого клипа хотя бы по 3 из 4 осей» →
+    `app/style_brief.py` (MCP `style_brief`);
+  - настоящие фото с Wikimedia Commons с проверкой лицензии → `app/archive_photos.py` (MCP `archive_photo_search`,
+    `archive_photo_fetch`) — строже, чем у них: только CC0 и общественное достояние, без CC BY (правило владельца),
+    плюс NASA Images; растр и две краски — свои на numpy.

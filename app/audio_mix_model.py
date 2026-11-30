@@ -53,6 +53,8 @@ def normalize_mix(raw: Any) -> dict:
     * ``music_db`` — громкость фонового трека в дБ к файлу (−40..+12) вместо подгонки под голос;
     * ``sidechain`` — false: без автоматического sidechain под речью (ducking — отрезками music_duck);
     * ``duck_attack`` / ``duck_release`` — рампы ручного ducking, с (0.02..1 / 0.02..2);
+    * ``duck_mode`` — spans (отрезки по фразам) | sidechain (компрессор по голосу, ручки ``sidechain_params``:
+      threshold_db, ratio, attack_ms, release_ms, knee, makeup — app/audio_duck.py);
     * ``groups`` — поправка громкости групп слоёв {voice, sfx, music, video} в дБ;
     * ``layer_gains`` — поправка слоя {id: дБ} (−30..+12) поверх его громкости;
     * ``voice_fx`` / ``music_fx`` — цепочки эффектов голоса и музыки (app/audio_fx.py);
@@ -94,6 +96,9 @@ def normalize_mix(raw: Any) -> dict:
             chain = [e for e in normalize_chain(src.get(key)) if e["fx"] not in TIMELESS_BANNED]
             if chain:
                 out[key] = chain
+    from app.audio_duck import normalize_duck
+
+    normalize_duck(src, out)  # duck_mode spans | sidechain и ручки компрессора sidechain_params
     if isinstance(src.get("auto"), dict):
         auto = {str(k)[:40]: (v[:200] if isinstance(v, str) else v) for k, v in src["auto"].items()
                 if isinstance(v, (int, float, str, bool)) and (not isinstance(v, float) or math.isfinite(v))}
@@ -321,6 +326,9 @@ def _music_settings(store: Any, rs: dict, mix: dict) -> dict | None:
         music["fixed_db"] = float(mix["music_db"])
     if mix.get("music_fx"):
         music["fx"] = mix["music_fx"]
+    from app.audio_duck import music_fields
+
+    music.update(music_fields(mix))  # компрессор по голосу (duck_mode sidechain) — как у рендера
     from app.music_fit import cut_in_sec
 
     if cut_in_sec(rs):

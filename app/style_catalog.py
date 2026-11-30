@@ -466,7 +466,18 @@ def plan_choice(store: Any, clip_plan_id: int) -> dict:
 
 
 def block_for_plan(store: Any, clip_plan_id: int) -> str:
-    """Карточка выбранного стиля — в контекст ИИ-монтажёра. Стиля нет — пусто."""
+    """Карточка выбранного стиля и бриф стиля клипа (app/style_brief.py) — в контекст ИИ-монтажёра. Нет — пусто."""
+    try:
+        from app.style_brief import brief_block
+
+        brief = brief_block(store, clip_plan_id)
+    except Exception:  # noqa: BLE001 - бриф — подсказка
+        brief = ""
+    card_text = _card_block(store, clip_plan_id)
+    return "\n".join(x for x in (card_text, brief) if x)
+
+
+def _card_block(store: Any, clip_plan_id: int) -> str:
     try:
         choice = plan_choice(store, clip_plan_id)
     except Exception:  # noqa: BLE001 - стиль — подсказка, не повод ронять ход

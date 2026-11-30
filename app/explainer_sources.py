@@ -102,7 +102,10 @@ def _context(text: str, a: int, b: int) -> str:
     return ("…" if left else "") + text[left:right] + ("…" if right < len(text) else "")
 
 
-SECTION_LABELS = {"hook": "крючок", "intro": "вступление", "cta": "концовка", "body": "текст"}
+SECTION_LABELS = {"hook": "крючок", "intro": "вступление", "cta": "концовка", "body": "текст",
+                  # биты скелета «вокс» (app/explainer_vox.py)
+                  "cold_open": "холодный старт", "go_back": "поворот назад", "build_up": "нарастание",
+                  "complication": "осложнение", "resolution": "развязка"}
 
 
 def screen_texts(script: dict, beats: list[dict]) -> list[dict]:

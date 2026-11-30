@@ -1246,8 +1246,8 @@
 {
 "name": "auto_mix",
 "title": "Свожу звук",
-"description": "b0b85d8c2f4b7b77",
-"parameters": "2bcc85eb3a98ea60",
+"description": "a52e735be53afd2d",
+"parameters": "f095b4d1ff0d027a",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -1268,8 +1268,8 @@
 {
 "name": "set_mix",
 "title": "Ручки сведения",
-"description": "3837f5a8554b0a62",
-"parameters": "bef5a63dc2c10d35",
+"description": "8148c0b9b3ce34e2",
+"parameters": "6f45464673f1b98a",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -1771,6 +1771,45 @@
 "scope": "clip",
 "module": null,
 "handler": "h_gauntlet_log",
+"label": true
+},
+{
+"name": "archive_photo_search",
+"title": "Ищу архивное фото",
+"description": "218c789243bb8947",
+"parameters": "c62ed6b7144a4045",
+"mutating": false,
+"scope": "global",
+"module": "web_images",
+"handler": "h_search",
+"label": true,
+"cost": [
+"network"
+]
+},
+{
+"name": "archive_photo_fetch",
+"title": "Скачиваю архивное фото",
+"description": "cd54922dd6735d7b",
+"parameters": "514f1aa55597423c",
+"mutating": false,
+"scope": "global",
+"module": "web_images",
+"handler": "h_fetch",
+"label": true,
+"cost": [
+"network"
+]
+},
+{
+"name": "style_brief",
+"title": "Делаю бриф стиля",
+"description": "97faf39df49dd9b1",
+"parameters": "10c5cddb3c615580",
+"mutating": false,
+"scope": "global",
+"module": null,
+"handler": "h_brief",
 "label": true
 }
 ],
@@ -2462,8 +2501,8 @@
 {
 "name": "explainer_create",
 "title": "Делаю объяснялку",
-"description": "85e53c19c279cea3",
-"parameters": "3562587435a4fa46",
+"description": "ac081c1c2e4dbfa3",
+"parameters": "c023aadb236e25b1",
 "mutating": true,
 "scope": "project",
 "module": "explainer",
@@ -2484,8 +2523,8 @@
 {
 "name": "explainer_set_script",
 "title": "Пишу текст объяснялки",
-"description": "46353d129b9ff7a0",
-"parameters": "afb85acee897f21e",
+"description": "bd372735a41dd4cd",
+"parameters": "4b97a78e22dc0a19",
 "mutating": true,
 "scope": "project",
 "module": "explainer",
