@@ -304,8 +304,9 @@ export function useClipPanelSettings({
     setEndHoldSec(s.end_hold_sec ?? null);
     setMotionBlur(s.motion_blur ?? null);
     // Выделение — номер куска/строки/вставки: в другом клипе (или после отката)
-    // он указывал бы на чужой блок, и Delete удалил бы не то.
-    setTlSelected(null);
+    // он указывал бы на чужой блок, и Delete удалил бы не то. Слой — по id: он остаётся выделенным, если не пропал
+    // (агент правит клип вживую — выделение не слетает от каждой его правки).
+    setTlSelected((prev) => (prev?.kind === "layer" && (s.layers ?? []).some((l) => l.id === prev.id) ? prev : null));
   }, [editorPlanId, query.isSuccess, settingsNonce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -320,11 +321,13 @@ export function useClipPanelSettings({
     pendingSaveRef.current = { planId: editorPlanId, settings, timer };
   }, [settingsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Правка мимо этой вкладки (MCP-агент, другая вкладка): новые настройки, куски и субтитры — сами,
+  // Правка мимо этой вкладки (MCP-агент, другая вкладка, ИИ-ассистент чата): новые настройки, куски и субтитры — сами,
   // без перезагрузки. Свою запись узнаём по ответу сервера: она ничего в панели не сбрасывает.
-  useClipRevision(editorPlanId, async () => {
+  // Пока ассистент работает, своих несохранённых правок нет (они ушли до его хода, автосохранение ждёт) —
+  // его правки показываем сразу, по ходу, а не только в конце.
+  const reloadExternal = async () => {
     const planId = editorPlanId;
-    if (!planId || pendingSaveRef.current || saveInFlightRef.current || agentRunningRef.current || layerDragRef.current) return;
+    if (!planId || pendingSaveRef.current || saveInFlightRef.current || layerDragRef.current) return;
     const savesBefore = savesStartedRef.current;
     await Promise.all([
       qc.invalidateQueries({ queryKey: qk.source(sourceId) }),
@@ -339,7 +342,8 @@ export function useClipPanelSettings({
       lastServerSettingsRef.current[planId] = json;
       setSettingsNonce((n) => n + 1);
     }
-  }, view === "editor");
+  };
+  useClipRevision(editorPlanId, () => void reloadExternal(), view === "editor");
 
   const applyToFavorites = async () => {
     const targets = plans.filter((p) => p.favorite && p.id !== editorPlanId);
@@ -376,6 +380,6 @@ export function useClipPanelSettings({
     setBannerOn, setBannerId, setMirror, inserts, setInserts, setLayers, setCamera, layout, setLayout, cuts, setCuts,
     backdrop, setBackdrop, setMute, gain, setGain, audioEdit, setAudioEdit, mixSettings, setMixSettings, setAspect,
     setLayersFmt, endHoldSec, setEndHoldSec, motionBlur, setMotionBlur, showZones, setShowZones, setBannerHeightPct,
-    setBannerPosPct, setSubPosPct,
+    setBannerPosPct, setSubPosPct, reloadExternal,
   };
 }

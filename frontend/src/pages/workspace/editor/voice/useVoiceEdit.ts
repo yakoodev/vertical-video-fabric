@@ -19,7 +19,7 @@ export interface AgentCursor {
   live: boolean;
 }
 
-const EVENT_TYPES = ["command", "cursor", "step", "changed", "markers", "confirm", "open_clip", "clip_deleted"];
+const EVENT_TYPES = ["command", "cursor", "step", "changed", "markers", "confirm", "open_clip", "clip_deleted", "assets"];
 const MIN_HOLD_MS = 280;
 const STREAM_IDLE_MS = 60_000; // микрофон держим открытым минуту после команды: следующая начнётся без задержки
 const CURSOR_FADE_MS = 6000;
@@ -54,6 +54,9 @@ function typing(t: EventTarget | null): boolean {
 export function useVoiceEdit(session: DraftsEditorSession) {
   const { activePlan, flushSettings, qc, sourceId, setSettingsNonce, clipTimeExact, tlSelected, layers, toast, navigate, backToMoments } =
     session;
+  // Правка мимо голосовой команды (ИИ-ассистент чата, агент по MCP) — перечитать клип, не затирая свою несохранённую правку.
+  const reloadExternalRef = useRef(session.reloadExternal);
+  reloadExternalRef.current = session.reloadExternal;
   const clipId = activePlan?.id ?? null;
   const view = useQuery({
     queryKey: ["voice-edit", clipId],
@@ -126,7 +129,11 @@ export function useVoiceEdit(session: DraftsEditorSession) {
         window.clearTimeout(fadeTimer.current);
         setCursor({ t: ev.t, label: ev.label ?? "", live: true });
       } else if (ev.type === "changed") {
-        reloadClip();
+        if (ev.by && !ev.command_id) void reloadExternalRef.current();
+        else reloadClip();
+      } else if (ev.type === "assets") {
+        // Новый файл в библиотеке (агент сгенерировал, скачал, загрузили) — полки и списки монтажки видят его сразу.
+        void qc.invalidateQueries({ queryKey: qk.montageAssets });
       } else if (ev.type === "markers" || ev.type === "step" || ev.type === "confirm") {
         refreshView();
       } else if (ev.type === "command") {

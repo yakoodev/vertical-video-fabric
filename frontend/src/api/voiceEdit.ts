@@ -83,6 +83,8 @@ export interface VoiceEvent {
   confirmation?: VoiceConfirmation;
   target?: number;
   title?: string;
+  /** changed: кто правил мимо голосовой команды — ИИ-ассистент чата («chat») или агент по MCP («mcp»). */
+  by?: string;
 }
 
 export interface VoiceClipView {

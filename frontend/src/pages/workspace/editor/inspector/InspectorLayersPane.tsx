@@ -7,6 +7,42 @@ import { LayerInspector } from "@/pages/workspace/motion/LayerInspector";
 import { CameraPanel } from "@/pages/workspace/motion/CameraPanel";
 import { formatDuration } from "@/components/ui";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
+import { addComposerRef } from "@/lib/agentPointers";
+import "@/styles/agent-pointers.css";
+
+/** Путь в шапке инспектора: Клип › Дорожка N › слой; клик по «Клип» снимает выделение. */
+function LayerCrumbs({ session, layer }: { session: DraftsEditorSession; layer: Layer }) {
+  const { activePlan, setTlSelected, moduleOn, setLibTab } = session;
+  return (
+    <nav className="ed-crumbs" aria-label="Где выделенное">
+      <button type="button" onClick={() => setTlSelected(null)} title="Снять выделение">
+        {activePlan?.title ? `Клип «${activePlan.title.slice(0, 22)}»` : "Клип"}
+      </button>
+      <span className="ed-crumbs-sep" aria-hidden>›</span>
+      <span>{layer.type === "audio" ? "Звук" : `Дорожка ${(layer.track ?? 0) + 1}`}</span>
+      <span className="ed-crumbs-sep" aria-hidden>›</span>
+      <span className="ed-crumbs-cur" title={layerTitle(layer)}>
+        {layerIcon(layer)} {layerTitle(layer)}
+      </span>
+      {activePlan && moduleOn("editor_agent") ? (
+        <button
+          type="button"
+          className="ed-crumbs-ask"
+          title="Спросить ИИ-ассистента про этот слой: он получит его id и время"
+          onClick={() => {
+            addComposerRef(activePlan.id, {
+              kind: "layer", id: layer.id, label: layerTitle(layer), layer_type: layer.type,
+              start: Number(layer.start.toFixed(2)), end: Number(layer.end.toFixed(2)), track: layer.track ?? 0,
+            });
+            setLibTab("ai");
+          }}
+        >
+          ✦ Спросить
+        </button>
+      ) : null}
+    </nav>
+  );
+}
 
 /** Вкладка «Слои»: выбранный слой, все слои клипа, вставки, камера. */
 export function InspectorLayersPane({ session }: { session: DraftsEditorSession }) {
@@ -17,6 +53,17 @@ export function InspectorLayersPane({ session }: { session: DraftsEditorSession 
   } = session;
   return (
     <div className="insp-pane" hidden={inspActive !== "layers"} role="tabpanel" aria-label="Слои">
+      {selectedLayerId && layers.find((l) => l.id === selectedLayerId) ? (
+        <LayerCrumbs session={session} layer={layers.find((l) => l.id === selectedLayerId)!} />
+      ) : (
+        <div className="ed-insp-empty">
+          <span className="ed-insp-empty-ico" aria-hidden>
+            ⌖
+          </span>
+          <strong>Ничего не выбрано</strong>
+          <span>Кликните по тексту, картинке или фигуре на кадре — или по блоку на таймлайне: здесь появятся его настройки.</span>
+        </div>
+      )}
       {selectedLayerId && layers.find((l) => l.id === selectedLayerId) ? (
         <LayerInspector
           key={selectedLayerId}

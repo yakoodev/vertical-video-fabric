@@ -6,9 +6,10 @@ import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorS
 import { type VoiceEdit } from "@/pages/workspace/editor/voice/useVoiceEdit";
 import { VoiceTimelineOverlay } from "@/pages/workspace/editor/voice/VoiceTimelineOverlay";
 import { VoiceBar } from "@/pages/workspace/editor/voice/VoicePanel";
+import { PointerTimelineBand, type AgentPointers } from "@/pages/workspace/editor/agentPointers";
 
 /** Низ редактора: заголовок клипа и таймлайн. */
-export function EditorTimeline({ session, voice }: { session: DraftsEditorSession; voice?: VoiceEdit }) {
+export function EditorTimeline({ session, voice, pointers }: { session: DraftsEditorSession; voice?: VoiceEdit; pointers?: AgentPointers }) {
   const {
     toast, videoRef, subLinesRef, sourceMissing, assetsQuery, planWave, snapBeats, commit,
     setPlanFlag, activePlan, tlSelected, setTlSelected, subLines, setSubLines, setSelectedSeg, inserts, setInserts,
@@ -60,7 +61,12 @@ export function EditorTimeline({ session, voice }: { session: DraftsEditorSessio
         <ClipTimeline
           sourceId={source.id}
           noFrames={sourceMissing}
-          overlay={voice ? (pps, dur) => <VoiceTimelineOverlay voice={voice} pps={pps} duration={dur} /> : undefined}
+          overlay={(pps, dur) => (
+            <>
+              {voice ? <VoiceTimelineOverlay voice={voice} pps={pps} duration={dur} /> : null}
+              {pointers ? <PointerTimelineBand pointers={pointers} pps={pps} duration={dur} /> : null}
+            </>
+          )}
           canvas={isCanvas ? { bg: backdrop, accent: clipAccent(layers), tileAspect: frameSize(aspect).w / frameSize(aspect).h } : null}
           peaks={planWave.data?.peaks}
           pieces={activePlan?.segments ?? []}

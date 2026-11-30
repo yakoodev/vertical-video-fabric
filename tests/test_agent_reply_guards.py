@@ -122,8 +122,13 @@ def test_project_brief_is_compact_by_default(tmp_path, monkeypatch):
 
 
 def test_mcp_tools_list_is_complete_with_short_descriptions():
-    tools = agent_api.mcp_tool_list()
+    from app import editor_pointers, voice_edit_mcp
+
+    # Свои инструменты MCP без описания в agent_tools: очередь голосового монтажа и указатели монтажки.
+    own = set(voice_edit_mcp.NAMES) | set(editor_pointers.NAMES)
+    tools = [t for t in agent_api.mcp_tool_list() if t["name"] not in own]
     names = {t["name"] for t in tools}
+    assert own <= {t["name"] for t in agent_api.mcp_tool_list()}
     assert names == {t.name for t in agent_tools.list_tools(include_discovery=True)}
     assert "describe_tool" in names
     full = {t.name: t.description for t in agent_tools.list_tools(include_discovery=True)}

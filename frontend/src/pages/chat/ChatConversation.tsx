@@ -22,6 +22,10 @@ import { projectPath } from "@/lib/paths";
 import { requestsWord, rub, spendTitle } from "@/lib/usage";
 import { ApprovalCard } from "@/pages/ApprovalsPage";
 import { Markdown, type MediaRef } from "@/pages/chat/Markdown";
+import { ComposerRefs, PointerTools, RefPill } from "@/pages/chat/AgentPointerBar";
+import { WorkLog } from "@/pages/chat/WorkLog";
+import { clearComposerRefs, highlightRef, useComposerRefs } from "@/lib/agentPointers";
+import { isAgentRef, type AgentRef } from "@/lib/agentRefs";
 import "@/styles/chat.css";
 
 /**
@@ -32,12 +36,6 @@ import "@/styles/chat.css";
  */
 
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
-
-const PHASE_LABEL: Record<string, string> = {
-  thinking: "думает…",
-  streaming: "пишет…",
-  tool: "работает инструментами…",
-};
 
 const GROUP_LABEL: Record<string, string> = {
   montage: "монтаж",
@@ -445,9 +443,11 @@ function AssistantMessage({
   const running = m.status === "running";
   const steps = running && live && live.reply_id === m.id ? live.steps : m.steps;
   const text = running ? (live && live.reply_id === m.id ? live.text : m.text) : m.text;
-  const phase = running ? live?.phase ?? "thinking" : null;
   const confs = new Map((m.confirmations ?? []).map((c) => [c.id, c]));
   const ref = messageRef({ ...m, steps });
+  const confirmSteps = steps.filter((s) => s.kind === "confirm");
+  const logSteps = steps.filter((s) => s.kind !== "confirm");
+  const surfaced = logSteps.filter((s) => s.preview && s.preview.kind !== "image");
   if (m.meta?.service) return <div className="chat-service">{m.text}</div>;
   return (
     <div className={`chat-msg assistant status-${m.status}`}>
@@ -455,30 +455,26 @@ function AssistantMessage({
         ✦
       </div>
       <div className="chat-msg-body">
-        {steps.length ? (
+        {/* Журнал работы одной строкой («Думаю… 12 с» / «Работал 3 мин · 11 шагов ›»), шаги — по клику. */}
+        <WorkLog steps={logSteps} running={running} startedAt={m.created_at} workedSec={m.meta?.worked_sec}>
+          {logSteps.map((s, i) => (
+            <StepCard key={i} step={s} onRef={onRef} />
+          ))}
+        </WorkLog>
+        {/* Что ждёт кнопки владельца и карточки (клип, одобрения) — всегда на виду, не в свёрнутом журнале. */}
+        {confirmSteps.length || surfaced.length ? (
           <div className="chat-steps">
-            {steps.map((s, i) =>
-              s.kind === "confirm" ? (
-                <ConfirmCard key={i} step={s} conf={s.confirmation_id ? confs.get(s.confirmation_id) : undefined} threadId={threadId} clipEdit={clipEdit} />
-              ) : (
-                <StepCard key={i} step={s} onRef={onRef} />
-              ),
-            )}
+            {confirmSteps.map((s, i) => (
+              <ConfirmCard key={`c${i}`} step={s} conf={s.confirmation_id ? confs.get(s.confirmation_id) : undefined} threadId={threadId} clipEdit={clipEdit} />
+            ))}
+            {surfaced.map((s, i) => (
+              <Preview key={`p${i}`} preview={s.preview!} onRef={onRef} />
+            ))}
           </div>
         ) : null}
         {text ? (
           <div className={`chat-text${running ? " live" : ""}`}>
             <Markdown text={text} defaultRef={ref} onRef={onRef} />
-          </div>
-        ) : null}
-        {running ? (
-          <div className="chat-phase">
-            <span className="chat-dots">
-              <i />
-              <i />
-              <i />
-            </span>
-            {PHASE_LABEL[phase ?? "thinking"] ?? "думает…"}
           </div>
         ) : null}
         {m.meta?.remembered && !m.text.includes("Запомнил") ? (
@@ -523,11 +519,14 @@ function Composer({
   onSend,
   onStop,
   projectId,
+  clipId,
   placeholder,
 }: {
   disabled: boolean;
   running: boolean;
   placeholder?: string;
+  /** Чат клипа: плашки «показать агенту» из монтажки (слой, момент, отрезок, область). */
+  clipId?: number | null;
   /** Чат проекта: приложенный файл становится файлом этого проекта. */
   projectId?: number | null;
   onSend: (text: string, attachments: ChatAttachment[]) => Promise<unknown>;
@@ -536,8 +535,17 @@ function Composer({
   const [text, setText] = useState("");
   const [files, setFiles] = useState<Pending[]>([]);
   const [drag, setDrag] = useState(false);
+  const refs = useComposerRefs(clipId);
   const area = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
+
+  // «Спросить про это» из монтажки: плашка пришла — курсор сразу в поле, можно печатать вопрос.
+  const refCount = refs.length;
+  const prevRefs = useRef(refCount);
+  useEffect(() => {
+    if (refCount > prevRefs.current) area.current?.focus();
+    prevRefs.current = refCount;
+  }, [refCount]);
 
   useEffect(() => {
     const el = area.current;
@@ -579,14 +587,15 @@ function Composer({
 
   const uploading = files.some((f) => f.state === "uploading");
   const ready = files.filter((f) => f.state === "ready" && f.att).map((f) => f.att!);
-  const canSend = !disabled && !running && !uploading && (text.trim().length > 0 || ready.length > 0);
+  const canSend = !disabled && !running && !uploading && (text.trim().length > 0 || ready.length > 0 || refs.length > 0);
   const submit = () => {
     if (!canSend) return;
     const body = text.trim();
-    onSend(body, ready)
+    onSend(body, [...ready, ...refs])
       .then(() => {
         setText("");
         setFiles([]);
+        if (clipId) clearComposerRefs(clipId);
       })
       .catch(() => undefined); // сбой уже показан, текст остаётся в поле
   };
@@ -613,6 +622,7 @@ function Composer({
       onDragLeave={() => setDrag(false)}
       onDrop={onDrop}
     >
+      {clipId ? <ComposerRefs clipId={clipId} refs={refs} /> : null}
       {files.length ? (
         <div className="chat-files">
           {files.map((f) => (
@@ -678,6 +688,7 @@ function Composer({
           </button>
         )}
       </div>
+      {clipId ? <PointerTools clipId={clipId} disabled={running} /> : null}
       {link ? <div className="chat-hint muted">Ссылка уйдёт агенту: видео — скачает как новое видео, картинку или мем — вставит в клип.</div> : null}
     </div>
   );
@@ -767,6 +778,11 @@ export function ChatConversation({
   }, [qc, threadId]);
   const liveSse = useLiveRun(threadId, running, refresh);
   const live = liveSse ?? view.data?.live ?? null;
+  // Агент сделал файл (картинку, звук, мем) — библиотеки монтажки и «Файлы» показывают его сразу, без перезагрузки.
+  const madeAssets = running ? (live?.steps ?? []).filter((s) => s.ok && /"asset_id"\s*:\s*\d/.test(s.result ?? "")).length : 0;
+  useEffect(() => {
+    if (madeAssets) void qc.invalidateQueries({ queryKey: qk.montageAssets });
+  }, [madeAssets, qc]);
 
   const bridgeRef = useRef(bridge);
   bridgeRef.current = bridge;
@@ -774,7 +790,10 @@ export function ChatConversation({
   const wasRunning = useRef(false);
   useEffect(() => {
     bridgeRef.current?.onRunningChange?.(running);
-    if (wasRunning.current && !running) bridgeRef.current?.onChanged();
+    if (wasRunning.current && !running) {
+      bridgeRef.current?.onChanged();
+      void qc.invalidateQueries({ queryKey: qk.montageAssets });
+    }
     wasRunning.current = running;
   }, [running]);
   useEffect(
@@ -831,6 +850,13 @@ export function ChatConversation({
   }, [threadId]);
 
   const onRef = useCallback((r: MediaRef) => setMedia(r), []);
+  // Плашка в отправленной реплике: монтажка открыта — подсветить там; нет — кадр клипа на этой секунде.
+  const clipOfThread = view.data?.clip?.id ?? null;
+  const openPointer = (r: AgentRef) => {
+    if (highlightRef(clipOfThread, r)) return;
+    const t = r.kind === "moment" ? r.t : r.kind === "range" ? r.start : r.kind === "area" ? r.t : r.start;
+    if (clipOfThread) setMedia({ kind: "clip", id: clipOfThread, ...(t != null ? { t } : {}) });
+  };
   const groups = useMemo(() => (view.data?.tool_groups ?? []).map((g) => GROUP_LABEL[g] ?? g), [view.data?.tool_groups]);
 
   if (view.isLoading) return <Loading />;
@@ -906,11 +932,15 @@ export function ChatConversation({
                   {m.text}
                   {m.meta?.attachments?.length ? (
                     <div className="chat-atts">
-                      {m.meta.attachments.map((a) => (
-                        <span key={`${a.kind}${a.id}`} className="chat-att">
-                          {a.kind === "source" ? "видео" : "файл"} #{a.id} · {a.name}
-                        </span>
-                      ))}
+                      {m.meta.attachments.map((a, j) =>
+                        isAgentRef(a) ? (
+                          <RefPill key={`r${j}`} item={a} onOpen={() => openPointer(a)} />
+                        ) : (
+                          <span key={`${a.kind}${a.id}`} className="chat-att">
+                            {a.kind === "source" ? "видео" : "файл"} #{a.id} · {a.name}
+                          </span>
+                        ),
+                      )}
                     </div>
                   ) : null}
                 </div>
@@ -938,6 +968,7 @@ export function ChatConversation({
         ) : null}
         <Composer
           projectId={view.data?.project?.id}
+          clipId={view.data?.clip?.id ?? null}
           disabled={false}
           running={running || send.isPending}
           placeholder={placeholder}
