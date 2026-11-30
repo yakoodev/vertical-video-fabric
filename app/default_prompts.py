@@ -4,7 +4,9 @@ from __future__ import annotations
 DEFAULT_PROMPT_SEED_KEY = "default_prompt_presets_seeded"
 # v24: пресет анализа «Фраг-мувик» (список боёв для мувика под песню, app/frag_movie.py) — новая строка; правки
 # владельца в остальных пресетах не трогаются (default_prompt_presets_hashes, app/db_prompt_fingerprints.py).
-DEFAULT_PROMPT_SEED_VERSION = "20261116-prompts-v24"
+# v25: «Publishing metadata» — без слоганов-формул и без сумм/бонусов, которых нет в ролике (разбор OpenFilm и
+# motionmaxxing, docs/research/prompts-openfilm-review.md). Нетронутая строка обновится по отпечатку, правленая — нет.
+DEFAULT_PROMPT_SEED_VERSION = "20261130-prompts-v25"
 
 # Universal editing rules appended to EVERY analysis. These must be mode-neutral:
 # no recap mandate and no "reject action unless it explains the plot" — that
@@ -531,6 +533,10 @@ Title rules:
 - Keep it short enough to scan quickly.
 - Do not invent facts that are not visible/audible in the clip.
 - Use natural Russian, not literal English-style phrasing.
+- No slogan formulas: "Не просто X — это Y", three one-word sentences in a
+  row, "Встречайте", "будущее ...", "Открой для себя".
+- No money amounts, bonuses or promised numbers unless they are said or
+  shown in the clip itself.
 
 Description rules:
 - Summarize the moment in one or two compact sentences.

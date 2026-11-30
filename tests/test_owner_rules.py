@@ -13,7 +13,9 @@ from app.owner_rules import OWNER_RULES
 RULE_MARKS = ("contact_sheet", "с музыкой", "безопасной зоне", "feed_add_version", "render_clip_id", "CC0",
               "POW", "английских слов", "ИИ-музыки", "с телефона", "по ходу движения", "проба", "за ночь",
               "Кадр 0", "P0", "8/10", "сдавать / ещё проход", "исправлено / частично / осталось",
-              "видимый результат", "сквозной герой")
+              "видимый результат", "сквозной герой",
+              # разбор OpenFilm 30.11: правки человека и замки, точная цель, отчёт замерами, платное, «не сдаётся»
+              "закрепил", "locked", "точная цель", "самопохвалы", "Платное", "0.6–1.4 с", "zero_scale")
 
 
 def test_owner_rules_are_in_mcp_chat_and_handoff():
@@ -97,3 +99,56 @@ def test_series3d_project_preloads_its_group(tmp_path, monkeypatch):
     assert _project_groups(store, s3d) == ("series3d",)
     assert _project_groups(store, other) == () and _project_groups(store, None) == ()
     assert _project_groups(store, 99999) == ()
+
+
+def test_work_and_ship_rules_reach_every_agent():
+    """Разбор OpenFilm 30.11: правки человека и замки, точная цель, отчёт замерами, платное — у всех агентов:
+    MCP и чат проекта (OWNER_RULES), монтажёр клипа (CRAFT), голосовой монтаж (свой мозг и очередь Claude по MCP)."""
+    from app import voice_edit_agent, voice_edit_mcp
+    from app.ai.editor_agent_prompts import CRAFT
+    from app.owner_rules import SHIP_RULES, WORK_RULES
+
+    assert WORK_RULES in OWNER_RULES and SHIP_RULES in OWNER_RULES
+    assert WORK_RULES in CRAFT and SHIP_RULES in CRAFT
+    assert "{" not in WORK_RULES + SHIP_RULES  # промпт голосового монтажа идёт через str.format
+    system = voice_edit_agent.SYSTEM.format(groups="-")
+    for text in (system, voice_edit_mcp.INSTRUCTIONS):
+        assert "locked" in text and "pinned" in text and "selection" in text and "без похвалы себе" in text
+
+
+def test_publishing_preset_update_reaches_untouched_rows_only(tmp_path):
+    """v25 «Publishing metadata»: нетронутая строка прошлой версии обновляется по отпечатку, правка владельца — нет."""
+    import json
+
+    from app.db import Database
+    from app.db_prompt_fingerprints import DEFAULT_PROMPT_HASHES_KEY, preset_key, prompt_hash
+    from app.default_prompts import DEFAULT_PROMPT_SEED_KEY, DEFAULT_PUBLISHING_PROMPT
+
+    assert "Не просто X — это Y" in DEFAULT_PUBLISHING_PROMPT
+    old = "\n".join(line for line in DEFAULT_PUBLISHING_PROMPT.splitlines()
+                    if "slogan" not in line and "Встречайте" not in line and "money amounts" not in line
+                    and "shown in the clip itself" not in line)
+    key = preset_key("publishing", "Publishing metadata")
+
+    def downgrade(db: Database, text: str, seeded: str) -> None:
+        db.execute("UPDATE prompt_presets SET prompt = ? WHERE label = 'Publishing metadata'", (text,))
+        hashes = json.loads(db.query_one("SELECT value_json FROM app_settings WHERE key = ?",
+                                         (DEFAULT_PROMPT_HASHES_KEY,))["value_json"])
+        hashes[key] = prompt_hash(seeded)
+        db.execute("UPDATE app_settings SET value_json = ? WHERE key = ?", (json.dumps(hashes), DEFAULT_PROMPT_HASHES_KEY))
+        db.execute("UPDATE app_settings SET value_json = ? WHERE key = ?", ('"20261116-prompts-v24"', DEFAULT_PROMPT_SEED_KEY))
+
+    def publishing(db: Database) -> str:
+        return db.query_one("SELECT prompt FROM prompt_presets WHERE label = 'Publishing metadata'")["prompt"]
+
+    untouched = Database(tmp_path / "a.sqlite")
+    untouched.init()
+    downgrade(untouched, old, old)
+    untouched.init()
+    assert publishing(untouched) == DEFAULT_PUBLISHING_PROMPT
+
+    edited = Database(tmp_path / "b.sqlite")
+    edited.init()
+    downgrade(edited, old + "\nмой текст", old)
+    edited.init()
+    assert publishing(edited).endswith("мой текст")
