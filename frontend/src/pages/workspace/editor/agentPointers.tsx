@@ -159,9 +159,8 @@ export function useAgentPointers(session: DraftsEditorSession) {
       const json = JSON.stringify(body);
       if (json === sent.current) return;
       sent.current = json;
-      void api.put(`/api/editor/pointers/${clipId}`, body).catch(() => {
-        sent.current = ""; // сеть моргнула — пришлём в следующий раз
-      });
+      // Не дошло — не долбим тем же: уйдёт со следующим изменением (курсор, выделение, плашки).
+      void api.put(`/api/editor/pointers/${clipId}`, body).catch(() => undefined);
     };
     const first = window.setTimeout(push, SYNC_MS);
     const id = window.setInterval(push, 3000);
@@ -220,14 +219,30 @@ export function AgentPreviewOverlay({ session, pointers }: { session: DraftsEdit
       if (btn && ov) {
         if (!box) btn.style.display = "none";
         else {
-          const { ex, ey } = boxExtent(box);
-          const right = Math.min(ov.width, box.cx + ex) / ov.width;
-          const top = (box.cy - ey) / ov.height;
-          const below = top < 0.07;
+          // Справа от верхнего правого уголка; не влезает — слева от левого; иначе — под рамкой, ниже плашки размера
+          // (над рамкой — ручка поворота, её не закрываем).
           btn.style.display = "";
-          btn.style.left = `${Math.max(btn.offsetWidth + 4, right * ov.clientWidth)}px`;
-          btn.style.top = `${(below ? Math.min(0.97, (box.cy + ey) / ov.height) : top) * 100}%`;
-          btn.dataset.below = below ? "1" : "";
+          const { ex, ey } = boxExtent(box);
+          const cw = ov.clientWidth;
+          const ch = ov.clientHeight;
+          const kx = cw / ov.width;
+          const ky = ch / ov.height;
+          const left = (box.cx - ex) * kx;
+          const right = (box.cx + ex) * kx;
+          const top = (box.cy - ey) * ky;
+          const bottom = (box.cy + ey) * ky;
+          const bw = btn.offsetWidth;
+          const bh = btn.offsetHeight;
+          let x: number;
+          let y = top - bh / 2;
+          if (right + 10 + bw <= cw) x = right + 10;
+          else if (left - 10 - bw >= 0) x = left - 10 - bw;
+          else {
+            x = Math.min(cw - bw - 4, Math.max(4, (left + right) / 2 - bw / 2));
+            y = bottom + 34 + bh <= ch ? bottom + 34 : top - bh - 34;
+          }
+          y = Math.max(4, Math.min(ch - bh - 4, y));
+          btn.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
         }
       }
       raf = requestAnimationFrame(tick);

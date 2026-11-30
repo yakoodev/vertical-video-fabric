@@ -33,8 +33,9 @@
 @keyframes ap-pulse { 50% { background: rgba(255, 184, 77, 0.32); } }
 .ap-ask {
   position: absolute;
+  left: 0;
+  top: 0;
   z-index: 6;
-  transform: translate(-100%, calc(-100% - 6px));
   border: 0;
   border-radius: 999px;
   padding: 3px 9px;
@@ -47,7 +48,6 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
   cursor: pointer;
 }
-.ap-ask[data-below="1"] { transform: translate(-100%, 6px); }
 .ap-ask:hover { filter: brightness(1.12); }
 .ap-tl-mark { position: absolute; top: 0; bottom: 0; width: 0; z-index: 5; pointer-events: none; border-left: 2px dashed #22d3ee; }
 .ap-tl-flash { border-left-style: solid; animation: ap-fade 4.5s ease-out forwards; }
@@ -89,6 +89,9 @@
   white-space: nowrap;
 }
 .ed-crumbs button:hover { color: var(--text); background: var(--surface-2); }
+.ed-crumbs > * { white-space: nowrap; flex: none; }
+.ed-crumbs > button:first-child { flex: 0 1 auto; min-width: 0; max-width: 42%; overflow: hidden; text-overflow: ellipsis; }
 .ed-crumbs-sep { opacity: 0.6; }
-.ed-crumbs-cur { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ed-crumbs > .ed-crumbs-cur { flex: 1 1 auto; color: var(--text); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .ed-crumbs-ask { margin-left: auto; flex: none; }
+.ed-transport .btn[aria-pressed="true"] { border-color: #ffb84d; color: #ffb84d; box-shadow: inset 0 0 0 1px rgba(255, 184, 77, 0.5); }

@@ -73,14 +73,12 @@
 .li-swatches { display: flex; gap: 4px; flex-wrap: wrap; padding-bottom: 4px; }
 .li-swatch { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); cursor: pointer; padding: 0; }
 .li-swatch.on { box-shadow: 0 0 0 2px var(--accent); }
-.li-swatch-sep { width: 1px; align-self: stretch; margin: 2px 2px; background: var(--border); }
 .li-color-row { display: flex; align-items: center; gap: 4px; }
 .li-dropper {
   width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 7px;
   background: var(--surface-2); color: var(--text-dim); cursor: pointer; flex: none;
 }
 .li-dropper:hover { color: var(--text); border-color: var(--border-strong); }
-.li-swatches .li-dropper { width: 22px; height: 22px; border-radius: 50%; }
 .li-recent { display: flex; gap: 3px; flex-wrap: wrap; }
 .li-recent-dot { width: 13px; height: 13px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25); padding: 0; cursor: pointer; }
 .li-recent-dot:hover { box-shadow: 0 0 0 2px var(--accent); }

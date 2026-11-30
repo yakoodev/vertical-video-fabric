@@ -169,8 +169,7 @@ export function Section({ title, children, open = true }: { title: string; child
 const SWATCHES = ["#ffffff", "#ffd600", "#ff3b30", "#7c5cff", "#22d3ee", "#22c55e", "#000000"];
 
 export function Swatches({ value, onPick }: { value?: string; onPick: (c: string) => void }) {
-  // После готовых образцов — недавние свои цвета (без повторов) и пипетка.
-  const recent = useRecentColors().filter((c) => !SWATCHES.includes(c)).slice(0, 5);
+  // Стоит рядом с полем Color: недавние цвета и пипетка — там, здесь только готовые образцы (выбор запоминается).
   const pick = (c: string) => {
     onPick(c);
     rememberColor(c);
@@ -187,19 +186,6 @@ export function Swatches({ value, onPick }: { value?: string; onPick: (c: string
           aria-label={c}
         />
       ))}
-      {recent.length ? <span className="li-swatch-sep" aria-hidden /> : null}
-      {recent.map((c) => (
-        <button
-          key={c}
-          type="button"
-          className={`li-swatch${value?.toLowerCase() === c ? " on" : ""}`}
-          style={{ background: c }}
-          onClick={() => pick(c)}
-          title={`Недавний: ${c}`}
-          aria-label={c}
-        />
-      ))}
-      <EyeDropperButton onPick={pick} />
     </div>
   );
 }
