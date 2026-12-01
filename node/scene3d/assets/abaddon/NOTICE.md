@@ -20,3 +20,9 @@ https://quaternius.com. Переделано: пропорции (длина/т�
 шапки волос, капюшон, воротники и лохмотья — свои. Всё остальное — своё, CC0.
 
 Пересборка: `python tools/psx_chars/make.py vanya,mark,mom,captain,he` (Блендер 4.5, см. `tools/psx_chars/`).
+
+**v3.** `vanya_cry.glb` — тот же Ваня с заплаканным лицом (дорожки слёз с бликом — и в карте свечения, красные
+веки, розовый нос): `python tools/psx_chars/tears.py`. `he_hops.glb` — только анимации для `he.glb` (клипы прыжка
+«прыг-скок» по планам пилота + `A_TPose` для масштаба таза), ключи считаются кодом без Блендера
+(`tools/psx_chars/he_hop.py`, `gltf_anim.py`); база стойки — кадр `Zombie_Idle_Loop` из Quaternius UAL2 (CC0).
+Всё своё, CC0.
