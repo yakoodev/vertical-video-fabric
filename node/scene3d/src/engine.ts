@@ -228,7 +228,10 @@ class Engine {
       return this.gltfCache.get(ref)!;
     }
     const lib = typeof ref === "string" && ref.startsWith("lib:");
-    if (lib ? !/^lib:[a-z0-9_]+\/[a-z0-9_]+\.glb$/.test(ref) : !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(ref)) return Promise.reject(new Error(`плохая ссылка на модель: ${ref}`));
+    // builtin/ — можно с подкаталогом (builtin/abaddon/vanya.glb); сегменты из одних точек — нет.
+    const okRef = lib ? /^lib:[a-z0-9_]+\/[a-z0-9_]+\.glb$/.test(ref)
+      : /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(ref) || (/^builtin\/[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+$/.test(ref) && !/\/\.+$/.test(ref));
+    if (!okRef) return Promise.reject(new Error(`плохая ссылка на модель: ${ref}`));
     if (!this.gltfCache.has(ref)) {
       // builtin/… — модели самого движка (node/scene3d/assets), lib:… — библиотека вещей (models3d), остальное — паки.
       const url = lib ? LIB_ORIGIN + ref.slice(4) : ref.startsWith("builtin/") ? "http://scene3d.local/assets/" + ref.slice(8) : ASSET_BASE + ref;

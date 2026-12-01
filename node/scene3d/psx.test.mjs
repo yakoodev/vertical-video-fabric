@@ -13,7 +13,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import * as THREE from "three";
 
-import { sceneTimes, stepTime, subdivideGeometry } from "./src/psx.ts";
+import { materialTexRes, sceneTimes, stepTime, subdivideGeometry } from "./src/psx.ts";
 import { LOOKS } from "./src/presets/looks.ts";
 import { expandPresets } from "./src/presets/index.ts";
 import { findChrome, openScene } from "./render.mjs";
@@ -108,6 +108,16 @@ test("деление: узкая длинная полоса (наклейка �
     assert.ok(f.normalize().dot(new THREE.Vector3().fromBufferAttribute(n, i)) > 0.99, `треугольник ${i / 3} вывернут`);
   }
   assert.ok(Math.abs(area(g) - area(strip.toNonIndexed())) < 1e-6);
+});
+
+test("texRes материала: psxTexRes из glTF extras важнее общего (0 — свои тексели), без поля — общий", () => {
+  const ms = { kind: "psx", texRes: 64 };
+  assert.equal(materialTexRes({ userData: { psxTexRes: 0 } }, ms), 0);
+  assert.equal(materialTexRes({ userData: { psxTexRes: 128 } }, ms), 128);
+  assert.equal(materialTexRes({ userData: {} }, ms), 64);
+  assert.equal(materialTexRes({}, ms), 64);
+  assert.equal(materialTexRes({ userData: { psxTexRes: "0" } }, ms), 64);
+  assert.equal(materialTexRes({ userData: { psxTexRes: 0 } }, {}), 0);
 });
 
 test("пресет psx: параметры идут в matstyle/stylize, реестр не меняется, старый вид — нулями", () => {

@@ -107,6 +107,15 @@ function texGrid(tex: THREE.Texture | null, res: number): THREE.Vector2 {
   return new THREE.Vector2(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
 }
 
+/**
+ * Огрубление текселей для материала: поле материала ``userData.psxTexRes`` (из glTF extras — модели, нарисованные
+ * под PS1 своими 128–256-пиксельными страницами: 0 — рисовать их тексели как есть) важнее общего texRes стиля.
+ */
+export function materialTexRes(m: any, ms: PsxOptions): number {
+  const own = m?.userData?.psxTexRes;
+  return typeof own === "number" && Number.isFinite(own) ? own : (ms.texRes ?? 0);
+}
+
 export function psxMaterial(m: any, ms: PsxOptions, W: number, H: number): THREE.Material {
   const l = new THREE.MeshLambertMaterial({ color: m.color?.clone(), map: m.map ?? null, emissive: m.emissive?.clone(), emissiveMap: m.emissiveMap ?? null,
     emissiveIntensity: m.emissiveIntensity ?? 1, transparent: !!m.transparent, opacity: m.opacity ?? 1, side: m.side ?? THREE.FrontSide, flatShading: !!ms.flat, vertexColors: !!m.vertexColors });
@@ -117,7 +126,8 @@ export function psxMaterial(m: any, ms: PsxOptions, W: number, H: number): THREE
   const snap = sn > 0 ? new THREE.Vector2(sn, Math.round((sn * H) / W)) : new THREE.Vector2(0, 0);
   const affine = Math.min(1, Math.max(0, ms.affine ?? 0));
   const jitter = Math.max(0, ms.jitter ?? 0), cell = ms.jitterCell ?? 3;
-  const texN = texGrid(l.map, ms.texRes ?? 0), eTexN = texGrid(l.emissiveMap, ms.texRes ?? 0);
+  const res = materialTexRes(m, ms);
+  const texN = texGrid(l.map, res), eTexN = texGrid(l.emissiveMap, res);
   l.onBeforeCompile = (sh) => {
     sh.uniforms.psxSnap = { value: snap };
     sh.uniforms.psxJitter = { value: jitter };
