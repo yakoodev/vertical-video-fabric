@@ -4,7 +4,8 @@
  * модель на тех же костях, одежда — «оболочка» поверх тела (треугольники тела по весам костей,
  * сглаженные и раздутые наружу, на той же коже), перекраска кожи светлой текстурой.
  *
- * Всё от t: веса и время клипов (timeline.actionStates) ставятся в миксер и mixer.update(0);
+ * Всё от t: веса и время клипов (timeline.actionStates) ставятся в миксер и updateMixerFresh (mixer_fresh.ts:
+ * update(0), который пишет позу и тогда, когда она та же, что в прошлом кадре);
  * поверх — позы костями (aim: направить кость; rotate: добавочный поворот).
  */
 import * as THREE from "three";
@@ -12,6 +13,7 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { actionStates, facingYaw, samplePath, windowWeight, type Action, type Key } from "./timeline.ts";
 import { buildToy, type ToySpec } from "./toy.ts";
 import { fitSkeleton, glossFromColor, meshToChar, skinMeshes, tintColor, type MeshRigSpec } from "./meshrig.ts";
+import { updateMixerFresh } from "./mixer_fresh.ts";
 
 export interface PoseSpec {
   start: number;
@@ -581,7 +583,8 @@ export async function createCharacter(spec: CharacterSpec, load: (ref: string) =
       a.time = st.time;
       a.setEffectiveWeight(a.getEffectiveWeight() + st.weight);
     }
-    mixer.update(0);
+    // Не mixer.update(0): та же поза, что в прошлом кадре, миксером не пишется — кость осталась бы в покое (T-поза).
+    updateMixerFresh(mixer);
     root.updateMatrixWorld(true);
     applyPoses(t);
     root.updateMatrixWorld(true);
