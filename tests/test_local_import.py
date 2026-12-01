@@ -84,7 +84,7 @@ def test_paths_outside_allowed_dirs_are_refused(env, tmp_path):
     with pytest.raises(LI.LocalImportError, match="feed_import"):
         LI.import_local_window(store, str(stray), 0, 1)
     with pytest.raises(LI.LocalImportError, match="не смонтирована"):
-        LI.import_local_window(store, r"G:\NVIDIA\Apex Legends\Apex.mp4", 0, 1)
+        LI.import_local_window(store, r"X:\Recordings\Game\game.mp4", 0, 1)
     sneaky = settings.runtime_dir / "feed_import" / ".." / ".." / ".." / "elsewhere" / "x.mp4"
     with pytest.raises(LI.LocalImportError):
         LI.import_local_window(store, str(sneaky), 0, 1)
@@ -98,8 +98,8 @@ def test_host_path_maps_through_mounts(env, monkeypatch):
     from app import local_import as LI
 
     store, rec = env
-    monkeypatch.setenv("FEED_HOST_MOUNTS", f"D:/vvf-data/runtime={settings.runtime_dir.as_posix()}")
-    assert LI.resolve_path(r"D:\vvf-data\runtime\feed_import\Apex 2026.11.17.mp4") == rec.resolve()
+    monkeypatch.setenv("FEED_HOST_MOUNTS", f"D:/media-data/runtime={settings.runtime_dir.as_posix()}")
+    assert LI.resolve_path(r"D:\media-data\runtime\feed_import\Apex 2026.11.17.mp4") == rec.resolve()
     # Своя папка записей — через LOCAL_IMPORT_DIRS (и монтирование в docker-compose.override.yml).
     games = settings.data_dir / "host_apex"
     games.mkdir()

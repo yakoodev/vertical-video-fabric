@@ -250,9 +250,9 @@ def test_register_needs_speech_and_merges_samples(tmp_path, monkeypatch):
     words, voices = _dialog()
     store, plan, ctx = _clip(tmp_path, monkeypatch, words)
     _fake_audio(monkeypatch, voices)
-    out, ok = run_tool(ctx, "register_voice", {"name": "Мура", "speaker": "A"})
-    assert ok and out["name"] == "Мура" and out["seconds"] == 9.0 and "warning" in out
-    out, ok = run_tool(ctx, "register_voice", {"name": "Мура", "speaker": "A"})
+    out, ok = run_tool(ctx, "register_voice", {"name": "Лира", "speaker": "A"})
+    assert ok and out["name"] == "Лира" and out["seconds"] == 9.0 and "warning" in out
+    out, ok = run_tool(ctx, "register_voice", {"name": "Лира", "speaker": "A"})
     assert ok and out["seconds"] == 18.0 and len(out["samples"]) == 2 and "warning" not in out
     assert len(V.list_voices(store)) == 1
     out, ok = run_tool(ctx, "register_voice", {"name": "Мало", "start": 0.0, "end": 2.0})
@@ -269,10 +269,10 @@ def test_identify_names_only_when_sure_and_labels_subtitles(tmp_path, monkeypatc
     _fake_audio(monkeypatch, voices)
     out, ok = run_tool(ctx, "identify_voices", {})
     assert not ok and "пусто" in out["error"]
-    assert run_tool(ctx, "register_voice", {"name": "Мура", "speaker": "A"})[1]
+    assert run_tool(ctx, "register_voice", {"name": "Лира", "speaker": "A"})[1]
     assert run_tool(ctx, "register_voice", {"name": "Глеб", "speaker": "B"})[1]
     out, ok = run_tool(ctx, "identify_voices", {})
-    assert ok and out["names"] == {"A": "Мура", "B": "Глеб"} and not out["unsure"] and "subtitles" not in out
+    assert ok and out["names"] == {"A": "Лира", "B": "Глеб"} and not out["unsure"] and "subtitles" not in out
     saved = store.get_clip_plan_subtitles(plan["id"])
     assert saved["speakers"]["B"] == "Глеб" and saved["words"][3]["word"] == "Глеб"
     # В готовых субтитрах реплика гостя подписана именем, главный голос — нет; хранимый текст чист.
@@ -286,10 +286,10 @@ def test_identify_leaves_unknown_voice_unnamed(tmp_path, monkeypatch):
     words, voices = _dialog()
     store, plan, ctx = _clip(tmp_path, monkeypatch, words)
     _fake_audio(monkeypatch, voices)
-    assert run_tool(ctx, "register_voice", {"name": "Мура", "speaker": "A"})[1]
+    assert run_tool(ctx, "register_voice", {"name": "Лира", "speaker": "A"})[1]
     out, ok = run_tool(ctx, "identify_voices", {})
-    assert ok and out["names"] == {"A": "Мура"}
-    assert [u["voice"] for u in out["unsure"]] == ["B"] and out["unsure"][0]["closest"] == "Мура"
+    assert ok and out["names"] == {"A": "Лира"}
+    assert [u["voice"] for u in out["unsure"]] == ["B"] and out["unsure"][0]["closest"] == "Лира"
     assert "B" not in store.get_clip_plan_subtitles(plan["id"])["voice_names"]
 
 
@@ -298,9 +298,9 @@ def test_conflict_is_reported_and_reassign_moves_it(tmp_path, monkeypatch):
     store, plan, ctx = _clip(tmp_path, monkeypatch, words)
     _fake_audio(monkeypatch, [(0.0, 11.0, MURA), (11.0, 17.0, GLEB), (19.0, 32.0, GLEB)])
     assert run_tool(ctx, "register_voice", {"name": "Глеб", "speaker": "B"})[1]
-    assert run_tool(ctx, "register_voice", {"name": "Мура", "start": 0.0, "end": 10.0})[1]
+    assert run_tool(ctx, "register_voice", {"name": "Лира", "start": 0.0, "end": 10.0})[1]
     out, ok = run_tool(ctx, "identify_voices", {})
-    assert ok and out["names"]["A"] == "Мура" and out["names"]["B"] == "Глеб"
+    assert ok and out["names"]["A"] == "Лира" and out["names"]["B"] == "Глеб"
     assert out["conflicts"] and out["conflicts"][0]["sounds_like"] == "Глеб" and out["moved"] == 0
     assert store.get_clip_plan_subtitles(plan["id"])["words"][2]["speaker"] == "A"
     out, ok = run_tool(ctx, "identify_voices", {"reassign": True})
@@ -312,9 +312,9 @@ def test_bank_scope_and_delete(tmp_path, monkeypatch):
     words, voices = _dialog()
     store, plan, ctx = _clip(tmp_path, monkeypatch, words)
     _fake_audio(monkeypatch, voices)
-    run_tool(ctx, "register_voice", {"name": "Мура", "speaker": "A"})
+    run_tool(ctx, "register_voice", {"name": "Лира", "speaker": "A"})
     listed, ok = run_tool(ctx, "list_voices", {})
-    assert ok and [v["name"] for v in listed["voices"]] == ["Мура"] and "embedding" not in listed["voices"][0]
+    assert ok and [v["name"] for v in listed["voices"]] == ["Лира"] and "embedding" not in listed["voices"][0]
     assert run_tool(ctx, "delete_voice", {"voice_id": listed["voices"][0]["id"]})[1]
     assert not run_tool(ctx, "delete_voice", {"voice_id": 999})[1]
     assert run_tool(ctx, "list_voices", {})[0]["voices"] == []
@@ -327,7 +327,7 @@ def test_bank_scope_and_delete(tmp_path, monkeypatch):
 
 def test_threshold_and_best_match():
     assert V.min_score(2.0) == 0.45 and round(V.min_score(30.0), 3) == 0.6
-    rows = [{"id": 1, "name": "Мура", "embedding": MURA.tolist()}, {"id": 2, "name": "Глеб", "embedding": GLEB.tolist()}]
+    rows = [{"id": 1, "name": "Лира", "embedding": MURA.tolist()}, {"id": 2, "name": "Глеб", "embedding": GLEB.tolist()}]
     assert V.best_match(MURA, rows, 10)["sure"] is True
     near = _vec(1.0, 1.0)  # посередине: зазора нет — не угадываем
     got = V.best_match(near, rows, 10)
@@ -350,7 +350,7 @@ def test_with_labels_only_on_turn_change():
 
 
 def test_label_once_when_voices_overlap_word_by_word():
-    # Озвучка чата поверх Муры: по времени слова вперемешку, подпись — одна на реплику.
+    # Озвучка чата поверх Лиры: по времени слова вперемешку, подпись — одна на реплику.
     words = [_w("а", 0.0, 0.4, "A"), _w("мать", 0.1, 0.5, "B"), _w("б", 0.42, 0.8, "A"), _w("нас", 0.5, 0.9, "B"),
              _w("в", 0.82, 1.2, "A"), _w("бросила", 0.9, 1.3, "B"), _w("г", 1.22, 1.6, "A")]
     payload = {"speaker_labels": True, "voice_names": {"B": {"name": "Чат"}}, "words": words}

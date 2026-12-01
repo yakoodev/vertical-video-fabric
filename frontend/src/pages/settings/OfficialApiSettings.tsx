@@ -204,7 +204,7 @@ export function OfficialApiSettings() {
               style={{ flex: 1, minWidth: 200 }}
               value={publicUrl}
               onChange={(e) => setPublicUrl(e.target.value)}
-              placeholder="https://video.d.yakoo.dev"
+              placeholder="https://your-domain.example"
             />
             <button
               className="btn sm"

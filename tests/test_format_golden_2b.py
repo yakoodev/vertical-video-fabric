@@ -176,7 +176,7 @@ def test_scaffold_unchanged():
     from app.agent_tools import lint_layers
     from app.promo_scaffold import build_app_promo
 
-    fixture = json.loads((FIXTURES / "collabika_scaffold_spec.json").read_text(encoding="utf-8"))
+    fixture = json.loads((FIXTURES / "promo_scaffold_spec.json").read_text(encoding="utf-8"))
     spec = copy.deepcopy(fixture["spec"])
     spec["music"].update({k: v for k, v in fixture["track"].items() if k != "id"})
     sizes = {k: (v["width"], v["height"]) for k, v in fixture["assets"].items()}

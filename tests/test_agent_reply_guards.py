@@ -103,7 +103,7 @@ def test_chat_models_come_from_settings(monkeypatch):
 def test_project_brief_is_compact_by_default(tmp_path, monkeypatch):
     store = _store(tmp_path, monkeypatch)
     source = store.create_source("upload", "s.mp4", original_filename="Стрим", duration_sec=3600, status="ready")
-    project = P.create_project(store, "Мура", source_ids=[source["id"]])
+    project = P.create_project(store, "Лира", source_ids=[source["id"]])
     analysis = store.create_ai_analysis(source["id"], "manual", status="succeeded")
     for n in range(30):
         seg = store.create_ai_segment(analysis["id"], {"start_sec": n * 60, "end_sec": n * 60 + 30, "title": "м"})

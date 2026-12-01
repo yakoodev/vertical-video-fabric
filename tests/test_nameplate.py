@@ -14,7 +14,7 @@ from app.clip_history import snapshot, undo
 from test_api_pipeline import _require_ffmpeg
 from test_clip_spec import _setup
 
-PLATE = {"platform": "twitch", "handle": "sareamura"}
+PLATE = {"platform": "twitch", "handle": "test_streamer"}
 SPLIT = {"mode": "split", "cam_pos": "bottom", "ratio": 0.45, "gap": 0}
 
 
@@ -31,7 +31,7 @@ def _top(place: dict, np: dict) -> float:
 
 def test_layer_normalized_and_checked():
     layer = motion.normalize_layers([{"type": "nameplate", "start": 0, "end": 5,
-                                      "props": {"handle": "sareamura", "align": "left", "boxWidth": 520}}])[0]
+                                      "props": {"handle": "test_streamer", "align": "left", "boxWidth": 520}}])[0]
     assert layer["props"]["platform"] == "twitch" and layer["props"]["style"] == "glass"
     assert layer["props"]["accent"] is None and layer["props"]["size"] == motion.NAMEPLATE_SIZE
     assert layer["props"]["boxWidth"] == 520
@@ -50,11 +50,11 @@ def test_normalize_nameplate_defaults_and_brand_merge():
                               "outro": "spin"})
     assert np == {"platform": "none", "handle": "my shop", "style": "glass", "accent": "#ff00ff",
                   "position": "auto", "size": 160.0, "fade": True, "anim": "subtle", "live": True, "outro": "auto"}
-    brand = normalize_brand({"name": "Мура", "nameplate": PLATE})
-    assert brand["nameplate"]["handle"] == "sareamura" and brand["nameplate"]["platform"] == "twitch"
+    brand = normalize_brand({"name": "Лира", "nameplate": PLATE})
+    assert brand["nameplate"]["handle"] == "test_streamer" and brand["nameplate"]["platform"] == "twitch"
     # Правка одного поля не стирает остальные.
     merged = merge_brand(brand, {"nameplate": {"style": "solid"}})
-    assert merged["nameplate"]["handle"] == "sareamura" and merged["nameplate"]["style"] == "solid"
+    assert merged["nameplate"]["handle"] == "test_streamer" and merged["nameplate"]["style"] == "solid"
 
 
 # --------------------------------------------------------------------------- место
@@ -132,17 +132,17 @@ def test_mcp_set_nameplate_place_replace_remove(tmp_path, monkeypatch):
     _client, store, _source, plan, _a, _b = _setup(tmp_path, monkeypatch)
     store.set_clip_plan_render_settings(plan["id"], {"layout": SPLIT})
 
-    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"platform": "twitch", "handle": "sareamura"})
+    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"platform": "twitch", "handle": "test_streamer"})
     assert ok, out
     assert out["position"] == "under-split-left" and "view_frame" in out["check"]
     layer = _layers(store, plan)[NAMEPLATE_ID]
     assert layer["type"] == "nameplate" and layer["start"] == 0 and layer["end"] == pytest.approx(10.0)
-    assert layer["props"]["handle"] == "sareamura" and layer["props"]["align"] == "left"
+    assert layer["props"]["handle"] == "test_streamer" and layer["props"]["align"] == "left"
     assert layer["in"]["type"] == "none" and layer["shadow"]["blur"] > 0
     assert store.count_clip_plan_history(plan["id"]) == 1
 
     # Повтор заменяет (один слой), fade — мягкий вход, свой угол.
-    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"handle": "mura", "platform": "youtube",
+    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"handle": "lira", "platform": "youtube",
                                                            "position": "top-right", "fade": True,
                                                            "anim": "none"})
     assert ok, out
@@ -171,7 +171,7 @@ def test_corner_preset_after_hook_stays_small_in_top_corner(tmp_path, monkeypatc
             "props": {"maxWords": 2}}
     store.set_clip_plan_render_settings(plan["id"], {"layers": [hook, caps]})
 
-    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"platform": "twitch", "handle": "sareamura",
+    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"platform": "twitch", "handle": "test_streamer",
                                                            "corner": "top-right"})
     assert ok, out
     layer = _layers(store, plan)[NAMEPLATE_ID]
@@ -180,13 +180,13 @@ def test_corner_preset_after_hook_stays_small_in_top_corner(tmp_path, monkeypatc
     assert layer["props"]["size"] == brand_kit.NAMEPLATE_CORNER_SIZE and layer["props"]["align"] == "right"
     assert not out["warnings"]
 
-    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"platform": "twitch", "handle": "sareamura",
+    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"platform": "twitch", "handle": "test_streamer",
                                                            "corner": "top-left", "start": 5, "end": 9, "size": 70})
     assert ok, out
     layer = _layers(store, plan)[NAMEPLATE_ID]
     assert layer["x"] < 0.4 and (layer["start"], layer["end"]) == (5.0, 9.0) and layer["props"]["size"] == 70
     # Плашка на экране вместе с хуком — уходит ниже его, как раньше.
-    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"platform": "twitch", "handle": "sareamura",
+    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"platform": "twitch", "handle": "test_streamer",
                                                            "corner": "top-left", "start": 0})
     assert ok and _layers(store, plan)[NAMEPLATE_ID]["y"] > 0.18
     out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"handle": "x", "corner": "middle"})
@@ -205,7 +205,7 @@ def test_frame_with_nameplate_through_real_compositor(tmp_path, monkeypatch):
     client, store, _source, plan, _a, _b = _setup(tmp_path, monkeypatch)
     monkeypatch.setattr(settings, "motion_compositor", compositor)
     store.set_clip_plan_render_settings(plan["id"], {"layout": SPLIT})
-    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"platform": "twitch", "handle": "sareamura"})
+    out, ok = run_tool(_ctx(store, plan), "set_nameplate", {"platform": "twitch", "handle": "test_streamer"})
     assert ok, out
     res = client.post(f"/api/clip-plans/{plan['id']}/motion/frame?t=1")
     assert res.status_code == 200, res.text
@@ -230,7 +230,7 @@ def test_apply_brand_nameplate(tmp_path, monkeypatch):
     _client, store, _source, plan, _a, _b = _setup(tmp_path, monkeypatch)
     caps = {"id": "auto_caps", "type": "captions", "start": 0, "end": 10, "x": 0.5, "y": 0.5, "props": {}}
     store.set_clip_plan_render_settings(plan["id"], {"layout": SPLIT, "layers": [caps]})
-    brand = store.create_brand("Мура", nameplate={**PLATE, "live": True}, cta={"text": "Подпишись"})
+    brand = store.create_brand("Лира", nameplate={**PLATE, "live": True}, cta={"text": "Подпишись"})
 
     out, ok = run_tool(_ctx(store, plan), "apply_brand", {"brand_id": brand["id"]})
     assert ok, out
@@ -238,7 +238,7 @@ def test_apply_brand_nameplate(tmp_path, monkeypatch):
     layers = _layers(store, plan)
     plate, cta = layers[NAMEPLATE_ID], layers[CTA_ID]
     # По умолчанию своя анимация subtle, без fade; outro auto — сворачивается в значок к призыву.
-    assert plate["props"]["handle"] == "sareamura" and plate["in"]["type"] == "none"
+    assert plate["props"]["handle"] == "test_streamer" and plate["in"]["type"] == "none"
     assert plate["props"]["anim"] == "subtle" and plate["props"]["live"] is True
     assert plate["props"]["outro"] == "collapse"
     assert plate["end"] == pytest.approx(cta["start"] + motion.NAMEPLATE_OUTRO_SEC, abs=1e-3)
@@ -262,6 +262,6 @@ def test_apply_brand_nameplate(tmp_path, monkeypatch):
 
     # Бренд без плашки не снимает поставленную set_nameplate.
     plain = store.create_brand("Без плашки")
-    run_tool(_ctx(store, plan), "set_nameplate", {"handle": "sareamura"})
+    run_tool(_ctx(store, plan), "set_nameplate", {"handle": "test_streamer"})
     out, ok = run_tool(_ctx(store, plan), "apply_brand", {"brand_id": plain["id"]})
-    assert ok and _layers(store, plan)[NAMEPLATE_ID]["props"]["handle"] == "sareamura"
+    assert ok and _layers(store, plan)[NAMEPLATE_ID]["props"]["handle"] == "test_streamer"

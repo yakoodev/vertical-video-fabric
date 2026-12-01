@@ -34,10 +34,10 @@ def test_normalize_end_screen_defaults_clamps_and_off():
     assert es["duration"] == 3.0 and es["blur"] == 18.0 and es["dim"] == 0.35 and es["ramp"] == 0.6
     assert es["template"] == "live" and es["svg_asset_id"] is None and es["platform"] == "none"
     es = normalize_end_screen({"duration": 99, "blur": 500, "dim": 5, "ramp": 9, "template": "x", "platform": "vk",
-                               "accent": "#ABC", "handle": "@mura", "text": "  много   пробелов "})
+                               "accent": "#ABC", "handle": "@lira", "text": "  много   пробелов "})
     assert es["duration"] == 8.0 and es["blur"] == 60.0 and es["dim"] == 0.8 and es["ramp"] == 2.0
     assert es["template"] == "live" and es["platform"] == "none" and es["accent"] == "#aabbcc"
-    assert es["handle"] == "mura" and es["text"] == "много пробелов"
+    assert es["handle"] == "lira" and es["text"] == "много пробелов"
     # Свой SVG вместо шаблона; ramp не длиннее половины концовки.
     es = normalize_end_screen({"svg_asset_id": "12", "template": "neon", "duration": 1.5, "ramp": 2})
     assert es["svg_asset_id"] == 12 and es["template"] is None and es["ramp"] == 0.75
@@ -152,7 +152,7 @@ def test_mcp_set_end_screen_place_replace_remove(tmp_path, monkeypatch):
     out, ok = run_tool(_ctx(store, plan), "set_end_screen", {**FIELDS, "blur": 24})
     assert ok and out["cached"] and len(calls) == 1
     assert [l for l in _layers(store, plan).values() if l["id"] == END_LAYER_ID][0]["props"]["asset_id"] == str(asset["id"])
-    out, ok = run_tool(_ctx(store, plan), "set_end_screen", {"template": "neon", "handle": "mura", "duration": 2})
+    out, ok = run_tool(_ctx(store, plan), "set_end_screen", {"template": "neon", "handle": "lira", "duration": 2})
     assert ok and out["start"] == pytest.approx(8.0) and len(calls) == 2
 
     # Редактор сохраняет настройки без end_screen — концовка остаётся.
@@ -176,7 +176,7 @@ def test_rest_end_screen_and_svg_to_webm(tmp_path, monkeypatch):
     client, store, _source, plan, _a, _b = _setup(tmp_path, monkeypatch)
     _fake_converter(monkeypatch)
     assert {t["id"] for t in client.get("/api/end-screen/templates").json()["templates"]} == {"live", "schedule", "neon"}
-    res = client.post(f"/api/clip-plans/{plan['id']}/end-screen", json={"template": "schedule", "handle": "mura"})
+    res = client.post(f"/api/clip-plans/{plan['id']}/end-screen", json={"template": "schedule", "handle": "lira"})
     assert res.status_code == 200, res.text
     assert res.json()["layer_id"] == END_LAYER_ID
     assert client.delete(f"/api/clip-plans/{plan['id']}/end-screen").json()["removed"] is True
@@ -213,18 +213,18 @@ def test_apply_brand_banner_end_screen_instead_of_plate(tmp_path, monkeypatch):
     _client, store, _source, plan, _a, _b = _setup(tmp_path, monkeypatch)
     monkeypatch.setattr(brand_kit, "_subject_box", lambda store, plan_id: None)
     _fake_converter(monkeypatch)
-    brand = store.create_brand("Мура", **{
+    brand = store.create_brand("Лира", **{
         "font": "Rubik", "colors": {"accent": "#ff4fd8"},
         "cta": {"text": "Стримлю с 8 утра", "url_text": "заходи", "duration_sec": 3, "style": "banner",
                 "template": "live", "blur": 22},
-        "nameplate": {"platform": "twitch", "handle": "sareamura"},
+        "nameplate": {"platform": "twitch", "handle": "test_streamer"},
     })
     out, ok = run_tool(_ctx(store, plan), "apply_brand", {"brand_id": brand["id"]})
     assert ok, out
     layers = _layers(store, plan)
     assert END_LAYER_ID in layers and brand_kit.CTA_ID not in layers
     es = store.get_clip_plan(plan["id"])["render_settings"]["end_screen"]
-    assert es["blur"] == 22.0 and es["accent"] == "#ff4fd8" and es["handle"] == "sareamura" and es["font"] == "Rubik"
+    assert es["blur"] == 22.0 and es["accent"] == "#ff4fd8" and es["handle"] == "test_streamer" and es["font"] == "Rubik"
     assert es["text"] == "Стримлю с 8 утра — заходи"
     assert any("концовка-баннер" in c for c in out["changes"])
     # Повтор — без дублей.
@@ -254,7 +254,7 @@ def test_view_frame_blurs_under_banner(tmp_path, monkeypatch):
     compositor = _real_compositor()
     client, store, _source, plan, _a, _b = _setup(tmp_path, monkeypatch)
     monkeypatch.setattr(settings, "motion_compositor", compositor)
-    out, ok = run_tool(_ctx(store, plan), "set_end_screen", {"template": "neon", "handle": "mura", "dim": 0.5})
+    out, ok = run_tool(_ctx(store, plan), "set_end_screen", {"template": "neon", "handle": "lira", "dim": 0.5})
     assert ok, out
 
     def frame(t: float) -> list[int]:

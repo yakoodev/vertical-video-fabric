@@ -55,7 +55,7 @@ class AccountChannel(BaseModel):
             "YouTube channel to upload to: channel id `UC…` (preferred), `@handle`, channel URL or exact name. "
             "One Google login can own several channels; empty uploads to the login's default channel."
         ),
-        examples=["UCk6k6kwZyYr3LMDAqyQ7pdg", "@yakoodev"],
+        examples=["UCaaaaaaaaaaaaaaaaaaaaaa", "@your_channel"],
     )
 
 

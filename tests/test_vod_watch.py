@@ -64,7 +64,7 @@ def watch(env, monkeypatch):
     listing: dict = {"entries": []}
     monkeypatch.setattr(W, "list_vods", lambda channel, limit=10: listing["entries"])
     monkeypatch.setattr(W, "ensure_free_space", lambda need: None)
-    W.update_config(store, pid, {"enabled": True, "channel": "https://www.twitch.tv/sareamura/videos",
+    W.update_config(store, pid, {"enabled": True, "channel": "https://www.twitch.tv/test_streamer/videos",
                                  "settle_minutes": 30})
     return SimpleNamespace(store=store, pid=pid, clock=clock, listing=listing, downloads=FakeDownloads(),
                            automation=FakeAutomation(), source=source, client=_client)
@@ -85,10 +85,10 @@ def test_watch_off_by_default_and_only_stream_channel(env):
     assert cfg["enabled"] is False and cfg["interval_hours"] == 2.0 and cfg["mode"] == "pipeline"
     other = P.create_project(store, "Сериал", kind="series")["id"]
     with pytest.raises(ValueError, match="стрим-канал"):
-        W.update_config(store, other, {"enabled": True, "channel": "sareamura"})
+        W.update_config(store, other, {"enabled": True, "channel": "test_streamer"})
     with pytest.raises(ValueError, match="polza"):
         W.update_config(store, pid, {"analysis": {"provider": "polza"}})
-    assert W.channel_login("https://www.twitch.tv/SareaMura/videos?filter=archives") == "sareamura"
+    assert W.channel_login("https://www.twitch.tv/Test_Streamer/videos?filter=archives") == "test_streamer"
 
 
 def test_new_vod_found_downloaded_cut_without_duplicates(watch):
@@ -185,7 +185,7 @@ def test_ask_mode_card_for_agent(watch):
 def test_vod_watch_api(watch):
     client, pid = watch.client, watch.pid
     res = client.get(f"/api/projects/{pid}/vod-watch")
-    assert res.status_code == 200 and res.json()["config"]["channel"] == "sareamura"
+    assert res.status_code == 200 and res.json()["config"]["channel"] == "test_streamer"
     res = client.put(f"/api/projects/{pid}/vod-watch", json={"interval_hours": 3, "look": {"layout": "split"}})
     assert res.status_code == 200
     cfg = res.json()["config"]
@@ -293,7 +293,7 @@ def test_chat_signal_burst_laugh_donation_and_spam():
     busy = [(t + k, f"u{k}", "привет") for t in range(0, 1200, 10) for k in range(5)]
     sig = cs.build_signal(busy + [(300 + i * 0.2, "bot", "KEKW") for i in range(40)]
                           + [(600 + i * 0.5, f"fan{i}", "KEKW") for i in range(40)]
-                          + [(900.0, "donationalerts", "Вася — 500 ₽: привет Муре")])
+                          + [(900.0, "donationalerts", "Вася — 500 ₽: привет Лире")])
     assert cs.range_score(sig, 590, 605) == 1.0 and cs.range_score(sig, 290, 300) < 0.35
     assert cs.range_score(sig, 880, 890) > cs.range_score(sig, 100, 110)
     assert cs.is_donation("viewer", "Cheer500 молодец") and not cs.is_donation("viewer", "донатный стрим был?")

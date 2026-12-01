@@ -7,9 +7,9 @@ from app.settings import settings
 
 
 def test_normalize_seller_format_and_mask():
-    url = proxy_config.normalize_url("user1:p@ss:158.46.183.32:49155")
-    assert url == "http://user1:p%40ss@158.46.183.32:49155"
-    assert proxy_config.masked(url) == "http://•••@158.46.183.32:49155"
+    url = proxy_config.normalize_url("user1:p@ss:203.0.113.32:49155")
+    assert url == "http://user1:p%40ss@203.0.113.32:49155"
+    assert proxy_config.masked(url) == "http://•••@203.0.113.32:49155"
     assert proxy_config.normalize_url("socks5://u:p@h.example:1080").startswith("socks5://")
     for bad in ("просто текст", "ftp://h:1"):
         with pytest.raises(ValueError):
@@ -26,13 +26,13 @@ def test_saved_proxy_wins_over_env_and_is_secret(tmp_path, monkeypatch):
     monkeypatch.setattr(proxy_config, "_get_store", None)
     proxy_config.register(lambda: store)
     assert proxy_config.download_proxy() == "http://env:1@10.0.0.1:1"
-    st = proxy_config.save("u:p:158.46.183.32:49155", "2026-11-20", for_gemini=True)
+    st = proxy_config.save("u:p:203.0.113.32:49155", "2026-11-20", for_gemini=True)
     assert st["source"] == "service" and "u:p" not in str(st) and st["masked"].endswith("49155")
-    assert proxy_config.download_proxy() == "http://u:p@158.46.183.32:49155"
-    assert proxy_config.gemini_proxy() == "http://u:p@158.46.183.32:49155"
+    assert proxy_config.download_proxy() == "http://u:p@203.0.113.32:49155"
+    assert proxy_config.gemini_proxy() == "http://u:p@203.0.113.32:49155"
     # в базе — зашифровано
     raw = store.db.query_one("SELECT value_json, encrypted FROM app_settings WHERE key = ?", (proxy_config.KEY,))
-    assert raw["encrypted"] and "158.46" not in raw["value_json"]
+    assert raw["encrypted"] and "203.0.113" not in raw["value_json"]
     proxy_config.clear()
     assert proxy_config.download_proxy() == "http://env:1@10.0.0.1:1"
 
@@ -48,10 +48,10 @@ def _store(tmp_path):
 
 
 def test_mask_secrets_hides_proxy_credentials_anywhere_in_text():
-    text = "ERROR: Unable to connect to proxy http://user1:p@ss@158.46.183.32:49155 (socks5://a:b@h:1)"
+    text = "ERROR: Unable to connect to proxy http://user1:p@ss@203.0.113.32:49155 (socks5://a:b@h:1)"
     out = proxy_config.mask_secrets(text)
     assert "user1" not in out and "p@ss" not in out and ":b@" not in out
-    assert "http://•••@158.46.183.32:49155" in out and "socks5://•••@h:1" in out
+    assert "http://•••@203.0.113.32:49155" in out and "socks5://•••@h:1" in out
     assert proxy_config.mask_secrets("https://cdn.example/a.m3u8") == "https://cdn.example/a.m3u8"
     assert proxy_config.mask_secrets(None) == ""
 

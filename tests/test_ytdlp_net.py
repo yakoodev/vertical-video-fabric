@@ -30,7 +30,7 @@ ISP_CUT = ("[tls @ 0x5d34b50ab940] Error in the pull function.\n[tls @ 0x5d34b50
 ISP_STALL = ("[download] Got error: HTTPSConnectionPool(host='rr5---sn-5goeen7y.googlevideo.com', port=443): "
              "Read timed out. (read timeout=20.0). Retrying (1/3)...\nERROR: unable to download video data")
 PROXY_DOWN = ("ERROR: [youtube] x: Unable to download API page: ('Unable to connect to proxy', "
-              "NewConnectionError(\"HTTPSConnection(host='64.188.79.107', port=11090): Connection refused\"))")
+              "NewConnectionError(\"HTTPSConnection(host='198.51.100.107', port=11090): Connection refused\"))")
 
 
 def _done(args, code=0, out=""):

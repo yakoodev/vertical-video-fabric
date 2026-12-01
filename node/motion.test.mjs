@@ -2084,7 +2084,7 @@ test("scramble: перебор детерминирован, буквы из н�
 });
 
 test("входы слов focus/colorize/slot/letters: детерминированы, в начале пусто, после входа — как без анимации", () => {
-  const props = { text: "Сара Мура 2077", size: 100, color: "#ffd400", stroke: { color: "#000000", width: 6 }, highlight: { words: [1], color: "#3cff7a" } };
+  const props = { text: "Сара Лира 2077", size: 100, color: "#ffd400", stroke: { color: "#000000", width: 6 }, highlight: { words: [1], color: "#3cff7a" } };
   const plain = pixels([textLayer({ props })], 12);
   for (const type of E.WORD_ENTRANCES) {
     const l = textLayer({ props, in: { type, duration: 1 } });
@@ -2371,7 +2371,7 @@ const plateLayer = (over = {}) => ({
   y: 0.6,
   track: 4,
   ...over,
-  props: { platform: "twitch", handle: "sareamura", style: "glass", size: 74, align: "left", boxWidth: 520, ...(over.props || {}) },
+  props: { platform: "twitch", handle: "test_streamer", style: "glass", size: 74, align: "left", boxWidth: 520, ...(over.props || {}) },
 });
 
 test("плашка канала: рамка boxWidth, пилюля у левого края, значок цветом площадки, справа пусто", () => {
@@ -2486,7 +2486,7 @@ test("плашка канала: кадр компоновщика (рендер
   assert.ok(inked > 5000, `плашки не нарисованы (${inked})`);
   assert.ok(diff <= inked * 0.002, `расхождение рендера и превью: ${diff} из ${inked}`);
   // Шаблон «Плашка канала»: слой nameplate у края кадра, весь ролик.
-  const tpl = E.buildTemplate("channel-plate", { handle: "sareamura" }, 0);
+  const tpl = E.buildTemplate("channel-plate", { handle: "test_streamer" }, 0);
   assert.equal(tpl.layers[0].type, "nameplate");
   assert.equal(tpl.layers[0].props.align, "left");
   near(tpl.layers[0].x * 1080 - tpl.layers[0].props.boxWidth / 2, 24, 1e-6);
@@ -2509,7 +2509,7 @@ test("плашка канала: анимация — вход, блик, тик
   const { GlobalFonts } = await import("@napi-rs/canvas");
   GlobalFonts.registerFromPath(join(FONTS, "Montserrat-ExtraBold.ttf"), "Montserrat");
   E.invalidateTextCache();
-  const P = { handle: "sareamura" };
+  const P = { handle: "test_streamer" };
   // Ход входа: значок выпрыгивает раньше пилюли, ник — по буквам, к концу входа всё на месте.
   const m = (local, props = {}, dur = 20) => E.nameplateMotion({ ...P, ...props }, local, dur, 9);
   assert.equal(m(0).pop, 0);
@@ -2559,7 +2559,7 @@ test("плашка канала: анимация — вход, блик, тик
     const layers = [
       lay(anim, { props: { live: anim === "lively" } }),
       lay(anim, { id: "np2", x: 1 - (24 + 260) / 1080, y: 0.13, props: { platform: "youtube", handle: "shop", style: "solid", align: "right" } }),
-      lay(anim, { id: "np3", y: 0.3, props: { platform: "telegram", handle: "vtubika_store", outro: "collapse" }, end: 7.3 }),
+      lay(anim, { id: "np3", y: 0.3, props: { platform: "telegram", handle: "test_shop", outro: "collapse" }, end: 7.3 }),
     ];
     writeFileSync(join(tmp, `npa-${anim}.json`), JSON.stringify({ width: 1080, height: 1920, fps: 30, duration: 20, layers }));
     writeFileSync(join(tmp, "npa.assets.json"), "{}");

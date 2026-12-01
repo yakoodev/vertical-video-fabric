@@ -454,7 +454,7 @@ function BrandForm({ initial, id, onDone }: { initial: BrandInput; id: number | 
               className="input"
               value={b.cta.url_text}
               maxLength={60}
-              placeholder="vtubika.store"
+              placeholder="shop.example"
               onChange={(e) => set("cta", { ...b.cta, url_text: e.target.value })}
             />
           </label>

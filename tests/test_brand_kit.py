@@ -15,12 +15,12 @@ from test_api_pipeline import _require_ffmpeg
 from test_clip_spec import _setup
 
 BRAND = {
-    "name": "VTubika",
+    "name": "Test Brand",
     "font": "Montserrat",
     "colors": {"text": "#FFFFFF", "accent": "#ff6b2c", "plate": "#0b0d14"},
     "caption_style": {"style": "box", "stroke": {"color": "#0b0d14", "width": 8}},
     "hook_style": {"plate": True, "stroke": None},
-    "cta": {"text": "Каталог в профиле", "url_text": "vtubika.store", "duration_sec": 3},
+    "cta": {"text": "Каталог в профиле", "url_text": "shop.example", "duration_sec": 3},
     "backdrop": {"color": "#0b0d14", "color2": "#1a1f33"},
     "sfx_policy": "minimal",
 }
@@ -89,7 +89,7 @@ def test_merge_brand_keeps_untouched_nested_fields():
     base = normalize_brand(BRAND)
     merged = merge_brand(base, {"colors": {"accent": "#00ff00"}, "cta": {"text": "Скидка"}})
     assert merged["colors"] == {"text": "#ffffff", "accent": "#00ff00", "plate": "#0b0d14"}
-    assert merged["cta"] == {"text": "Скидка", "url_text": "vtubika.store", "duration_sec": 3.0}
+    assert merged["cta"] == {"text": "Скидка", "url_text": "shop.example", "duration_sec": 3.0}
 
 
 def test_cta_y_stays_clear_of_captions_and_subject():
@@ -137,7 +137,7 @@ def test_apply_brand_styles_clip_and_is_idempotent(tmp_path, monkeypatch):
     first = client.post(f"/api/clip-plans/{plan['id']}/apply-brand", json={"brand_id": brand["id"]})
     assert first.status_code == 200, first.text
     out = first.json()
-    assert out["ok"] and out["brand"]["name"] == "VTubika" and "check" in out
+    assert out["ok"] and out["brand"]["name"] == "Test Brand" and "check" in out
     render = store.get_clip_plan(plan["id"])["render_settings"]
     layers = {l["id"]: l for l in render["layers"]}
 
@@ -166,7 +166,7 @@ def test_apply_brand_styles_clip_and_is_idempotent(tmp_path, monkeypatch):
     # Призыв — последние 3 с, до конца клипа, над субтитрами, адрес — акцентом.
     cta = layers[CTA_ID]
     assert (cta["start"], cta["end"]) == (7.0, 10.0)
-    assert cta["props"]["text"] == "Каталог в профиле\nvtubika.store"
+    assert cta["props"]["text"] == "Каталог в профиле\nshop.example"
     assert cta["props"]["highlight"]["words"] == [3] and cta["props"]["highlight"]["color"] == "#ff6b2c"
     assert cta["props"]["bg"]["color"] == "#0b0d14"
     assert cta["y"] < 0.72 - 0.075 and cta["y"] > 0.1
@@ -185,7 +185,7 @@ def test_apply_brand_styles_clip_and_is_idempotent(tmp_path, monkeypatch):
     assert again["layers"] == render["layers"]
     assert [l["id"] for l in again["layers"]].count(CTA_ID) == 1
     _fresh, _changes, label = undo(store, plan["id"])
-    assert label == "бренд «VTubika»"
+    assert label == "бренд «Test Brand»"
 
 
 def test_apply_brand_adds_captions_and_keyed_plate(tmp_path, monkeypatch):
@@ -254,13 +254,13 @@ def test_brands_crud_api(tmp_path, monkeypatch):
     created = client.post("/api/brands", json=BRAND)
     assert created.status_code == 200, created.text
     brand = created.json()
-    assert brand["id"] and brand["colors"]["accent"] == "#ff6b2c" and brand["cta"]["url_text"] == "vtubika.store"
+    assert brand["id"] and brand["colors"]["accent"] == "#ff6b2c" and brand["cta"]["url_text"] == "shop.example"
 
-    assert [b["name"] for b in client.get("/api/brands").json()] == ["VTubika"]
-    patched = client.patch(f"/api/brands/{brand['id']}", json={"colors": {"accent": "#00ff00"}, "name": "VTubika 2"})
+    assert [b["name"] for b in client.get("/api/brands").json()] == ["Test Brand"]
+    patched = client.patch(f"/api/brands/{brand['id']}", json={"colors": {"accent": "#00ff00"}, "name": "Test Brand 2"})
     assert patched.status_code == 200
     assert patched.json()["colors"] == {"text": "#ffffff", "accent": "#00ff00", "plate": "#0b0d14"}
-    assert client.get(f"/api/brands/{brand['id']}").json()["name"] == "VTubika 2"
+    assert client.get(f"/api/brands/{brand['id']}").json()["name"] == "Test Brand 2"
 
     # Ссылки в пустоту и шрифт не из пака — понятная 400, бренд не меняется.
     assert client.patch(f"/api/brands/{brand['id']}", json={"logo_asset_id": 4242}).status_code == 400

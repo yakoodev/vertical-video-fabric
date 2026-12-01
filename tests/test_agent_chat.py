@@ -22,11 +22,11 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr("app.ai.editor_agent.client_factory", None)
     source = store.create_source("upload", settings.source_dir / "mura.mp4", original_filename="mura.mp4",
                                  duration_sec=3600, status="ready")
-    pid = P.create_project(store, "Мура", kind="stream_channel", source_ids=[source["id"]])["id"]
+    pid = P.create_project(store, "Лира", kind="stream_channel", source_ids=[source["id"]])["id"]
     return client, store, source, pid
 
 
-def _plan(store, source_id, title="Мура пугается"):
+def _plan(store, source_id, title="Лира пугается"):
     analysis = store.create_ai_analysis(source_id, "manual", status="succeeded")
     seg = store.create_ai_segment(analysis["id"], {"start_sec": 10, "end_sec": 25, "title": title})
     return store.create_clip_plan(source_id, analysis["id"], title, segment_ids=[seg["id"]])
@@ -76,14 +76,14 @@ def test_threads_api_and_general_chat(env):
     general = client.post("/api/chat/threads", json={}).json()
     assert general["project_id"] is None and general["title"] == "Новый чат"
     project_thread = client.post("/api/chat/threads", json={"project_id": pid}).json()
-    gemini = Scripted([[{"text": "Привет! Есть **проект** Мура."}]])
+    gemini = Scripted([[{"text": "Привет! Есть **проект** Лира."}]])
     C.send_to_thread(store, general["id"], "что у меня есть?", client=gemini)
     assert C.wait_thread(general["id"], 10)
     view = client.get(f"/api/chat/threads/{general['id']}").json()
     assert [m["role"] for m in view["messages"]] == ["user", "assistant"]
     assert view["messages"][-1]["text"].startswith("Привет!") and view["thread"]["title"] == "что у меня есть?"
     context = gemini.requests[0]["contents"][-1]["parts"][0]["text"]
-    assert "channel_projects" in context and "Мура" in context  # общий чат видит проекты и источники
+    assert "channel_projects" in context and "Лира" in context  # общий чат видит проекты и источники
     listed = client.get("/api/chat/threads").json()
     assert [t["id"] for t in listed["general"]] == [general["id"]]
     mura = next(p for p in listed["projects"] if p["id"] == pid)
@@ -302,7 +302,7 @@ def test_migrates_old_project_chat_table(tmp_path):
         role TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', steps_json TEXT NOT NULL DEFAULT '[]',
         status TEXT NOT NULL DEFAULT 'done', model TEXT NOT NULL DEFAULT '', origin TEXT NOT NULL DEFAULT 'ui',
         learned_json TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-    conn.execute("INSERT INTO projects (id, name) VALUES (5, 'Мура')")
+    conn.execute("INSERT INTO projects (id, name) VALUES (5, 'Лира')")
     conn.execute("INSERT INTO project_autopilot (project_id, chat_summary, chat_summary_upto) VALUES (5, 'старое', 1)")
     conn.execute("INSERT INTO project_chat_messages (project_id, role, text) VALUES (5, 'user', 'привет')")
     conn.execute("INSERT INTO project_chat_messages (project_id, role, text) VALUES (5, 'assistant', 'здравствуй')")

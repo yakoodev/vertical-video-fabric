@@ -43,7 +43,7 @@ def test_russian_planning_monologue_is_cut_before_report():
 def test_nameplate_set_before_hook_moves_after_it(tmp_path, monkeypatch):
     store, plan = _plan(tmp_path, monkeypatch)
     ctx = ToolContext(store=store, clip_plan_id=plan["id"])
-    out, ok = run_tool(ctx, "set_nameplate", {"platform": "twitch", "handle": "sareamura", "corner": "top-right"})
+    out, ok = run_tool(ctx, "set_nameplate", {"platform": "twitch", "handle": "test_streamer", "corner": "top-right"})
     assert ok, out
     out, ok = run_tool(ctx, "add_layers", {"layers": [
         {"type": "text", "start": 0, "end": 8.04, "y": 0.17, "props": {"text": "ТАРАКАН НА МОНИТОРЕ"}}]})

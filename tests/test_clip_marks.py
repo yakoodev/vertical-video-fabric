@@ -53,7 +53,7 @@ def test_migration_adds_columns_and_keeps_old_publications(tmp_path):
 def test_clip_publications_many_times_without_link_and_counts(tmp_path, monkeypatch):
     client, store = _client(tmp_path, monkeypatch)
     source = _source(store)
-    pid = P.create_project(store, "Мура", source_ids=[source["id"]])["id"]
+    pid = P.create_project(store, "Лира", source_ids=[source["id"]])["id"]
     plan = _plan(store, source["id"], "Мать года")
     other = _plan(store, source["id"], "Не выложен")
     render = store.list_clips_for_plan(plan["id"])[0]
@@ -63,17 +63,17 @@ def test_clip_publications_many_times_without_link_and_counts(tmp_path, monkeypa
 
     # Без ссылки: площадка, аккаунт, дата — сегодня, пометка. Чисел не тянем.
     r = client.post(f"/api/clip-plans/{plan['id']}/publications",
-                    json={"platform": "tiktok", "account": "@mura_clips", "notes": "с телефона", "fetch": True})
+                    json={"platform": "tiktok", "account": "@lira_clips", "notes": "с телефона", "fetch": True})
     assert r.status_code == 200, r.text
     first = r.json()
-    assert first["url"] == "" and first["platform"] == "tiktok" and first["account"] == "@mura_clips"
+    assert first["url"] == "" and first["platform"] == "tiktok" and first["account"] == "@lira_clips"
     assert first["published_at"] == date.today().isoformat() and first["project_id"] == pid
     assert "fetch" not in first and calls == []
     # Тот же клип туда же ещё раз — можно; и на YouTube по ссылке.
     assert client.post(f"/api/clip-plans/{plan['id']}/publications",
-                       json={"platform": "tiktok", "account": "@mura_clips", "published_at": "2026-11-01"}).status_code == 200
+                       json={"platform": "tiktok", "account": "@lira_clips", "published_at": "2026-11-01"}).status_code == 200
     yt = client.post(f"/api/clip-plans/{plan['id']}/publications",
-                     json={"url": YT, "account": "Мура Shorts", "clip_id": render["id"]}).json()
+                     json={"url": YT, "account": "Лира Shorts", "clip_id": render["id"]}).json()
     assert yt["platform"] == "youtube" and yt["clip_id"] == render["id"]
 
     # Проверки: площадка из списка, ссылка http(s), файл — версия этого клипа, ссылка не повторяется.
@@ -87,8 +87,8 @@ def test_clip_publications_many_times_without_link_and_counts(tmp_path, monkeypa
     card = _card(client, source["id"], plan["id"])
     assert card["published"] == 4
     assert {(p["kind"], p["platform"], p["account"]) for p in card["publications"]} == {
-        ("service", "youtube", next(iter(store.list_accounts()))["label"]), ("manual", "tiktok", "@mura_clips"),
-        ("manual", "youtube", "Мура Shorts")}
+        ("service", "youtube", next(iter(store.list_accounts()))["label"]), ("manual", "tiktok", "@lira_clips"),
+        ("manual", "youtube", "Лира Shorts")}
     assert card["publications"][0]["date"] >= card["publications"][-1]["date"]  # новые сверху
     assert _card(client, source["id"], other["id"])["published"] == 0
     # Файл: тот же счёт — ручные без файла относятся к последнему готовому файлу клипа.
@@ -102,7 +102,7 @@ def test_clip_publications_many_times_without_link_and_counts(tmp_path, monkeypa
     listed = client.get(f"/api/clip-plans/{plan['id']}/publications").json()
     assert [p["note"] for p in listed if p["kind"] == "manual" and p["id"] == first["id"]] == ["с телефона"]
     r = client.patch(f"/api/manual-publications/{first['id']}",
-                     json={"platform": "vk", "account": "vk.com/mura", "url": "https://vk.com/clip-1_2", "notes": ""})
+                     json={"platform": "vk", "account": "vk.com/lira", "url": "https://vk.com/clip-1_2", "notes": ""})
     assert r.status_code == 200 and r.json()["platform"] == "vk" and r.json()["url"].startswith("https://vk.com")
     assert client.patch(f"/api/manual-publications/{first['id']}", json={"platform": "?"}).status_code == 400
     assert client.delete(f"/api/manual-publications/{first['id']}").status_code == 200
@@ -122,7 +122,7 @@ def test_clip_publications_many_times_without_link_and_counts(tmp_path, monkeypa
 
     # MCP: агент видит, где клип выложен; отметить может и без ссылки.
     out, ok = run_tool(ToolContext(store=store), "add_manual_publication",
-                       {"clip": other["id"], "platform": "tiktok", "account": "@mura"})
+                       {"clip": other["id"], "platform": "tiktok", "account": "@lira"})
     assert ok and out["publication"]["url"] == "" and "fetch" not in out["publication"]
     clip, ok = run_tool(ToolContext(store=store, clip_plan_id=plan["id"]), "get_clip", {})
     assert ok and clip["owner"]["published"] == 3
@@ -132,8 +132,8 @@ def test_clip_publications_many_times_without_link_and_counts(tmp_path, monkeypa
 def test_clip_note_per_clip_group(tmp_path, monkeypatch):
     client, store = _client(tmp_path, monkeypatch)
     source = _source(store)
-    v1 = _plan(store, source["id"], "Мура v1")
-    v2 = _plan(store, source["id"], "Мура v2")
+    v1 = _plan(store, source["id"], "Лира v1")
+    v2 = _plan(store, source["id"], "Лира v2")
     lone = _plan(store, source["id"], "Отдельный")
 
     assert client.get(f"/api/clip-plans/{v1['id']}/note").json() == {"clip_id": v1["id"], "text": "",

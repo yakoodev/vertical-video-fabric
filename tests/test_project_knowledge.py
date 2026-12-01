@@ -60,11 +60,11 @@ def _no_network(monkeypatch):
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     client, store = _client(tmp_path, monkeypatch)
-    mura_src = store.create_source("upload", settings.source_dir / "mura.mp4", original_filename="Мура Minecraft.mp4",
+    mura_src = store.create_source("upload", settings.source_dir / "mura.mp4", original_filename="Лира Minecraft.mp4",
                                    duration_sec=3600, status="ready")
     apex_src = store.create_source("upload", settings.source_dir / "apex.mp4", original_filename="Апекс катка.mp4",
                                    duration_sec=600, status="ready")
-    mura = P.create_project(store, "Мура", kind="stream_channel", source_ids=[mura_src["id"]])["id"]
+    mura = P.create_project(store, "Лира", kind="stream_channel", source_ids=[mura_src["id"]])["id"]
     apex = P.create_project(store, "Apex", kind="other", source_ids=[apex_src["id"]])["id"]
     return client, store, mura, apex, mura_src, apex_src
 
@@ -78,7 +78,7 @@ def _plan(store, source_id, title="Момент"):
 def _seed_both(store, mura, apex):
     K.add_fact(store, mura, MINE)
     K.add_fact(store, apex, THEIRS)
-    P.update_brief(store, mura, {"people": [{"name": "Якудев", "who": "автор мода на чибиков"}]})
+    P.update_brief(store, mura, {"people": [{"name": "Вася", "who": "автор мода на чибиков"}]})
     P.update_brief(store, apex, {"people": [{"name": "Вражеский Рейф", "who": "из чужого проекта"}]})
     P.add_rule(store, "Не брать мемы с настоящими людьми", kind="dont", project_id=mura, quote="не бери")
     P.add_rule(store, "Показывать только победы в Апексе", kind="do", project_id=apex, quote="только победы")
@@ -101,7 +101,7 @@ def test_project_chat_prompt_has_what_agent_knows(env):
     thread = Chat.default_thread(store, mura)
     Chat.run_turn(store, thread, "кто такой Глеб?", client=gemini)
     text = _all_text(gemini.requests[0])
-    assert MINE in text and "Якудев" in text and "Не брать мемы" in text
+    assert MINE in text and "Вася" in text and "Не брать мемы" in text
     assert THEIRS not in text and "Вражеский Рейф" not in text and "только победы" not in text.lower()
 
 
@@ -125,14 +125,14 @@ def test_video_chat_knows_its_video_and_project(env):
     _client_, store, mura, apex, mura_src, _as = env
     _seed_both(store, mura, apex)
     ids = Q.add_questions(store, mura_src["id"], [_ask(question="Кто кричит на 10 минуте?", scope="stream")])["added"]
-    Q.answer_question(store, ids[0], None, "Это брат Муры")
+    Q.answer_question(store, ids[0], None, "Это брат Лиры")
     thread = Chat.video_thread(store, mura_src["id"])
     assert thread["source_id"] == mura_src["id"] and thread["project_id"] == mura
     gemini = Scripted()
     Chat.run_turn(store, thread, "найди ещё моменты", client=gemini)
     text = _all_text(gemini.requests[0])
-    assert f"source_id {mura_src['id']}" in text and "Мура Minecraft" in text
-    assert MINE in text and "Это брат Муры" in text
+    assert f"source_id {mura_src['id']}" in text and "Лира Minecraft" in text
+    assert MINE in text and "Это брат Лиры" in text
     assert THEIRS not in text
 
 
@@ -178,7 +178,7 @@ def test_clip_chat_prompt_has_project_knowledge(env):
     gemini = Scripted([[{"text": "Понял, ничего не меняю."}]])
     editor_agent.run_agent(store, plan["id"], "что тут?", client=gemini, model="m")
     text = _all_text(gemini.requests[0])
-    assert MINE in text and "Якудев" in text and THEIRS not in text
+    assert MINE in text and "Вася" in text and THEIRS not in text
     # Клип другого проекта получает свой лор, а не этот.
     other = Scripted([[{"text": "Понял."}]])
     editor_agent.run_agent(store, _plan(store, apex_src["id"])["id"], "что тут?", client=other, model="m")
@@ -216,7 +216,7 @@ def test_cutting_prompt_has_project_knowledge_but_stored_prompt_stays_clean(env,
     monkeypatch.setattr("app.ai.service.get_video_analyzer", lambda provider, store=None: FakeAnalyzer())
     analysis = VideoAnalysisService(store).run_analysis(mura_src["id"], provider="gemini", model="fake", prompt="Найди смешное")
     assert analysis["status"] == "succeeded"
-    assert MINE in seen["prompt"] and "Не брать мемы" in seen["prompt"] and "Якудев" in seen["prompt"]
+    assert MINE in seen["prompt"] and "Не брать мемы" in seen["prompt"] and "Вася" in seen["prompt"]
     assert THEIRS not in seen["prompt"]
     assert json.loads(analysis["request_json"])["prompt"] == "Найди смешное"
 
@@ -346,8 +346,8 @@ def test_agent_in_project_chat_records_facts_only_there(env):
     ("запомни: Глеб модер в дискорде", "Глеб модер в дискорде"),
     ("Запомни, что чибики это зрители", "чибики это зрители"),
     ("учти что Саня это alkotrash", "Саня это alkotrash"),
-    ("имей в виду: Мура стримит по средам", "Мура стримит по средам"),
-    ("Якудев автор мода, запомни", "Якудев автор мода"),
+    ("имей в виду: Лира стримит по средам", "Лира стримит по средам"),
+    ("Вася автор мода, запомни", "Вася автор мода"),
     ("Кстати, запомни это видео про Minecraft", "это видео про Minecraft"),
 ])
 def test_remember_phrases(message, fact):
@@ -400,9 +400,9 @@ def test_remember_in_clip_chat_goes_to_its_project(env):
 def test_clip_chat_remembers_even_when_it_cannot_answer(env):
     client, store, mura, _apex, mura_src, _as = env
     plan = _plan(store, mura_src["id"])
-    response = client.post(f"/api/clip-plans/{plan['id']}/agent", json={"message": "запомни: Глеб друг Муры"})
+    response = client.post(f"/api/clip-plans/{plan['id']}/agent", json={"message": "запомни: Глеб друг Лиры"})
     assert response.status_code == 400 and "Запомнил" in response.json()["detail"]
-    assert K.list_facts(store, mura)[0]["text"] == "Глеб друг Муры"
+    assert K.list_facts(store, mura)[0]["text"] == "Глеб друг Лиры"
 
 
 def test_answers_and_memes_show_up_and_reach_the_prompt(env):
@@ -418,7 +418,7 @@ def test_answers_and_memes_show_up_and_reach_the_prompt(env):
     Q.answer_question(store, ids[1], None, "чибики, которые уснули")
     Q.answer_question(store, ids[2], 0)
     Q.answer_question(store, ids[3], None, "сестра")
-    moment = Q.add_meme_choices(store, sid, [{"t_start": 2, "why": "Мура мать года", "options": [
+    moment = Q.add_meme_choices(store, sid, [{"t_start": 2, "why": "Лира мать года", "options": [
         {"catalog": "Two Buttons"}, {"catalog": "Two Buttons", "title": "Другой"}]}])["added"][0]["id"]
     option = Q.get_moment(store, moment)["options"][0]
     Q.choose_meme(store, moment, option["id"])
@@ -430,11 +430,11 @@ def test_answers_and_memes_show_up_and_reach_the_prompt(env):
     assert "Что за сервер? — Свой" in by_key["about"]["items"][0]["text"]
     # Ответы про канал не дублируются в «про отдельные видео».
     assert [i["title"] for i in by_key["videos"]["items"]] == ["Кто кричит в начале?"]
-    assert by_key["memes"]["items"][0]["text"] == "Мура мать года"
+    assert by_key["memes"]["items"][0]["text"] == "Лира мать года"
     assert view["waiting"]["questions"] == 0
 
     block = K.prompt_block(store, mura, sid)
-    assert "Глеб: Модер" in block and "чибики, которые уснули" in block and "сестра" in block and "Мура мать года" in block
+    assert "Глеб: Модер" in block and "чибики, которые уснули" in block and "сестра" in block and "Лира мать года" in block
     # Ответ про одно видео не идёт в работу над другими видео проекта.
     assert "сестра" not in K.prompt_block(store, mura)
     second = store.create_source("upload", settings.source_dir / "next.mp4", original_filename="Следующий стрим.mp4",
@@ -454,11 +454,11 @@ def _refs(view):
 
 def test_edit_and_delete_reach_the_prompt(env):
     client, store, mura, _apex, mura_src, _as = env
-    added = client.post(f"/api/projects/{mura}/knowledge", json={"text": "Мура стримит по средам"})
+    added = client.post(f"/api/projects/{mura}/knowledge", json={"text": "Лира стримит по средам"})
     assert added.status_code == 200 and added.json()["created"]
     fact_ref = f"fact:{added.json()['fact']['id']}"
-    edited = client.patch(f"/api/projects/{mura}/knowledge", json={"ref": fact_ref, "text": "Мура стримит по пятницам"})
-    assert edited.status_code == 200 and _refs(edited.json())[fact_ref]["text"] == "Мура стримит по пятницам"
+    edited = client.patch(f"/api/projects/{mura}/knowledge", json={"ref": fact_ref, "text": "Лира стримит по пятницам"})
+    assert edited.status_code == 200 and _refs(edited.json())[fact_ref]["text"] == "Лира стримит по пятницам"
     block = K.prompt_block(store, mura)
     assert "по пятницам" in block and "по средам" not in block
     removed = client.delete(f"/api/projects/{mura}/knowledge", params={"ref": fact_ref})
@@ -490,9 +490,9 @@ def test_correct_and_remove_owner_answer_everywhere(env):
         Q.answer_question(store, qid, 0)
     view = K.knowledge_view(store, mura)
     # Поправка: и в брифе, и в самом ответе (его читают list_stream_answers и «Вопросы»).
-    K.update_row(store, mura, "brief:people:Глеб", "Модер и лучший друг Муры")
-    assert Q.get_question(store, ids[0])["answer"] == "Модер и лучший друг Муры"
-    assert P.get_brief(store, mura)["brief"]["people"][0]["who"] == "Модер и лучший друг Муры"
+    K.update_row(store, mura, "brief:people:Глеб", "Модер и лучший друг Лиры")
+    assert Q.get_question(store, ids[0])["answer"] == "Модер и лучший друг Лиры"
+    assert P.get_brief(store, mura)["brief"]["people"][0]["who"] == "Модер и лучший друг Лиры"
     note = next(i for i in _refs(view).values() if i["ref"].startswith("brief:notes:"))
     K.update_row(store, mura, note["ref"], "Что за сервер? — Закрытый")
     assert P.get_brief(store, mura)["brief"]["notes"] == "Что за сервер? — Закрытый"
@@ -530,18 +530,18 @@ def test_withdrawn_channel_answer_leaves_the_brief(env):
 
 def test_edit_brief_rows_and_rules(env):
     client, store, mura, _apex, _ms, _as = env
-    P.update_brief(store, mura, {"summary": "Витубер Мура", "taboo": [{"topic": "Политика", "why": "владелец против"}],
-                                 "people": [{"name": "Якудев", "who": "автор", "traits": "пишет моды", "aliases": ["yakoodev"]}]})
+    P.update_brief(store, mura, {"summary": "Витубер Лира", "taboo": [{"topic": "Политика", "why": "владелец против"}],
+                                 "people": [{"name": "Вася", "who": "автор", "traits": "пишет моды", "aliases": ["vasya_dev"]}]})
     rule = P.add_rule(store, "Не брать чужие видео", kind="dont", project_id=mura, quote="не бери")["rule"]
     view = K.knowledge_view(store, mura)
-    assert _refs(view)["brief:people:Якудев"]["text"] == "автор. пишет моды"
-    assert _refs(view)["brief:people:Якудев"]["note"] == "ещё зовут: yakoodev"
-    K.update_row(store, mura, "brief:people:Якудев", "автор мода на чибиков", title="Якудев (yakoodev)")
+    assert _refs(view)["brief:people:Вася"]["text"] == "автор. пишет моды"
+    assert _refs(view)["brief:people:Вася"]["note"] == "ещё зовут: vasya_dev"
+    K.update_row(store, mura, "brief:people:Вася", "автор мода на чибиков", title="Вася (vasya_dev)")
     person = P.get_brief(store, mura)["brief"]["people"]
-    assert len(person) == 1 and person[0]["name"] == "Якудев (yakoodev)" and person[0]["who"] == "автор мода на чибиков"
-    assert person[0]["aliases"] == ["yakoodev"]
-    K.update_row(store, mura, "brief:summary", "Витубер Мура, Twitch sareamura")
-    assert P.get_brief(store, mura)["brief"]["summary"] == "Витубер Мура, Twitch sareamura"
+    assert len(person) == 1 and person[0]["name"] == "Вася (vasya_dev)" and person[0]["who"] == "автор мода на чибиков"
+    assert person[0]["aliases"] == ["vasya_dev"]
+    K.update_row(store, mura, "brief:summary", "Витубер Лира, Twitch test_streamer")
+    assert P.get_brief(store, mura)["brief"]["summary"] == "Витубер Лира, Twitch test_streamer"
     K.delete_row(store, mura, "brief:taboo:Политика")
     assert P.get_brief(store, mura)["brief"]["taboo"] == []
 
@@ -610,7 +610,7 @@ def test_video_thread_is_one_per_video_and_hidden_until_used(env):
     assert thread_id not in [t["id"] for t in project()["threads"]]
     Chat.add_thread_message(store, thread_id, "user", "привет")
     row = next(t for t in project()["threads"] if t["id"] == thread_id)
-    assert row["title"] == "Видео: Мура Minecraft" and row["source_id"] == mura_src["id"]
+    assert row["title"] == "Видео: Лира Minecraft" and row["source_id"] == mura_src["id"]
     view = client.get(f"/api/chat/threads/{thread_id}").json()
     assert view["video"]["id"] == mura_src["id"] and view["project"]["id"] == mura
     # Основная переписка проекта и Telegram не путаются с чатом видео.
@@ -620,11 +620,11 @@ def test_video_thread_is_one_per_video_and_hidden_until_used(env):
 def test_deleted_video_takes_its_chat_but_not_the_facts(env):
     _client_, store, mura, _apex, mura_src, _as = env
     thread = Chat.video_thread(store, mura_src["id"])
-    Chat.run_turn(store, thread, "запомни: Глеб друг Муры", client=Scripted())
+    Chat.run_turn(store, thread, "запомни: Глеб друг Лиры", client=Scripted())
     store.delete_source(mura_src["id"])
     with pytest.raises(KeyError):
         Chat.get_thread(store, thread["id"])
-    assert [f["text"] for f in K.list_facts(store, mura)] == ["Глеб друг Муры"]
+    assert [f["text"] for f in K.list_facts(store, mura)] == ["Глеб друг Лиры"]
     assert K.list_facts(store, mura)[0]["source_id"] is None
     assert K.knowledge_view(store, mura)["groups"][0]["items"][0]["origin"] == "из чата проекта"
 

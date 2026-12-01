@@ -93,7 +93,7 @@
    "lines": [
     "Старт 1 ноября, 19:00 МСК"
    ],
-   "cta": "t.me/Collabikabot"
+   "cta": "t.me/demo_app_bot"
   },
   "background": {
    "kind": "aurora",
@@ -2649,7 +2649,7 @@
     "behind": false,
     "followCamera": false,
     "props": {
-     "text": "t.me/Collabikabot",
+     "text": "t.me/demo_app_bot",
      "font": "Nunito",
      "weight": 800,
      "size": 72.0,

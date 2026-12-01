@@ -31,7 +31,7 @@ def _insert(store, sql: str, params: tuple) -> int:
 
 def _seed(store) -> dict:
     db = store.db
-    project = _insert(store, "INSERT INTO projects (name, kind) VALUES (?, ?)", ("Мура", "series"))
+    project = _insert(store, "INSERT INTO projects (name, kind) VALUES (?, ?)", ("Лира", "series"))
     _insert(store, "INSERT INTO projects (name, kind) VALUES (?, ?)", ("Тихий", "other"))
     source = _insert(store, "INSERT INTO sources (status, source_type, local_path, project_id) VALUES (?, ?, ?, ?)",
                      ("ready", "upload", "/nope.mp4", project))
@@ -46,7 +46,7 @@ def _seed(store) -> dict:
     _insert(store, "INSERT INTO clips (source_id, clip_plan_id, status, title, id) VALUES (?, ?, ?, ?, ?)",
             (source, plan, "succeeded", "Новый", ok_clip + 101))
     account = _insert(store, "INSERT INTO accounts (platform, label, encrypted_cookies) VALUES (?, ?, ?)",
-                      ("tiktok", "yakoodev", "x"))
+                      ("tiktok", "test_creator", "x"))
 
     def job(status: str, scheduled: str | None, title: str, error: str = "") -> int:
         jid = _insert(store, "INSERT INTO jobs (clip_id, status, title, scheduled_at, source_filename, source_path, "
@@ -112,7 +112,7 @@ def test_blocks_count_real_rows(env):
 
     waiting = data["waiting"]
     assert waiting["feed"] == {"ready_unposted": 2, "review": 1}
-    assert waiting["approvals"]["count"] == 1 and waiting["approvals"]["first"][0]["project_name"] == "Мура"
+    assert waiting["approvals"]["count"] == 1 and waiting["approvals"]["first"][0]["project_name"] == "Лира"
     failed = {(i["kind"], i["id"]) for i in waiting["failed"]["items"]}
     assert ("clip", ids["lone"]) in failed and ("job", ids["failed_job"]) in failed
     assert all(i["label"] != "Старый" for i in waiting["failed"]["items"])  # переделан — не висит
@@ -124,15 +124,15 @@ def test_blocks_count_real_rows(env):
 
     upcoming = data["upcoming"]
     assert [i["job_id"] for i in upcoming["items"]] == [ids["sooner"], ids["later"]]
-    assert upcoming["items"][0]["targets"] == [{"platform": "tiktok", "account": "yakoodev"}]
-    assert upcoming["items"][0]["project_name"] == "Мура" and upcoming["total"] == 2
+    assert upcoming["items"][0]["targets"] == [{"platform": "tiktok", "account": "test_creator"}]
+    assert upcoming["items"][0]["project_name"] == "Лира" and upcoming["total"] == 2
 
     top = data["top_week"]
     assert [i["views"] for i in top["items"]] == [1234]  # 20-дневный пост в неделю не попал
-    assert top["items"][0]["to"] == f"/clips/{ids['plan']}" and top["items"][0]["account"] == "yakoodev"
+    assert top["items"][0]["to"] == f"/clips/{ids['plan']}" and top["items"][0]["account"] == "test_creator"
 
     projects = data["projects"]["items"]
-    assert projects[0]["name"] == "Мура" and projects[0]["next"]["job_id"] == ids["sooner"]
+    assert projects[0]["name"] == "Лира" and projects[0]["next"]["job_id"] == ids["sooner"]
     assert projects[0]["approvals"] == 1 and projects[0]["last_activity_at"]
     assert projects[1]["name"] == "Тихий" and projects[1]["next"] is None
 

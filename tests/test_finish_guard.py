@@ -12,7 +12,7 @@ from test_agent_loop import EchoPolicy, Scripted, _call, _contents
 from test_api_pipeline import _require_ffmpeg
 from test_clip_spec import _setup
 
-RC1 = ("Задание 1. Сделай рекламный ролик для TikTok про магазин vtubika.store. Вертикальный, 30–60 секунд, с озвучкой. "
+RC1 = ("Задание 1. Сделай рекламный ролик для TikTok про магазин shop.example. Вертикальный, 30–60 секунд, с озвучкой. "
        "Работай в проекте 9. Результат — отрендеренный клип в сервисе. Ничего не публикуй.")
 
 

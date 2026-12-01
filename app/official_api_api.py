@@ -47,7 +47,7 @@ class TikTokKeys(BaseModel):
 
 
 class PublicUrl(BaseModel):
-    public_url: str = Field(default="", description="Service address as the owner opens it, e.g. https://video.d.yakoo.dev")
+    public_url: str = Field(default="", description="Service address as the owner opens it, e.g. https://your-domain.example")
 
 
 class OfficialAccountCreate(BaseModel):

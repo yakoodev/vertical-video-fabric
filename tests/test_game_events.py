@@ -116,7 +116,7 @@ def test_state_fires_once_on_entry_and_ignores_flicker():
 ORANGE = tuple(int(c) for c in cv2.cvtColor(np.uint8([[[21, 170, 230]]]), cv2.COLOR_HSV2BGR)[0, 0])
 
 
-def _feed_frame(row: int = 0, knock: bool = False, owner: str = "yakoodev", seed: int = 0) -> np.ndarray:
+def _feed_frame(row: int = 0, knock: bool = False, owner: str = "player_x", seed: int = 0) -> np.ndarray:
     rng = np.random.default_rng(seed)
     img = np.full((HUD.H, HUD.W, 3), 120, np.uint8) + rng.integers(0, 20, (HUD.H, HUD.W, 1), dtype=np.uint8)
     yc = int(round(HUD.FEED_ROW0 + row * HUD.FEED_ROW_STEP))
@@ -141,7 +141,7 @@ def test_feed_row_with_player_on_the_left_kill_vs_knock():
     assert len(rows) == 1 and rows[0]["knock"]
     # ник игрока справа (он жертва) или нет плашки ленты у правого края — не строка убийцы
     victim = np.full((HUD.H, HUD.W, 3), 40, np.uint8)
-    cv2.putText(victim, "yakoodev", (HUD.FEED_RIGHT - 90, 230), cv2.FONT_HERSHEY_SIMPLEX, 0.65, ORANGE, 2)
+    cv2.putText(victim, "player_x", (HUD.FEED_RIGHT - 90, 230), cv2.FONT_HERSHEY_SIMPLEX, 0.65, ORANGE, 2)
     assert HUD.feed_rows(victim) == []
     blob = np.full((HUD.H, HUD.W, 3), 40, np.uint8)
     cv2.rectangle(blob, (1300, 214), (1500, 234), ORANGE, -1)  # жёлтая стена, а не буквы

@@ -60,7 +60,7 @@ def test_card_over_avatar_face_and_hook_warns_with_a_spot(tmp_path, monkeypatch)
 
     store, plan, ctx = _avatar_clip(tmp_path, monkeypatch)
     asset = _card(tmp_path, store)
-    # Как у клипа 895: вертикальная карточка 500 px шириной, y 0.40 — на лице Муры и на «МОНИТОРЕ» хука.
+    # Как у клипа 895: вертикальная карточка 500 px шириной, y 0.40 — на лице Лиры и на «МОНИТОРЕ» хука.
     card = {"id": "dorm", "type": "image", "start": 2.09, "end": 4.59, "x": 0.5, "y": 0.4,
             "props": {"asset_id": str(asset["id"]), "w": 500}}
     out, ok = run_tool(ctx, "add_layers", {"layers": [card]})
