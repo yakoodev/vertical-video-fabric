@@ -46,6 +46,11 @@ def api(tmp_path, monkeypatch, fake):
 # --------------------------------------------------------------------------- #
 
 
+@pytest.fixture(autouse=True)
+def _public_url_env(monkeypatch):
+    monkeypatch.setenv("VVF_PUBLIC_URL", "https://vvf.example")
+
+
 def test_client_json_desktop_and_web_are_parsed():
     assert YP.parse_client_json(DESKTOP_JSON) == {"client_id": CLIENT_ID, "client_secret": CLIENT_SECRET,
                                                   "client_type": "desktop"}
@@ -107,7 +112,7 @@ def test_pasted_address_variants():
     assert YP.parse_pasted("  state=S&code=C  ")["state"] == "S"
     assert YP.parse_pasted("http://localhost:8765/?error=access_denied&state=S")["error"] == "access_denied"
     with pytest.raises(O.OfficialApiError, match="127.0.0.1"):
-        YP.parse_pasted("https://video.d.yakoo.dev/api/oauth/youtube/callback?code=C&state=S")
+        YP.parse_pasted("https://vvf.example/api/oauth/youtube/callback?code=C&state=S")
     with pytest.raises(O.OfficialApiError, match="нет кода"):
         YP.parse_pasted("http://127.0.0.1:8765/")
     with pytest.raises(O.OfficialApiError, match="целиком"):

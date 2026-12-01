@@ -1,7 +1,7 @@
 // Чистые функции расширения: без chrome.* и без сети — их проверяет node --test (lib.test.js).
 // Что нужно сервису, повторяет app/cookies.py (required_cookie_status) и провайдеры площадок.
 
-export const DEFAULT_SERVICE_URL = "https://video.d.yakoo.dev";
+export const DEFAULT_SERVICE_URL = "";
 
 export const PLATFORMS = {
   tiktok: {
@@ -119,6 +119,7 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 /** Адрес сервиса из настроек → origin. https обязателен, http — только для своего компьютера. */
 export function normalizeServiceUrl(input) {
   const text = String(input || "").trim() || DEFAULT_SERVICE_URL;
+  if (!text) throw new Error("укажите адрес сервиса в настройках расширения");
   let url;
   try {
     url = new URL(/^[a-z]+:\/\//i.test(text) ? text : `https://${text}`);

@@ -104,14 +104,14 @@ test("аккаунты площадки по алфавиту", () => {
 });
 
 test("адрес сервиса и разрешение на него", () => {
-  assert.equal(normalizeServiceUrl(""), "https://video.d.yakoo.dev");
-  assert.equal(normalizeServiceUrl("video.d.yakoo.dev/projects"), "https://video.d.yakoo.dev");
+  assert.throws(() => normalizeServiceUrl(""), /адрес сервиса/);
+  assert.equal(normalizeServiceUrl("vvf.example/projects"), "https://vvf.example");
   assert.equal(normalizeServiceUrl("http://localhost:8088/"), "http://localhost:8088");
   assert.equal(normalizeServiceUrl("http://127.0.0.1:8088"), "http://127.0.0.1:8088");
-  assert.throws(() => normalizeServiceUrl("http://video.d.yakoo.dev"), /https/);
+  assert.throws(() => normalizeServiceUrl("http://vvf.example"), /https/);
   assert.throws(() => normalizeServiceUrl("ftp://x"), /https/);
   assert.equal(servicePermissionPattern("http://localhost:8088"), "http://localhost/*");
-  assert.equal(servicePermissionPattern("https://video.d.yakoo.dev"), "https://video.d.yakoo.dev/*");
+  assert.equal(servicePermissionPattern("https://vvf.example"), "https://vvf.example/*");
 });
 
 test("ответ сервиса — понятной строкой", () => {

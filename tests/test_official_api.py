@@ -64,6 +64,11 @@ def fake(monkeypatch):
     return http
 
 
+@pytest.fixture(autouse=True)
+def _public_url_env(monkeypatch):
+    monkeypatch.setenv("VVF_PUBLIC_URL", "https://vvf.example")
+
+
 def _store(tmp_path, monkeypatch) -> AppStore:
     monkeypatch.setattr(settings, "upload_dir", tmp_path / "uploads")
     monkeypatch.setattr(settings, "runtime_dir", tmp_path / "runtime")
@@ -94,14 +99,14 @@ def test_keys_are_stored_encrypted_and_never_returned(tmp_path, monkeypatch):
     # Пустое поле — прежнее значение остаётся.
     O.save_config(store, "youtube", {"client_id": "", "client_secret": ""})
     assert O.client_credentials(store, "youtube") == (CLIENT_ID, CLIENT_SECRET)
-    assert status["redirect_uri"] == "https://video.d.yakoo.dev/api/oauth/youtube/callback"
+    assert status["redirect_uri"] == "https://vvf.example/api/oauth/youtube/callback"
 
 
 def test_redirect_uri_uses_request_host_only_for_local_runs(tmp_path, monkeypatch):
     store = _store(tmp_path, monkeypatch)
     assert O.redirect_uri_for(store, "tiktok", "http://localhost:8000") == "http://localhost:8000/api/oauth/tiktok/callback"
     assert O.redirect_uri_for(store, "youtube", "http://vvf-app:8000") == \
-        "https://video.d.yakoo.dev/api/oauth/youtube/callback"
+        "https://vvf.example/api/oauth/youtube/callback"
     status = O.config_status(store, "tiktok", "http://localhost:8000")
     assert status["redirect_uri_local"] == "http://localhost:8000/api/oauth/tiktok/callback"
     assert status["terms_url"].endswith("/legal/terms") and status["privacy_url"].endswith("/legal/privacy")

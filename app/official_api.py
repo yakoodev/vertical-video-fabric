@@ -20,6 +20,7 @@ import base64
 import hashlib
 import json
 import logging
+import os
 import secrets
 import threading
 import time
@@ -38,7 +39,8 @@ METHOD_LABELS = {"cookies": "cookie (как раньше)", "api": "YouTube Data
 
 CONFIG_KEYS = {"youtube": "official_api_youtube", "tiktok": "official_api_tiktok"}
 PUBLIC_URL_KEY = "official_api_public_url"
-DEFAULT_PUBLIC_URL = "https://video.d.yakoo.dev"
+# Публичный адрес по умолчанию: поле «Адрес сервиса» в настройках, иначе VVF_PUBLIC_URL; пусто — адрес запроса.
+PUBLIC_URL_ENV = "VVF_PUBLIC_URL"
 CALLBACK_PATHS = {"youtube": "/api/oauth/youtube/callback", "tiktok": "/api/oauth/tiktok/callback"}
 STATE_COOKIE = "vvf_oauth_state"
 OAUTH_STATE_TTL = timedelta(minutes=20)
@@ -181,7 +183,7 @@ def public_url(store: Any) -> str:
         value = str(store.get_app_setting_value(PUBLIC_URL_KEY, "") or "").strip().rstrip("/")
     except Exception:  # noqa: BLE001
         value = ""
-    return value or DEFAULT_PUBLIC_URL
+    return value or os.getenv(PUBLIC_URL_ENV, "").strip().rstrip("/")
 
 
 def save_public_url(store: Any, value: str) -> str:
@@ -210,7 +212,7 @@ def is_local_base(base: str) -> bool:
 def redirect_uri_for(store: Any, platform: str, request_base: str = "") -> str:
     """Локальный запуск (localhost) — адрес запроса; иначе публичный адрес сервиса (за прокси владельца
     сервис сам себя видит под внутренним именем)."""
-    base = request_base if request_base and is_local_base(request_base) else public_url(store)
+    base = request_base if request_base and is_local_base(request_base) else (public_url(store) or request_base)
     return base.rstrip("/") + CALLBACK_PATHS[platform]
 
 
