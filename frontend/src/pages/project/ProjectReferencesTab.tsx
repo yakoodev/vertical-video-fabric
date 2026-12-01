@@ -127,6 +127,9 @@ function Facts({ refItem }: { refItem: Reference }) {
   } else if (m && !m.silent && (a.kind === "video" || a.kind === "audio")) {
     facts.push({ k: "ритм", v: "не явный", hint: "речь или музыка без чёткого бита" });
   }
+  const cam = a.camera;
+  if (a.kind === "video" && cam && cam.moving_share != null)
+    facts.push({ k: "камера в движении", v: pct(cam.moving_share), hint: cam.summary });
   if (a.hits?.count) facts.push({ k: "ударов звука", v: num(a.hits.count), hint: `${num(a.hits.on_beat)} из них в долю` });
   if (a.flashes) facts.push({ k: "вспышек", v: num(a.flashes) });
   if (m?.drops?.length) facts.push({ k: "взлётов музыки", v: num(m.drops.length), hint: m.drops.map((t) => `${num(t, 1)} с`).join(", ") });
@@ -144,6 +147,26 @@ function Facts({ refItem }: { refItem: Reference }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/* ---------- Камера по планам ---------- */
+
+function CameraShots({ camera }: { camera: NonNullable<Reference["analysis"]>["camera"] }) {
+  if (!camera?.shots.length) return null;
+  return (
+    <details className="ref-camera">
+      <summary>Камера по планам{camera.summary ? ` · ${camera.summary}` : ""}</summary>
+      <ol>
+        {camera.shots.map((s) => (
+          <li key={s.n} className={s.move && s.move !== "static" ? "is-moving" : undefined}>
+            <span className="mono">{num(s.start, 1)} с</span> · {s.label}
+            {s.move && s.move !== "static" && s.speed_label ? `, ${s.speed_label}` : ""}
+            <small> · план {num(s.len, 1)} с</small>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 
@@ -311,6 +334,7 @@ function RefCard({ refItem, quick, onDelete }: { refItem: Reference; quick: stri
             <CurveChart curve={a.pace} kind="pace" duration={a.duration} />
           ) : null}
           {a.kind === "audio" && a.energy?.values.length ? <CurveChart curve={a.energy} kind="energy" duration={a.duration} /> : null}
+          {a.kind === "video" && a.camera?.shots?.length ? <CameraShots camera={a.camera} /> : null}
           {a.palette?.length ? <Palette colors={a.palette} /> : null}
           {refItem.kind === "audio" && refItem.urls.file ? (
             <audio className="ref-audio" src={refItem.urls.file} controls preload="none" />

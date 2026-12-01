@@ -107,11 +107,45 @@ def h_feed_add_version(ctx: ToolContext, args: dict) -> dict:
     if not isinstance(variants, list):
         raise ToolError("variants — список {label, render_clip_id | clip_plan_id | path | host_path}")
     variants = [_variant_spec(ctx.store, v) for v in variants]
+    forced, unseen_files = _seen_gate(ctx, args, variants)
     version = _call(FEED.add_version, ctx.store, work_id, note=str(args.get("note") or ""), variants=variants,
                     label=str(args.get("label") or ""), status=args.get("status") or "review", made_by="agent")
-    return {"ok": True, **_brief_version(version), "feed": f"{_FEED_URL}?work={work_id}",
-            "hint": ("превью 720p собирается фоном (preview: queued → ready). Владельцу — одна ссылка на ленту, не "
-                     "файлы в Telegram. Большой файл без клипа — загрузка PUT /api/feed/versions/{id}/variants/upload")}
+    out = {"ok": True, **_brief_version(version), "feed": f"{_FEED_URL}?work={work_id}",
+           "hint": ("превью 720p собирается фоном (preview: queued → ready). Владельцу — одна ссылка на ленту, не "
+                    "файлы в Telegram. Большой файл без клипа — загрузка PUT /api/feed/versions/{id}/variants/upload")}
+    if forced:
+        out["forced"] = f"сдано без просмотра рендера {', '.join(f'#{r}' for r in forced)} (force) — записано"
+    if unseen_files:
+        out["not_checked"] = (f"{unseen_files} вариант(а) файлом, не рендером сервиса: смотрел ли ты их, сервис не "
+                              "знает — посмотри перед тем, как звать владельца")
+    return out
+
+
+def _seen_gate(ctx: ToolContext, args: dict, variants: list) -> tuple[list[int], int]:
+    """«Сначала посмотри рендер» (app/render_views.py): каждый вариант-рендер должен быть открыт глазами (лист, кадры,
+    check_render, критик). ``force`` — обход по команде владельца, пишется в журнал. → (обойдённые, вариантов-файлов)."""
+    from app import render_views as RV
+
+    renders = []
+    files = 0
+    for v in variants:
+        if isinstance(v, dict) and v.get("clip_id") not in (None, ""):
+            renders.append(int(v["clip_id"]))
+        elif isinstance(v, dict) and (v.get("path") or v.get("host_path")):
+            files += 1
+    unseen = [r for r in dict.fromkeys(renders) if RV.refusal(r) is not None]
+    if not unseen:
+        return [], files
+    if args.get("force") is True:
+        RV.log_forced(unseen, args.get("work_id"), str(args.get("force_reason") or ""))
+        return unseen, files
+    plan = None
+    try:
+        plan = ctx.store.get_clip(unseen[0]).get("clip_plan_id")
+    except Exception:  # noqa: BLE001 - номер клипа в тексте — подсказка
+        plan = None
+    raise ToolError(RV.refusal(unseen[0], plan) + (f" (не смотрели и {len(unseen) - 1} других)" if len(unseen) > 1
+                                                   else ""))
 
 
 def h_feed_set_status(ctx: ToolContext, args: dict) -> dict:
@@ -186,14 +220,19 @@ def tools() -> list[Tool]:
             "{label, host_path} (файл, положенный в D:\\vvf-data\\runtime\\feed_import — переносится в ленту); "
             "clip_id варианта — старое имя render_clip_id (id рендера, НЕ клипа). "
             "Сдаётся то, что посмотрел глазами (contact_sheet) и прогнал lint_clip; с музыкой, «без музыки» — "
-            "отдельным вариантом. "
+            "отдельным вариантом. Рендер, который ты не открыл (contact_sheet / view_frame / check_render / "
+            "critique_render на ЭТОТ рендер), сервис не примет; force=true — сдать без просмотра только по прямой "
+            "команде владельца (записывается, force_reason — его слова). "
             "label — «9:16», «16:9», «TikTok часть 1/4», «без музыки». Номер версии ставится сам; label версии — "
             "своя подпись («v4.1»). status по умолчанию review (на проверке). Лёгкое превью 720p и кадр соберутся "
             "фоном. Плохой вариант — отказ всей версии. / Add a version with its variant files.",
             _obj({"work_id": {"type": "integer"}, "note": {"type": "string"},
                   "label": {"type": "string", "description": "подпись версии, например v4.1"},
                   "status": {"type": "string", "enum": list(FEED.STATUSES)},
-                  "variants": {"type": "array", "items": _VARIANT_SCHEMA}},
+                  "variants": {"type": "array", "items": _VARIANT_SCHEMA},
+                  "force": {"type": "boolean", "description": "сдать рендер, который не открывал, — только по "
+                                                              "команде владельца (пишется в журнал)"},
+                  "force_reason": {"type": "string", "description": "слова владельца, почему без просмотра"}},
                  ["work_id", "variants"]),
             h_feed_add_version, mutating=True, scope="global", cost=("cpu",),
             label=lambda a: f"Добавляю версию в ленту (работа {a.get('work_id')})",

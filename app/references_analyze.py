@@ -3,7 +3,8 @@
 * **Видео** — склейки (смена плана по гистограмме цвета, вспышки не считаются склейкой; ``tools/amv/shots``),
   склеек в минуту и кривая темпа по окнам, сетка долей и BPM музыки (``tools/amv/audio.analyze_song``, numpy), сколько
   склеек попало в долю против случайного, громкие удары (резкие атаки звука), вспышки, удары зумом, тряска
-  (``tools/amv/refscan.ref_stats`` — тот же разбор, что у AMV-референсов), длительность и пропорции, палитра,
+  (``tools/amv/refscan.ref_stats`` — тот же разбор, что у AMV-референсов), движение камеры по каждому плану (наезд,
+  отъезд, панорама, тряска — оптический поток, ``app/references_camera.py``), длительность и пропорции, палитра,
   ключевые кадры (по кадру на план) и лист кадров. Распознавания текста в образе нет: надписи агент читает глазами по
   ключевым кадрам (``reference_get`` отдаёт картинку).
 * **Картинка** — размер, пропорции, палитра (k-means по уменьшенной копии), кадр-превью.
@@ -172,6 +173,13 @@ def summary_text(a: dict) -> str:
         parts.append("ритм не явный")
     if a.get("hits", {}).get("count"):
         parts.append(f"ударов звука {a['hits']['count']}")
+    camera = a.get("camera") or {}
+    if kind == "video" and camera.get("moving_share") is not None:
+        top = next((k for k in camera.get("share") or {} if k != "static"), None)
+        from app.references_camera import MOVE_LABELS
+
+        parts.append(f"камера в движении {camera['moving_share'] * 100:.0f} %"
+                     + (f" (чаще {MOVE_LABELS.get(top, top)})" if top else ""))
     if kind == "video" and (a.get("flashes") or 0) >= 2:
         parts.append(f"вспышек {a['flashes']}")
     return ", ".join(parts)
@@ -373,6 +381,12 @@ def analyze_video(path: Path, folder: Path) -> dict:
         a["energy"] = energy_curve(song.get("rms_db") or [], 10 * _amv("audio").HOP_S)
     elif music:
         a["music"] = music
+    try:
+        from app.references_camera import shot_moves
+
+        a["camera"] = shot_moves(path, cut_times, window, fps=src_fps)
+    except Exception as exc:  # noqa: BLE001 - камера — бонус, остальной разбор в силе
+        a["camera"] = {"error": str(exc)[:200], "shots": [], "share": {}, "moving_share": None}
     marks, frames = _keyframes(path, folder, cut_times, window, vertical)
     a["keyframes"] = marks
     a["sheet"] = contact_sheet(frames, folder / "sheet.jpg", vertical)

@@ -527,6 +527,8 @@ CORE_TOOLS: frozenset[str] = frozenset({
     "find_noises", "get_playbook", "list_modules", "lint_clip", "describe_tool",
     # проверка готового файла ✗/!/✓ и круги независимого проверяющего (app/clip_qc_tools.py)
     "check_render", "gauntlet_log",
+    # клип против референса цифрами, лист «референс и наш», кадры «до | после» правки (app/reference_compare_tools.py)
+    "compare_to_reference", "reference_compare_sheet", "fix_proof",
     # рендер клипа заданием (app/render_tools.py): без него нечего сдавать
     "render_clip", "render_status",
     # «Лента» готовых работ (app/feed_tools.py): сдать версию, вердикт владельца, отметка «выложено»

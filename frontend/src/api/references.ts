@@ -10,6 +10,27 @@ export interface Curve {
   values: number[];
 }
 
+export interface ReferenceCameraShot {
+  n: number;
+  start: number;
+  len: number;
+  /** static | push_in | pull_out | pan_left | pan_right | tilt_up | tilt_down | roll | shake; null — не судили. */
+  move: string | null;
+  /** «наезд», «панорама вправо»… */
+  label: string;
+  /** «медленно» / «средне» / «быстро» / «стоит». */
+  speed_label: string;
+}
+
+export interface ReferenceCamera {
+  shots: ReferenceCameraShot[];
+  /** Доля планов по движению. */
+  share: Record<string, number>;
+  moving_share: number | null;
+  summary?: string;
+  error?: string;
+}
+
 export interface ReferenceAnalysis {
   kind?: ReferenceKind;
   summary?: string;
@@ -42,6 +63,8 @@ export interface ReferenceAnalysis {
   energy?: Curve;
   flashes?: number;
   shake_share?: number | null;
+  /** Движение камеры по каждому плану (app/references_camera.py): наезд, отъезд, панорама, тряска, стоит. */
+  camera?: ReferenceCamera;
   palette?: { hex: string; share: number }[];
   brightness?: number;
   keyframes?: { n: number; t: number; shot_len: number; file: string }[];

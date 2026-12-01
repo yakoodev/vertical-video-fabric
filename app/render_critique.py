@@ -435,7 +435,8 @@ def report_lines(report: dict) -> list[str]:
     if not report.get("issues"):
         lines.append("Замечаний нет.")
     for p in report.get("previous") or []:
-        lines.append(f"Прошлое {p['id']} ({p['was'][:60]}): {p['status']}" + (f" — {p['note']}" if p.get("note") else ""))
+        lines.append(f"Прошлое {p['id']} ({p['was'][:60]}): {p['status']}" + (f" — {p['note']}" if p.get("note") else "")
+                     + (f" · кадры до/после: {p['proof']['url']}" if (p.get("proof") or {}).get("url") else ""))
     if report.get("keep"):
         lines.append("Не трогать: " + "; ".join(report["keep"]))
     return lines
@@ -485,6 +486,11 @@ def critique(store: Any, target: dict, brief: str = "", previous: Any = None, fr
         except ValueError as exc:
             raise CritiqueError("критик ответил не JSON") from exc
         report = clean_report(raw, prev_items, one_defect=one_defect)
+        if prev_entry and report.get("previous"):  # доказательство правки: кадры «до | после» (app/fix_proof.py)
+            from app.fix_proof import critique_proofs
+
+            critique_proofs(report["previous"], prev_items, prev_entry.get("file"), target["path"],
+                            f"critique_{target['key']}_{run_id}")
     finally:
         proxy.unlink(missing_ok=True)
     cost = _cost(store, f"critique:{run_id}")

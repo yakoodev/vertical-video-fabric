@@ -1773,8 +1773,8 @@
 {
 "name": "check_render",
 "title": "Проверяю готовый файл",
-"description": "4db09e9c6945c478",
-"parameters": "744948fad29aec3b",
+"description": "68ab463496fd2e3e",
+"parameters": "f8c85d8fec32484e",
 "mutating": false,
 "scope": "clip",
 "module": null,
@@ -1787,13 +1787,55 @@
 {
 "name": "gauntlet_log",
 "title": "Таблица кругов проверяющего",
-"description": "50648a5ea2ada227",
+"description": "d4b3b47303277412",
 "parameters": "7388e0cf9946dde7",
 "mutating": false,
 "scope": "clip",
 "module": null,
 "handler": "h_gauntlet_log",
 "label": true
+},
+{
+"name": "compare_to_reference",
+"title": "Сравниваю с референсом",
+"description": "003177bcfc3d4ea5",
+"parameters": "b84efcb7e7bf99b2",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_compare_to_reference",
+"label": true,
+"cost": [
+"cpu"
+]
+},
+{
+"name": "reference_compare_sheet",
+"title": "Лист: референс и наш",
+"description": "f1e01ce2fcc0b84c",
+"parameters": "fdb0f275a0893e65",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_reference_compare_sheet",
+"label": true,
+"cost": [
+"cpu"
+]
+},
+{
+"name": "fix_proof",
+"title": "Кадры до и после правки",
+"description": "ed21807988f9faf6",
+"parameters": "5caa26c3180aa54b",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_fix_proof",
+"label": true,
+"cost": [
+"cpu"
+]
 },
 {
 "name": "archive_photo_search",
@@ -3140,8 +3182,8 @@
 {
 "name": "feed_add_version",
 "title": "Добавляю версию в ленту",
-"description": "dfd6155863b43ad5",
-"parameters": "c9707899d0da151d",
+"description": "671557f187b9c046",
+"parameters": "8470bdaa078884da",
 "mutating": true,
 "scope": "global",
 "module": null,
@@ -3269,7 +3311,7 @@
 {
 "name": "reference_get",
 "title": "Смотрю референс",
-"description": "ae59ca6408309443",
+"description": "f0d650a14431f37c",
 "parameters": "4c2792ba1d225abb",
 "mutating": false,
 "scope": "project",
