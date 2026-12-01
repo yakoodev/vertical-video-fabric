@@ -78,7 +78,9 @@ interface ObjectSpec {
   path?: Key[];
   facing?: Key[];
   shakes?: { t: number; amp?: number; freq?: number; decay?: number; duration?: number; rot?: number }[];
-  attach?: { to: string; start: number; end: number; fadeIn?: number; fadeOut?: number; offset?: number[]; upright?: boolean; settle?: boolean }[];
+  /** orient: true — вещь поворачивается вместе с костью (как приклеенная: слёзы на щеке); offset и дети — в осях
+   * персонажа в позе привязки ([вправо, вверх, вперёд] от кости), а не только по курсу. */
+  attach?: { to: string; start: number; end: number; fadeIn?: number; fadeOut?: number; offset?: number[]; upright?: boolean; settle?: boolean; orient?: boolean }[];
   state?: Key[];
   castShadow?: boolean;
   receiveShadow?: boolean;
@@ -756,7 +758,14 @@ class Engine {
         const yaw = ch.yawAt(t) * D2R;
         const off = a.offset || [0, 0, 0];
         // Смещение в осях персонажа: [вправо, вверх, вперёд].
-        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+        let q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+        const b = ch.bones[bone || "hand_r"];
+        if (a.orient && b) {
+          // Поворот кости от позы привязки (лицо в +z, курс 0): мировой поворот кости × обратный в привязке.
+          if (!b.userData.bindQuat) b.userData.bindQuat = b.getWorldQuaternion(new THREE.Quaternion()).premultiply(
+            new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yaw));
+          q = b.getWorldQuaternion(new THREE.Quaternion()).multiply(b.userData.bindQuat.clone().invert());
+        }
         const offW = new THREE.Vector3(-off[0], off[1], off[2]).applyQuaternion(q);
         hand.add(offW);
         // Мир родителя — на этот t (а не с прошлого кадра): кадры считаются в любом порядке.
@@ -767,7 +776,10 @@ class Engine {
         o.node.position.lerp(local, ww);
         // Пока предмет «отпускают» (fadeOut), он не проходит сквозь опору: не ниже свободного положения.
         if (a.settle !== false && t > a.end - (a.fadeOut ?? 0.25)) o.node.position.y = Math.max(o.node.position.y, freeY);
-        if (a.upright !== false) {
+        if (a.orient && b) {
+          const pq = o.node.parent ? o.node.parent.getWorldQuaternion(new THREE.Quaternion()).invert() : new THREE.Quaternion();
+          o.node.quaternion.slerp(pq.multiply(q), ww);
+        } else if (a.upright !== false) {
           const target = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw + (rot[1] || 0) * D2R);
           o.node.quaternion.slerp(target, ww);
         }
