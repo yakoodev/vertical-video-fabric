@@ -60,6 +60,8 @@ def main():
     ap.add_argument("--hold-a", type=float, default=0.7)
     ap.add_argument("--hold-b", type=float, default=0.8)
     ap.add_argument("--preview-name", default="frost_stinger_preview")
+    ap.add_argument("--sheet-name", default="")
+    ap.add_argument("--skip-mov", action="store_true")
     a = ap.parse_args()
     W, H = a.w, a.h
     os.makedirs(a.out, exist_ok=True)
@@ -67,7 +69,8 @@ def main():
     mov = os.path.join(a.out, a.name + "_prores4444.mov")
     webm = os.path.join(a.out, a.name + ".webm")
 
-    run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", pat, "-i", a.wav,
+    if not a.skip_mov:
+      run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", pat, "-i", a.wav,
          "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", "-alpha_bits", "16", "-vendor", "apl0",
          "-c:a", "pcm_s16le", "-map", "0:v", "-map", "1:a", mov])
     # ключевой кадр в начале полного закрытия: иначе межкадровое предсказание VP9 оставляет единичные пиксели с альфой 254
@@ -146,7 +149,7 @@ def main():
     while len(tiles) % cols:
         tiles.append(np.zeros_like(tiles[0]))
     rows = [np.hstack(tiles[i:i + cols]) for i in range(0, len(tiles), cols)]
-    cv2.imwrite(os.path.join(a.out, "sheet.jpg" if W > H else "sheet_vertical.jpg"), np.vstack(rows),
+    cv2.imwrite(os.path.join(a.out, a.sheet_name or ("sheet.jpg" if W > H else "sheet_vertical.jpg")), np.vstack(rows),
                 [cv2.IMWRITE_JPEG_QUALITY, 90])
 
     full = [s["f"] for s in stats if s["amin"] == 255]
@@ -171,7 +174,8 @@ def main():
         json.dump(dict(summary=rep, frames=stats), f, ensure_ascii=False, indent=1)
     print(json.dumps(rep, ensure_ascii=False, indent=1))
     for p in (mov, webm, prev, tg):
-        print(f"{os.path.getsize(p) / 1e6:8.2f} MB  {p}")
+        if os.path.exists(p):
+            print(f"{os.path.getsize(p) / 1e6:8.2f} MB  {p}")
 
 
 if __name__ == "__main__":

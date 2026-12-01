@@ -1,5 +1,6 @@
 """Звук стингера «Морозный» только из CC0-паков репо (vendor/packs/freesound и kenney-impact, оба CC0-1.0).
 python frost_sfx.py <out.wav> [target_short_term_lufs=-14]"""
+import math
 import os
 import subprocess
 import sys
@@ -8,7 +9,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
 import sfx_util as u  # noqa: E402
-from frost_stinger import DUR, T_FLASH, T_LAND, T_FALL0, T_ICE0, T_MELT0, T_MELT1  # noqa: E402
+from frost_stinger import DUR, T_FLASH, T_FORM, T_ARMS1, T_SWIRL0, T_MELT0, T_MELT1  # noqa: E402
 
 SR = u.SR
 rng = np.random.default_rng(11)
@@ -36,36 +37,45 @@ def build():
     crk = np.zeros_like(dry)
     t = 0.04
     while t < T_FLASH - 0.05:
-        rate = 14 + 46 * min(1, t / 1.3)
+        rate = 12 + 44 * min(1, t / 2.0)
         src = SNOW[rng.integers(5)] if rng.random() < 0.6 else GLASS_L[rng.integers(5)]
         pf = rng.uniform(1.5, 2.7)
         g = grain(src, rng.uniform(0.02, 0.06), pf)
-        env = min(1, t / 0.35) * (1 - 0.5 * max(0, (t - 1.2) / 0.35))
+        env = min(1, t / 0.6) * (1 - 0.5 * max(0, (t - 1.9) / 0.45))
         u.place(crk, g, t, rng.uniform(0.10, 0.35) * env, rng.uniform(-0.8, 0.8))
         t += rng.exponential(1 / rate)
     crk = u.fft_filter(crk, hp=900)
     dry += crk * 0.9
 
-    # 2. сосулька: тонкий «тиньк» при появлении, свист падения, кристаллизация
-    u.place(dry, u.fft_filter(u.pitch(u.load(GLASS_L[2]), 2.2), hp=1500), T_ICE0, 0.18, 0.0)
-    wf = u.fft_filter(u.pitch(u.load("freesound/whoosh-1.ogg"), 1.35), hp=700)
-    wf = wf[::-1].copy()  # нарастает к приземлению
-    u.place(dry, u.env_fade(wf, 0.02, 0.005), T_LAND - len(wf) / SR, 0.55, 0.0)
-    u.place(dry, u.fft_filter(u.pitch(u.load(GLASS_M[1]), 1.7), hp=1200), T_LAND, 0.40, 0.0)
-    u.place(dry, u.fft_filter(u.pitch(u.load("freesound/ding.ogg"), 1.5), hp=800), T_LAND - 0.03, 0.30, 0.0)
-
-    # 3. ледяной вжух, пока снежинка растёт и крутится
-    rs = u.fft_filter(u.load("freesound/riser-2.ogg"), hp=500)
-    rise = np.zeros_like(dry)
-    u.place(rise, rs, T_FLASH - 1.62, 1.0)
-    tt = np.arange(N) / SR
-    ramp = np.clip((tt - (T_LAND - 0.05)) / 0.45, 0, 1) * (tt < T_FLASH + 0.04)
-    dry += rise * ramp[:, None].astype(np.float32) * 0.85
-    wh = u.fft_filter(u.load("freesound/whoosh-3.ogg"), hp=900)
-    u.place(dry, u.env_fade(wh, 0.2, 0.3), T_LAND - 0.30, 0.45, 0.0)
-
-    # 4. вспышка: звонкий треугольник + ледяной удар
+    # 2. снежный вихрь: мягкое волшебное мерцание из гранул треугольника + воздух вихря
     tri = u.load("freesound/triangle.ogg")
+    shim = np.zeros_like(dry)
+    t = T_SWIRL0
+    while t < T_ARMS1 + 0.25:
+        k = (t - T_SWIRL0) / (T_ARMS1 - T_SWIRL0)
+        rate = 10 + 60 * min(1.0, k) ** 1.5
+        o = int(rng.uniform(0.04, 0.9) * SR)
+        ln = int(rng.uniform(0.06, 0.16) * SR)
+        g = tri[o:o + ln] * np.hanning(ln).astype(np.float32)[:, None]
+        g = u.pitch(g, rng.uniform(1.6, 3.2))
+        env = min(1.0, k / 0.25) * (1 - max(0.0, (t - T_ARMS1) / 0.25))
+        u.place(shim, g, t, rng.uniform(0.25, 0.6) * env, math.sin(t * 7.0) * 0.7)
+        t += rng.exponential(1 / rate)
+    dry += u.fft_filter(shim, hp=1800) * 0.9
+    air = u.fft_filter(u.pitch(u.load("freesound/whoosh-3.ogg"), 0.75), hp=600, lp=8000)
+    u.place(dry, u.env_fade(air, 0.4, 0.5), T_SWIRL0, 0.40, 0.0)
+    u.place(dry, u.fft_filter(u.pitch(u.load("freesound/ding.ogg"), 2.0), hp=1200), T_FORM - 0.12, 0.22, 0.0)
+
+    # 3. ледяной вжух, пока снежинка растёт и крутится (медленнее)
+    rs = u.fft_filter(u.pitch(u.load("freesound/riser-2.ogg"), 0.8), hp=450)
+    rise = np.zeros_like(dry)
+    u.place(rise, rs, T_FLASH - len(rs) / SR + 0.03, 1.0)
+    tt = np.arange(N) / SR
+    ramp = np.clip((tt - T_FORM) / 0.8, 0, 1) * (tt < T_FLASH + 0.04)
+    dry += rise * ramp[:, None].astype(np.float32) * 0.85
+    wh = u.fft_filter(u.pitch(u.load("freesound/whoosh-3.ogg"), 0.85), hp=900)
+    u.place(dry, u.env_fade(wh, 0.3, 0.4), T_FORM + 0.05, 0.40, 0.0)
+    # 4. вспышка: звонкий треугольник + ледяной удар
     u.place(dry, tri, T_FLASH, 0.70, -0.1)
     u.place(dry, u.pitch(tri, 1.5), T_FLASH + 0.004, 0.45, 0.25)
     u.place(dry, u.fft_filter(u.load(GLASS_H[0]), hp=250), T_FLASH, 0.40, -0.15)

@@ -1,16 +1,14 @@
 #!/usr/bin/env python
 """Стингер-переход «Морозный» для OBS: всё рисуется кодом (numpy + OpenCV), без готовых текстур.
 
-Такты (секунды):
-  0.00–1.45  иней ползёт от краёв: ветвистые «папоротники» (60° ветвление, путь ведёт шум) + матовая подложка
-  0.20–0.56  с верхнего края растёт сосулька, 0.60–0.82 падает в центр
-  0.82       сосулька кристаллизуется в снежинку (кольцо + искры)
-  0.82–1.55  снежинка (своя 6-лучевая, гранёная) крутится и растёт
-  1.55       вспышка, лёд разлетается радиальными папоротниками, к 1.67 экран закрыт целиком
-  1.67–1.97  полное закрытие (матовое стекло), точка перехода 1.80
-  1.98–2.92  лёд тает кругами от центра (+ вторичные проталины), кромка с преломлением
-  2.05–3.34  мелкие снежинки и снежная пыль дрейфуют и гаснут
-
+Такты v2 (секунды; v1 с сосулькой — frost_stinger_v1.py):
+  0.10–2.15  иней мягко ползёт от краёв: ветвистые «папоротники» (60° ветвление, путь ведёт шум) + светлая подложка
+  0.25–1.62  снежный вихрь: искры по спирали с краёв в центр, прилетая, дорисовывают лучи снежинки
+  0.90–2.38  снежинка (своя 6-лучевая, гранёная) плавно разгоняется, крутится и растёт
+  2.38       вспышка, лёд разлетается радиальными папоротниками, к ~2.43 экран закрыт целиком
+  2.43–3.2   полное закрытие (матовое стекло), точка перехода 2.80
+  3.02–4.08  лёд тает кругами от центра (+ вторичные проталины), кромка с преломлением
+  до 4.39    мелкие снежинки и снежная пыль дрейфуют и гаснут
 Пишет PNG RGBA (straight alpha, цвет под нулевой альфой — светлый лёд, без тёмной каймы).
 python tools/stingers/frost_stinger.py --w 1920 --h 1080 --out D:/.../frames
 """
@@ -24,16 +22,20 @@ import cv2
 import numpy as np
 
 FPS = 60
-DUR = 3.40
+DUR = 4.45
 NFR = int(round(DUR * FPS))
 
-T_ICE0, T_ICE1 = 0.20, 0.56      # сосулька растёт
-T_FALL0, T_LAND = 0.60, 0.82     # падает
-T_FLASH = 1.55
-T_FULL = 1.67
-T_CUT = 1.80
-T_MELT0, T_MELT1 = 1.98, 2.82
-T_END = 3.34
+# v2: медленнее и плавнее (просьба владельца), вместо сосульки — снежный вихрь
+T_CREEP0, T_CREEP1 = 0.10, 2.15  # иней ползёт (ease-in-out)
+T_SWIRL0 = 0.25                  # искры начинают закручиваться с краёв
+T_FORM = 0.90                    # в центре проявляется снежинка
+T_ARMS1 = 1.62                   # лучи дорисованы прилетевшими искрами
+T_LAND = T_FORM                  # (совместимость имён)
+T_FLASH = 2.38
+T_FULL = 2.52
+T_CUT = 2.80
+T_MELT0, T_MELT1 = 3.02, 4.08
+T_END = 4.39
 
 FALLBACK = np.array([0.86, 0.94, 1.0], np.float32)
 ICE_DEEP = np.array([0.50, 0.70, 0.90], np.float32)
@@ -137,7 +139,7 @@ class Ferns:
         self.W, self.H, self.s, self.field = W, H, s, field
         self.segs = []
 
-    def grow(self, x, y, ang, length, t0, speed, level, rng, maxlevel, inten, width, spacing, blen):
+    def grow(self, x, y, ang, length, t0, speed, level, rng, maxlevel, inten, width, spacing, blen, ease=False):
         s = self.s
         step = 4.0 * s
         n = max(1, int(length / step))
@@ -156,7 +158,8 @@ class Ferns:
             self.segs.append((x, y, nx, ny, t, width, inten * (1 - 0.5 * frac)))
             x, y = nx, ny
             pos += step
-            t += step / speed
+            # главный стебель: мягкий разгон и торможение (ease-in-out по длине)
+            t += step / (speed * ((0.30 + 1.35 * math.sin(math.pi * min(frac, 1.0))) if (level == 0 and ease) else 1.0))
             if level < maxlevel and pos >= nb:
                 rem = length - pos
                 if rem > 8 * s:
@@ -209,7 +212,7 @@ SMALL_FLAKE = dict(core=0.20, spine0=0.12, spine_w=0.13, tip=0.18,
                    branches=[(0.45, 0.32, 0.11, False), (0.72, 0.20, 0.10, False)], sub=(0.5, 0.3))
 
 
-def flake_facets(g, D):
+def flake_facets(g, D, arm_angles=None, spine_g=None):
     out = []
     c = D["core"] * float(np.clip(g / 0.2, 0, 1))
     if c > 0:
@@ -217,9 +220,9 @@ def flake_facets(g, D):
             a0, a1 = k * math.pi / 3, (k + 1) * math.pi / 3
             out.append((np.array([[0, 0], _dir(a0) * c, _dir(a1) * c]), _dir((a0 + a1) / 2)))
     for k in range(6):
-        A = k * math.pi / 3
+        A = arm_angles[k] if arm_angles is not None else k * math.pi / 3
         u = _dir(A)
-        Lsp = float(np.clip(g - D["spine0"], 0, 1 - D["spine0"]))
+        Lsp = float(np.clip((g if spine_g is None else spine_g) - D["spine0"], 0, 1 - D["spine0"]))
         _bar(u * D["spine0"], A, Lsp, D["spine_w"], D["tip"], out)
         for (p, lb, w, has_sub) in D["branches"]:
             grown = float(np.clip((g - p) * 1.15, 0, lb))
@@ -239,7 +242,7 @@ def flake_facets(g, D):
     return out
 
 
-def render_flake(S, theta, g, D, whiten=0.0, ss=2, alpha=0.9, outline=0.75):
+def render_flake(S, theta, g, D, whiten=0.0, ss=2, alpha=0.9, outline=0.75, arm_angles=None, spine_g=None):
     """Возвращает (P premult HxWx3, A HxW) спрайта снежинки с центром в середине."""
     half = int(math.ceil(S * 1.08)) + 4
     size = 2 * half
@@ -249,7 +252,7 @@ def render_flake(S, theta, g, D, whiten=0.0, ss=2, alpha=0.9, outline=0.75):
     ct, st = math.cos(theta), math.sin(theta)
     R = np.array([[ct, -st], [st, ct]])
     sc = S * ss
-    facets = flake_facets(g, D)
+    facets = flake_facets(g, D, arm_angles, spine_g)
     polys = []
     for poly, n in facets:
         p = (poly @ R.T) * sc + cs / 2
@@ -299,42 +302,6 @@ def glow_of(p, a, sigma, k, col=(0.78, 0.92, 1.0)):
     return np.asarray(col, np.float32)[None, None, :] * g[..., None], g
 
 
-# ----------------------------------------------------------------------------- сосулька
-def render_icicle(L, wb, offsets, ss=2, seed=3):
-    """Сосулька кончиком вниз; offsets — смещения по y внутри кадра (размытие движения)."""
-    span = max(offsets) - min(offsets)
-    hw = int(math.ceil(wb)) + 6
-    hh = int(math.ceil(L + span)) + 12
-    cw, ch = 2 * hw * ss, hh * ss
-    acc_p = np.zeros((hh, 2 * hw, 3), np.float32)
-    acc_a = np.zeros((hh, 2 * hw), np.float32)
-    ys = np.linspace(0, L, 28)
-    prof = wb / 2 * (1 - ys / max(L, 1e-3)) ** 0.75 * (1 + 0.10 * np.sin(ys / max(L, 1e-3) * np.pi * 5 + seed))
-    for off in offsets:
-        rgb = np.zeros((ch, cw, 3), np.uint8)
-        al = np.zeros((ch, cw), np.uint8)
-        y_ = (ys + (off - min(offsets)) + 6) * ss
-        x_c = cw / 2
-        left = np.concatenate([np.stack([np.full_like(y_, x_c), y_], 1),
-                               np.stack([x_c - prof[::-1] * ss, y_[::-1]], 1)])
-        right = np.concatenate([np.stack([np.full_like(y_, x_c), y_], 1),
-                                np.stack([x_c + prof[::-1] * ss, y_[::-1]], 1)])
-        for poly, col, a in ((left, ICE_WHITE, 0.86), (right, ICE_DEEP * 0.6 + ICE_WHITE * 0.4, 0.80)):
-            pi = np.round(poly * 16).astype(np.int32)
-            cv2.fillPoly(rgb, [pi], tuple(float(v) for v in col * a * 255), cv2.LINE_AA, 4)
-            cv2.fillPoly(al, [pi], float(a * 255), cv2.LINE_AA, 4)
-        hl = np.stack([x_c - prof * 0.45 * ss, y_], 1)
-        pi = np.round(hl * 16).astype(np.int32)
-        cv2.polylines(rgb, [pi], False, (255, 255, 255), max(1, ss), cv2.LINE_AA, 4)
-        cv2.polylines(al, [pi], False, 255, max(1, ss), cv2.LINE_AA, 4)
-        r = cv2.resize(rgb, (2 * hw, hh), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
-        a_ = cv2.resize(al, (2 * hw, hh), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
-        acc_p += r
-        acc_a += a_
-    n = len(offsets)
-    return acc_p / n, acc_a / n, min(offsets) - 6
-
-
 # ----------------------------------------------------------------------------- сцена
 class Frost:
     def __init__(self, W, H, seed=7):
@@ -359,7 +326,9 @@ class Frost:
         n3 = fbm(H, W, 90, 2, rng)
         self.deff = (d * (0.72 + 0.56 * n1) + 70 * s * (n2 - 0.5) + 28 * s * (n3 - 0.5)).astype(np.float32)
         self.Fmax = 0.22 * m
-        self.edge_dens = (c01(0.92 - 0.80 * self.deff / self.Fmax) * (0.55 + 0.45 * self.h2)).astype(np.float32)
+        self.edge_dens = (c01(0.95 - 0.70 * self.deff / self.Fmax) * (0.62 + 0.38 * self.h2)).astype(np.float32)
+        # v2: мягкий иней светлее и голубее, чтобы над тёмной сценой не было серой дымки
+        self.tex_soft = (self.tex * 0.5 + np.array([0.84, 0.93, 1.0], np.float32) * 0.5).astype(np.float32)
         # заливка от центра при вспышке
         self.cov_noise = (fbm(H, W, 7, 4, rng) - 0.5) * 2
         self.cov_amp = 90 * s
@@ -381,14 +350,14 @@ class Frost:
             x += rng.uniform(-0.4, 0.4) * per if abs(a) in (math.pi / 2,) else 0
             y += rng.uniform(-0.4, 0.4) * per if a in (0.0, math.pi) else 0
             L = m * rng.uniform(0.09, 0.27)
-            dur = rng.uniform(0.75, 1.15)
-            fe.grow(x, y, a + rng.normal(0, 0.42), L, rng.uniform(0.02, 0.30), L / dur, 0, rng, 2, 1.0,
-                    max(1, int(round(2 * s))), spacing_e, blen_e)
+            dur = rng.uniform(1.45, 2.0)
+            fe.grow(x, y, a + rng.normal(0, 0.42), L, rng.uniform(0.02, 0.45), L / dur, 0, rng, 2, 1.0,
+                    max(1, int(round(2 * s))), spacing_e, blen_e, ease=True)
         for (x, y, a) in ((0, 0, math.pi / 4), (W, 0, 3 * math.pi / 4), (0, H, -math.pi / 4), (W, H, -3 * math.pi / 4)):
             for j in range(3):
                 L = m * rng.uniform(0.28, 0.38)
-                fe.grow(x, y, a + rng.normal(0, 0.25), L, rng.uniform(0.0, 0.15), L / rng.uniform(0.9, 1.2), 0, rng,
-                        2, 1.0, max(1, int(round(2 * s))), spacing_e, blen_e)
+                fe.grow(x, y, a + rng.normal(0, 0.25), L, rng.uniform(0.0, 0.25), L / rng.uniform(1.6, 2.1), 0, rng,
+                        2, 1.0, max(1, int(round(2 * s))), spacing_e, blen_e, ease=True)
         # радиальные при вспышке
         r0 = 0.30 * m
         nrad = 44
@@ -426,16 +395,14 @@ class Frost:
             ang = 2 * math.pi * j / 6 + rng.uniform(-0.4, 0.4)
             rad = rng.uniform(0.25, 0.42) * np.array([W, H])
             hx, hy = self.cx + math.cos(ang) * rad[0], self.cy + math.sin(ang) * rad[1]
-            holes.append((hx, hy, T_MELT0 + rng.uniform(0.12, 0.32), rng.uniform(650, 1000) * s))
+            holes.append((hx, hy, T_MELT0 + rng.uniform(0.15, 0.42), rng.uniform(520, 800) * s))
         self.holes = holes
         self.hole_d = [np.hypot(xx - hx, yy - hy).astype(np.float32) for (hx, hy, _, _) in holes]
         self.R_main_max = float(self.rr.max()) + 2 * self.melt_amp + 6 * self.melt_e + 10
-        # сосулька
-        self.ice_L = 0.16 * m
-        self.ice_w = 0.046 * m
         # частицы
         self.small_flake = render_flake(40, 0.0, 1.0, SMALL_FLAKE, ss=4, alpha=0.95, outline=0.6)
         self._init_particles()
+        self._init_swirl()
         print(f"  подготовка {time.time() - t_0:.1f} с", flush=True)
 
     def _init_particles(self):
@@ -446,19 +413,19 @@ class Frost:
         r = rng.uniform(0.12, 0.55, nd) * m
         self.dust = dict(x=self.cx + np.cos(a) * r, y=self.cy + np.sin(a) * r * 0.9, vx=np.cos(a) * rng.uniform(10, 40, nd) * s,
                          vy=np.sin(a) * rng.uniform(10, 40, nd) * s - 10 * s, rad=rng.uniform(0.8, 2.0, nd) * s,
-                         t0=rng.uniform(0.85, 1.25, nd), ph=rng.uniform(0, 6.28, nd), sm=rng.random(nd) < 0.15)
+                         t0=T_LAND + rng.uniform(0.03, 0.50, nd), ph=rng.uniform(0, 6.28, nd), sm=rng.random(nd) < 0.15)
         # снег в конце
         nf = int(110 * W * H / (1920 * 1080))
         x = rng.uniform(0, W, nf)
         y = rng.uniform(-0.05 * H, 0.95 * H, nf)
         dist = np.hypot(x - self.cx, y - self.cy) / float(self.rr.max())
-        tr = T_MELT0 + 0.10 + 0.55 * dist ** 0.8 + rng.uniform(0, 0.12, nf)
-        life = rng.uniform(0.55, 1.05, nf)
+        tr = T_MELT0 + 0.12 + 0.70 * dist ** 0.8 + rng.uniform(0, 0.14, nf)
+        life = rng.uniform(0.70, 1.20, nf)
         tend = np.minimum(tr + life, T_END - rng.uniform(0.0, 0.06, nf))
         kind = rng.random(nf) < 0.42  # True = снежинка-спрайт, False = пушинка
         self.snow = dict(x=x, y=y, tr=tr, tend=tend, kind=kind,
                          size=np.where(kind, rng.uniform(7, 24, nf), rng.uniform(1.0, 3.2, nf)) * s,
-                         vy=rng.uniform(45, 120, nf) * s, sway=rng.uniform(8, 26, nf) * s,
+                         vy=rng.uniform(35, 95, nf) * s, sway=rng.uniform(8, 26, nf) * s,
                          fr=rng.uniform(0.5, 1.3, nf), ph=rng.uniform(0, 6.28, nf),
                          rot0=rng.uniform(0, 6.28, nf), rotv=rng.uniform(-2.5, 2.5, nf),
                          amax=rng.uniform(0.55, 0.95, nf),
@@ -469,24 +436,95 @@ class Frost:
                            l=rng.uniform(8, 30, ns) * s, w=rng.integers(1, 3, ns), i=rng.uniform(0.5, 1.0, ns))
 
     # ------------------------------------------------------------------ кадр
+    def F_at(self, t):
+        u = (t - T_CREEP0) / (T_CREEP1 - T_CREEP0)
+        return self.Fmax * float(sstep(0.0, 1.0, u)) * (1 + 0.12 * float(sstep(1.7, T_FLASH, t)))
+
     def flake_state(self, t):
         m = self.m
-        u = (t - T_LAND) / (T_FLASH - T_LAND)
-        g = ease_out_cubic((t - (T_LAND - 0.02)) / 0.42)
-        S = m * (0.10 + 0.21 * float(np.clip(u, 0, 1)) ** 2)
-        T = T_FLASH - T_LAND
-        uu = float(np.clip(u, 0, 1))
-        w0, w1 = 1.3, 7.5
-        theta = -math.pi / 2 + w0 * T * uu + (w1 - w0) * T * uu ** 3 / 3
-        whiten = float(sstep(T_FLASH - 0.08, T_FLASH, t)) * 0.6
-        alpha = 1.0
+        T = T_FLASH - T_FORM
+        uu = float(np.clip((t - T_FORM) / T, 0, 1))
+        spine_g = ease_in_out_cubic((t - T_FORM) / (T_ARMS1 - T_FORM))
+        g = 0.10 + 0.90 * ease_in_out_cubic((t - T_FORM - 0.15) / 0.80)
+        S0, S1 = 0.12 * m, 0.31 * m
+        S = S0 + (S1 - S0) * (1.8 * uu ** 2 - 0.8 * uu ** 3)   # плавный рост, без рывка к вспышке
+        w0, w1 = 0.6, 4.6                                      # рад/с, разгон по smoothstep
+        theta = -math.pi / 2 + T * (w0 * uu + (w1 - w0) * (uu ** 3 - uu ** 4 / 2))
+        whiten = float(sstep(T_FLASH - 0.12, T_FLASH, t)) * 0.6
+        alpha = float(sstep(T_FORM - 0.06, T_FORM + 0.12, t))
         if t > T_FLASH:
             e = (t - T_FLASH) / 0.12
             S *= 1 + 0.7 * float(np.clip(e, 0, 1.5))
             theta += w1 * (t - T_FLASH)
             alpha = 1 - float(sstep(T_FLASH, T_FLASH + 0.11, t))
-        return S, theta, g, whiten, alpha
+        return S, theta, g, whiten, alpha, spine_g
 
+    def _init_swirl(self):
+        rng, W, H, s, m = self.rng, self.W, self.H, self.s, self.m
+        n = int(600 * math.sqrt(W * H / (1920 * 1080)))
+        k = rng.integers(0, 6, n)
+        rho = np.clip(rng.uniform(0.10, 1.0, n) ** 0.8, 0.1, 1.0)
+        # время прилёта = когда растущий луч дотягивается до rho
+        tab_u = np.linspace(0, 1, 200)
+        tab_g = np.array([ease_in_out_cubic(x) for x in tab_u])
+        ta = T_FORM + (T_ARMS1 - T_FORM) * np.interp(rho, tab_g, tab_u) + rng.uniform(-0.03, 0.03, n)
+        dur = np.minimum(rng.uniform(0.95, 1.40, n), ta - T_SWIRL0)
+        ts = ta - dur
+        r1 = np.empty(n)
+        th1 = np.empty(n)
+        for j in range(n):
+            S, theta, *_ = self.flake_state(float(ta[j]))
+            r1[j] = rho[j] * S
+            th1[j] = theta + k[j] * math.pi / 3 + rng.normal(0, 0.03)
+        phi = rng.uniform(0, 2 * np.pi, n)
+        x0 = self.cx + np.cos(phi) * 0.47 * W * rng.uniform(0.80, 1.0, n)
+        y0 = self.cy + np.sin(phi) * 0.45 * H * rng.uniform(0.80, 1.0, n)
+        r0 = np.hypot(x0 - self.cx, y0 - self.cy)
+        th0 = np.arctan2(y0 - self.cy, x0 - self.cx)
+        dth = np.mod(th1 - th0, 2 * np.pi) + 2 * np.pi * (rng.random(n) < 0.35)
+        spark = rng.random(n) < 0.22
+        self.sw = dict(ts=ts, ta=ta, r0=r0, r1=r1, th0=th0, dth=dth, br=rng.uniform(0.45, 1.0, n), spark=spark,
+                       w=np.where(rng.random(n) < 0.2, 2, 1), ph=rng.uniform(0, 6.28, n), fr=rng.uniform(4, 9, n))
+
+    def _swirl_pos(self, t):
+        sw = self.sw
+        u = np.clip((t - sw["ts"]) / (sw["ta"] - sw["ts"]), 0, 1)
+        r = sw["r1"] + (sw["r0"] - sw["r1"]) * (1 - u) ** 1.3
+        th = sw["th0"] + sw["dth"] * (u * u * (3 - 2 * u))  # мягкий вход и мягкая посадка в луч
+        return self.cx + r * np.cos(th), self.cy + r * np.sin(th), u
+
+    def _draw_swirl(self, P, A, t):
+        s, sw = self.s, self.sw
+        H, W = A.shape
+        x, y, u = self._swirl_pos(t)
+        trail = [self._swirl_pos(t - d)[:2] for d in (0.024, 0.016, 0.008)]  # хвост-комета, гаснет к концу
+        live = (t >= sw["ts"]) & (t <= sw["ta"] + 0.02)
+        if not live.any():
+            return
+        tw = 0.65 + 0.35 * np.sin(sw["fr"] * t * 6.28 + sw["ph"])
+        inten = sw["br"] * tw * sstep(0.0, 0.18, u) * (1 + 0.6 * sstep(0.8, 1.0, u))
+        lay = np.zeros((H, W), np.uint8)
+        pts = np.zeros((H, W), np.float32)
+        heads = np.zeros((H, W), np.float32)
+        for j in np.nonzero(live)[0]:
+            seg = trail + [(x, y)]
+            for q, kq in enumerate((0.25, 0.5, 0.85)):
+                v = int(min(255, 130 * kq * inten[j]))
+                (xa, ya), (xb, yb) = seg[q], seg[q + 1]
+                cv2.line(lay, (int(xa[j] * 16), int(ya[j] * 16)), (int(xb[j] * 16), int(yb[j] * 16)), v, int(sw["w"][j]), cv2.LINE_AA, 4)
+            xi, yi = int(x[j]), int(y[j])
+            if 0 <= xi < W and 0 <= yi < H:
+                heads[yi, xi] += inten[j]
+                if sw["spark"][j]:
+                    pts[yi, xi] = inten[j] * (0.5 + 0.5 * math.sin(sw["fr"][j] * t * 9 + sw["ph"][j]) ** 2)
+        lf = lay.astype(np.float32) / 255
+        glow = cv2.GaussianBlur(lf, (0, 0), 3.0 * s)
+        star = cv2.filter2D(pts, -1, self.sp_kernel)
+        hd = cv2.GaussianBlur(heads, (0, 0), 1.2 * s) * 9.0
+        lf = np.clip(lf * 0.9 + glow * 1.0 + hd + star, 0, 1)
+        col = np.array([0.86, 0.95, 1.0], np.float32)
+        P[:] = P * (1 - lf[..., None]) + lf[..., None] * col
+        A[:] = lf + A * (1 - lf)
     def frame(self, fi):
         t = fi / FPS
         W, H, s, m = self.W, self.H, self.s, self.m
@@ -494,8 +532,7 @@ class Frost:
         A = np.zeros((H, W), np.float32)
 
         # --- иней от краёв + заливка
-        uF = float(np.clip((t - 0.10) / 1.40, 0, 1))
-        F = self.Fmax * (1 - (1 - uF) ** 2) * (1 + 0.12 * float(sstep(1.0, T_FLASH, t)))
+        F = self.F_at(t)
         fa = c01((F - self.deff) / (38 * s))
         fa = fa * fa * (3 - 2 * fa) * self.edge_dens * float(np.clip(F / (25 * s), 0, 1))
         if t >= T_FLASH:
@@ -510,7 +547,14 @@ class Frost:
                 fa = np.maximum(fa, cov)
         else:
             front = None
-        P += self.tex * fa[..., None]
+        if t < T_FLASH:
+            texm = self.tex_soft
+        elif t >= T_FULL:
+            texm = self.tex
+        else:
+            kk_ = float(sstep(T_FLASH, T_FULL, t))
+            texm = self.tex_soft * (1 - kk_) + self.tex * kk_
+        P += texm * fa[..., None]
         A += fa
 
         # --- папоротники
@@ -534,7 +578,7 @@ class Frost:
 
         # --- блик-прожилка по закрытому стеклу
         if T_FLASH + 0.08 < t < T_MELT1:
-            pos = (t - (T_FLASH + 0.08)) / 0.55
+            pos = (t - (T_FLASH + 0.08)) / 0.75
             proj = (self.xx * 0.8 + self.yy * 0.6) / (0.8 * W + 0.6 * H)
             band = np.exp(-((proj - (pos * 1.4 - 0.2)) / 0.07) ** 2) * 0.09 * A
             P += band[..., None]
@@ -591,46 +635,13 @@ class Frost:
             A = np.minimum(A, 1.0)
             P = np.minimum(P, A[..., None])
 
-        # --- сосулька
-        if T_ICE0 <= t < T_LAND + 0.09:
-            Lmax, wb = self.ice_L, self.ice_w
-            dt = 1 / FPS
-            if t < T_FALL0:
-                L = Lmax * ease_out_cubic((t - T_ICE0) / (T_ICE1 - T_ICE0))
-                wob = 0.0
-                offs = [0.0]
-                scale_y = 1.0
-                a_ice = 1.0
-            else:
-                L = Lmax
-                y_end = self.cy - Lmax / 2
-
-                def ytop(tt):
-                    u = float(np.clip((tt - T_FALL0) / (T_LAND - T_FALL0), 0, 1))
-                    return y_end * u * u
-
-                offs = [ytop(t - dt + dt * k / 5) for k in range(1, 6)] if t < T_LAND else [y_end]
-                scale_y = 1.0
-                a_ice = 1.0
-                if t >= T_LAND:
-                    k = (t - T_LAND) / 0.09
-                    scale_y = 1 - 0.7 * k
-                    a_ice = 1 - k
-                    offs = [y_end + Lmax * (1 - scale_y) / 2]
-                    L = Lmax * scale_y
-            if L > 2:
-                ip, ia, y0 = render_icicle(L, wb * (0.5 + 0.5 * min(1, L / Lmax)) if t < T_FALL0 else wb, offs)
-                ip *= a_ice
-                ia *= a_ice
-                gp, ga = glow_of(ip, ia, 6 * s, 0.55)
-                cy = y0 + ia.shape[0] / 2
-                paste_over(P, A, gp, ga, self.cx, cy)
-                paste_over(P, A, ip, ia, self.cx, cy)
-
+        # --- снежный вихрь: искры по спирали с краёв в центр, рисуют лучи снежинки
+        if T_SWIRL0 <= t < T_ARMS1 + 0.1:
+            self._draw_swirl(P, A, t)
         # --- снежинка
-        if T_LAND - 0.02 <= t < T_FLASH + 0.13:
-            S, theta, g, whiten, alpha = self.flake_state(t)
-            fp, fa_ = render_flake(S, theta, g, MAIN_FLAKE, whiten=whiten, alpha=0.9)
+        if T_LAND - 0.03 <= t < T_FLASH + 0.13:
+            S, theta, g, whiten, alpha, spine_g = self.flake_state(t)
+            fp, fa_ = render_flake(S, theta, g, MAIN_FLAKE, whiten=whiten, alpha=0.9, spine_g=spine_g)
             fp *= alpha
             fa_ *= alpha
             gk = 0.55 + 0.6 * float(sstep(T_FLASH - 0.4, T_FLASH, t))
@@ -641,22 +652,9 @@ class Frost:
             paste_over(P, A, gp, ga, self.cx, self.cy)
             paste_over(P, A, fpp, fap, self.cx, self.cy)
 
-        # --- кольцо кристаллизации
-        if T_LAND <= t < T_LAND + 0.30:
-            k = (t - T_LAND) / 0.30
-            rad = m * (0.04 + 0.26 * ease_out_cubic(k))
-            ring = np.zeros((H, W), np.uint8)
-            cv2.circle(ring, (int(self.cx * 16), int(self.cy * 16)), int(rad * 16), int(255 * (1 - k) ** 1.5),
-                       max(1, int(3 * s * (1 - k) + 1)), cv2.LINE_AA, 4)
-            r_ = ring.astype(np.float32) / 255
-            r_ = r_ * 0.6 + cv2.GaussianBlur(r_, (0, 0), 4 * s) * 1.2
-            r_ = np.clip(r_, 0, 1)
-            P = P * (1 - r_[..., None]) + r_[..., None] * np.array([0.9, 0.97, 1.0], np.float32)
-            A = r_ + A * (1 - r_)
-
         # --- пыль вокруг снежинки
         dd = self.dust
-        if 0.85 <= t < T_FLASH + 0.1:
+        if T_LAND <= t < T_FLASH + 0.1:
             img = np.zeros((H, W), np.float32)
             age = t - dd["t0"]
             vis = (age > 0)
@@ -673,7 +671,7 @@ class Frost:
 
         # --- вспышка + осколки
         if T_FLASH - 0.10 <= t < T_FLASH + 0.35:
-            I = 0.95 * float(sstep(T_FLASH - 0.06, T_FLASH + 0.01, t)) * (1 - float(sstep(T_FLASH + 0.02, T_FLASH + 0.13, t)))
+            I = 0.95 * float(sstep(T_FLASH - 0.06, T_FLASH + 0.01, t)) * (1 - float(sstep(T_FLASH + 0.02, T_FLASH + 0.16, t)))
             Rb = m * 0.22 + float(self.rr.max()) * 1.1 * ease_out_cubic((t - T_FLASH) / 0.11)
             I0 = I if t >= T_FLASH else 0.0
             bl = np.clip(1.5 * np.exp(-(self.rr / Rb) ** 4), 0, 1) * I0
