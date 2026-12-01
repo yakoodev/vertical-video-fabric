@@ -15,7 +15,7 @@
    POSTING_AUTH_ENABLED=true
    POSTING_PROVIDER_MODE=real
    AI_VIDEO_PROVIDER=gemini
-   SUBTITLE_PROVIDER=gemini
+   SUBTITLE_PROVIDER=whisper
    GEMINI_API_KEY=your-google-key
    ```
 
