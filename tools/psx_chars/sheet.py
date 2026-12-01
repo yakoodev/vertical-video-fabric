@@ -20,7 +20,7 @@ FRAMES = OUT / "frames"
 W, H = 360, 640
 ANIMS = ["quaternius-animations/UAL1_Standard.glb", "quaternius-animations/UAL2_Standard.glb"]
 NAMES = {"vanya": "Ваня, 5", "mark": "Марк, 8–9", "mom": "Мама, ~30", "captain": "Капитан Марцинов, ~45", "he": "«Он»"}
-HEIGHT = {"vanya": 1.10, "mark": 1.32, "mom": 1.68, "captain": 1.82, "he": 2.35}
+HEIGHT = {"vanya": 1.05, "mark": 1.30, "mom": 1.68, "captain": 1.82, "he": 2.35}
 CLIP = {"he": "Zombie_Idle_Loop"}
 # Виды: (имя, азимут камеры°, крупно ли)
 VIEWS = [("front", 0, False), ("q34", 38, False), ("side", 90, False), ("face", 22, True)]
