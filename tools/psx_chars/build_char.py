@@ -969,7 +969,7 @@ def build(name, work):
             hair = mesh_hair(cfg, arm, R, bone_names, body)
         decimate(hair, cfg["tris"]["hair"], symmetry=True)
         triangulate(hair)
-        push_out_of(hair, body, 0.004 if cfg["hair"]["kind"] == "cap" else 0.011)
+        push_out_of(hair, body, 0.004 if cfg["hair"]["kind"] == "cap" else 0.006)
         others.append(hair)
     for o in extras(cfg, body, arm, R, bone_names):
         triangulate(o)

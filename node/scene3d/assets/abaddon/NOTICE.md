@@ -16,7 +16,7 @@
 **Основа и лицензия.** Тела и причёска мамы — из Quaternius «Universal Base Characters» (бесплатная версия:
 `Superhero_Male_FullBody`, `Superhero_Female_FullBody`, `Hair_Long`), лицензия **CC0 1.0** (public domain),
 https://quaternius.com. Переделано: пропорции (длина/толщина сегментов), лицо, сглаживание под одежду,
-прореживание до 1 800–2 400 треугольников, своя развёртка и роспись (процедурно, `tools/psx_chars/paint.py`),
+прореживание до 1 850–2 420 треугольников, своя развёртка и роспись (процедурно, `tools/psx_chars/paint.py`),
 шапки волос, капюшон, воротники и лохмотья — свои. Всё остальное — своё, CC0.
 
 Пересборка: `python tools/psx_chars/make.py vanya,mark,mom,captain,he` (Блендер 4.5, см. `tools/psx_chars/`).

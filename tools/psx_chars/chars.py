@@ -92,7 +92,7 @@ CHARS = {
         "inflate": {"torso": 0.022, "uarm": 0.016, "larm": 0.013, "pelvis": 0.022, "thigh": 0.014, "calf": 0.006},
         "hem": 0.68, "coat": True, "shoe": 0.008,
         "hair": {"kind": "mesh", "file": "Hair_Long.gltf"},
-        "extras": ["collar_coat"], "tris": {"body": 1650, "hair": 520},
+        "extras": ["collar_coat"], "tris": {"body": 1450, "hair": 800},
         "paint": {"skin": "#dfb79a", "hair": "#5a3b25", "hair_dark": "#2e1c10", "iris": "#5a4630", "top": "#4f6a6a",
                   "coat": "#86705a", "pants": "#2d2b30", "shoe": "#231d1a", "sole": "#3a332e", "brows": "#3e2716",
                   "lips": "#b07a72", "mood": "tired"},
