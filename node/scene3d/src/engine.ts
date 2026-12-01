@@ -671,6 +671,7 @@ class Engine {
       if (k.visible) ch.root.visible = sampleKeys<boolean>(k.visible, t, "on", (a, b, kk) => (kk < 1 ? a : b)) !== false;
     }
     for (const ch of Object.values(this.characters)) ch.update(this.anim.charTime(ch.id, t));
+    this.attachCharacters(t);
     for (const l of this.lights) {
       let k = 1;
       for (const f of l.spec.flicker || []) {
@@ -700,6 +701,41 @@ class Engine {
     this.placeCamera(tc);
     this.anim.update(t, this.camera);
     (this as any).presetRt?.update(t0);
+  }
+
+  /** Герой на кости другого (CharacterSpec.attach): после поз всех героев корень сдвигается так, что его точка хвата —
+   * у кости цели (вес окна смешивает со своим путём). Цели — уже поставленные на этот t герои (порядок спеки). */
+  attachCharacters(t: number) {
+    const Y = new THREE.Vector3(0, 1, 0);
+    for (const cs of (this.spec.characters || []) as CharacterSpec[]) {
+      if (!cs.attach?.length) continue;
+      const ch = this.characters[cs.id];
+      if (!ch) continue;
+      for (const a of cs.attach) {
+        const w = windowWeight(t, a.start, a.end, a.fadeIn ?? 0, a.fadeOut ?? 0.25);
+        if (w <= 0) continue;
+        const [tid, tb] = a.to.split(":");
+        const tc = this.characters[tid];
+        if (!tc || tc === ch) continue;
+        const off = a.offset || [0, 0, 0], at = a.at || [0, 0, 0];
+        const target = tc.boneWorld(tb || "hand_r", new THREE.Vector3())
+          .add(new THREE.Vector3(-off[0], off[1], off[2]).applyAxisAngle(Y, tc.yawAt(t) * D2R));
+        ch.root.updateMatrixWorld(true);
+        const grip = ch.boneWorld(a.bone || "spine_03", new THREE.Vector3())
+          .add(new THREE.Vector3(-at[0], at[1], at[2]).applyAxisAngle(Y, ch.yawAt(t) * D2R));
+        ch.root.position.addScaledVector(target.sub(grip), w);
+        ch.root.updateMatrixWorld(true);
+        // floor: ноги волочатся по земле, а не уходят в неё — нижняя из костей стоп не ниже floor + sole.
+        if (a.floor !== undefined) {
+          const low = ["foot_l", "foot_r", "ball_l", "ball_r"].reduce((m, n) => (ch.bones[n] ? Math.min(m, ch.boneWorld(n, new THREE.Vector3()).y) : m), Infinity);
+          const need = a.floor + (a.sole ?? 0.03) - low;
+          if (Number.isFinite(low) && need > 0) {
+            ch.root.position.y += need;
+            ch.root.updateMatrixWorld(true);
+          }
+        }
+      }
+    }
   }
 
   placeObject(o: Engine["objects"][number], t: number) {
