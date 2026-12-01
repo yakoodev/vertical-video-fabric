@@ -179,7 +179,7 @@ def clip_timeline(store: Any, clip_plan_id: int) -> dict:
         if seg_speed(seg) != 1.0 or is_reversed(seg):
             # Скорость/реверс куска (set_segment_speed): длина на шкале clip — length.
             retimed = {"speed": seg_speed(seg), "reverse": is_reversed(seg), "speed_audio": seg.get("speed_audio"),
-                       "speed_note": describe(seg)}
+                       "speed_note": describe(seg), **({"smooth": True} if seg.get("speed_smooth") else {})}
         pieces.append(
             {
                 "index": index,

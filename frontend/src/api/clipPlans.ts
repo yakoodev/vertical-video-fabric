@@ -233,7 +233,7 @@ export const clipPlansApi = {
   /** ⏩ Скорость/реверс куска (set_segment_speed): слои и субтитры сервер сдвигает сам. */
   setSegmentSpeed: (
     clipPlanId: number,
-    body: { piece: number; speed: number; reverse: boolean; audio?: "tempo" | "pitch" | "mute" | "reverse" },
+    body: { piece: number; speed: number; reverse: boolean; audio?: "tempo" | "pitch" | "mute" | "reverse"; smooth?: boolean },
   ) =>
     api.post<{ piece: number; speed: number; reverse: boolean; audio: string | null; length: number; length_before: number;
       duration: number; warnings?: string[] }>(`/api/clip-plans/${clipPlanId}/segment-speed`, body),

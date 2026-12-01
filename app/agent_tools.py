@@ -717,13 +717,15 @@ def registry() -> dict[str, Tool]:
         from app.style_brief import tools as style_brief_tools
         # Бумажные ассеты коллажа кодом (вырезки, обрывки, лента, штамп, растр, газета, шаги) — app/paper_tools.py.
         from app.paper_tools import tools as paper_tools
+        # Медиа-инструменты на локальных моделях (плавное слоу RIFE, фон без зелёнки, стереть надпись) — app/media_tools.py.
+        from app.media_tools import tools as media_tools
 
         _REGISTRY = {tool.name: tool for tool in [*_build_registry(), *audio_tools(), *cover_tools(), *lint_tools(),
                                                   *render_tools(), *webpage_tools(), *voice_tools(),
                                                   *video_meme_tools(), *meme_edit_tools(), *tiktok_parts_tools(),
                                                   *game_events_tools(), *lyrics_tools(), *world_track_tools(),
                                                   *amv_tools(), *clip_qc_tools(), *archive_photo_tools(),
-                                                  *style_brief_tools(), *paper_tools()]}
+                                                  *style_brief_tools(), *paper_tools(), *media_tools()]}
     return _REGISTRY
 
 

@@ -321,14 +321,46 @@ def gaming_hint_for(store: Any, plan_id: int) -> str | None:
     return None
 
 
-def speed_warnings(speed: float, game: str | None) -> list[str]:
+def smooth_plan_note(ctx: ToolContext, seg: dict, speed: float) -> tuple[str, list[str]]:
+    """Плавное слоу куска: во сколько раз дорисуют кадры и сколько это займёт в рендере (один раз, потом кэш)."""
+    from pathlib import Path
+
+    from app import modules
+    from app.media_models import find
+    from app.media_slowmo import MAX_RENDER_SIDE, estimate, plan_factor, probe_video
+
+    warnings: list[str] = []
+    if not modules.is_enabled("media_tools", ctx.store):
+        warnings.append("модуль «Медиа-инструменты» выключен — плавное слоу в рендере пойдёт повтором кадров")
+    if find("rife") is None:
+        warnings.append("нет модели RIFE (docs/NOTICE-media.md) — пока её нет, рендер повторяет кадры как раньше")
+    try:
+        plan = ctx.store.get_clip_plan(ctx.plan_id, include_segments=False)
+        source = ctx.store.get_source(int(plan["source_id"]))
+        info = probe_video(Path(str(source.get("local_path") or "")))
+    except Exception:  # noqa: BLE001 - нет файла записи — оценки нет
+        return "кадры дорисует RIFE при рендере", warnings
+    out_fps = float(_current_render(ctx).get("fps") or 30)
+    factor = plan_factor(info["fps"], out_fps, speed)
+    if factor is None:
+        return (f"запись {info['fps']:g} к/с — кадров на ×{speed:g} и так хватает, дорисовка не нужна", warnings)
+    if max(info["width"], info["height"]) > MAX_RENDER_SIDE:
+        warnings.append(f"запись {info['width']}×{info['height']} — дорисовка для такого размера не делается "
+                        "(повтор кадров); замедли кусок файлом slowmo")
+    frames = int(round((float(seg["end_sec"]) - float(seg["start_sec"])) * info["fps"]))
+    est = estimate(frames, factor, info["width"], info["height"])
+    return (f"RIFE дорисует ×{factor} ({est['inferences']} кадров) при рендере: ≈ {max(1, est['cpu_sec'] // 60)} мин "
+            "CPU один раз, дальше кэш", warnings)
+
+
+def speed_warnings(speed: float, game: str | None, smooth: bool = False) -> list[str]:
     """Предупреждения о скорости по правилам владельца (не запрет): почти-стоп всегда, вне 0.87–1.15× — у игры."""
     out = []
     if speed < NEAR_FREEZE_SPEED - 1e-9:
         out.append(f"×{speed:g}: {NEAR_FREEZE_RULE}")
-    elif speed < 0.5:
-        out.append("медленнее 0.5 при 30 к/с — кадры повторяются, движение «ступеньками»; для слоу-мо лучше "
-                   "исходник 60 к/с")
+    elif speed < 0.5 and not smooth:
+        out.append("медленнее 0.5 при 30 к/с — кадры повторяются, движение «ступеньками»: smooth: true — плавное "
+                   "слоу (RIFE дорисует кадры), или исходник 60 к/с")
     if game and abs(speed - 1.0) > 1e-9 and not FRAG_SPEED_MIN - 1e-9 <= speed <= FRAG_SPEED_MAX + 1e-9:
         out.append(f"×{speed:g} вне 0.87–1.15× для игры ({game}): {FRAG_SPEED_RULE}. Повтор килла в слоу-мо — "
                    "только если владелец просил")
@@ -352,6 +384,9 @@ def h_set_segment_speed(ctx: ToolContext, args: dict) -> dict:
     if speed is None or not MIN_SPEED <= speed <= MAX_SPEED:
         raise ToolError(f"speed — {MIN_SPEED:g}..{MAX_SPEED:g} (0.5 — вдвое медленнее, 2 — вдвое быстрее; 1 — как есть)")
     reverse = args.get("reverse") is True
+    smooth = args.get("smooth") is True
+    if smooth and (reverse or speed >= 1.0):
+        raise ToolError("smooth (плавное слоу, дорисовка кадров) — только замедление вперёд: speed < 1 без reverse")
     audio = str(args.get("audio") or "").strip()
     if audio and audio not in AUDIO_MODES:
         raise ToolError(f"audio — из {', '.join(AUDIO_MODES)}")
@@ -363,7 +398,8 @@ def h_set_segment_speed(ctx: ToolContext, args: dict) -> dict:
                         "все кадры в памяти. Разрежь кусок (trim_piece / create_clip) и разверни короткий")
     render = _current_render(ctx)
     entries = [e for e in normalize_speed(render.get("speed")) if e["piece"] != seg["id"]]
-    entry = normalize_speed([{"piece": seg["id"], "speed": speed, "reverse": reverse, "audio": audio}])
+    entry = normalize_speed([{"piece": seg["id"], "speed": speed, "reverse": reverse, "audio": audio,
+                              "smooth": smooth}])
     fresh = {**render, "speed": entries + entry}
     new_segments = attach([{k: v for k, v in s.items() if k not in ("speed", "reverse", "speed_audio")}
                            for s in segments], fresh)
@@ -372,7 +408,7 @@ def h_set_segment_speed(ctx: ToolContext, args: dict) -> dict:
     saved = _save_render(ctx, moved)
     piece = clip_timeline(ctx.store, ctx.plan_id)["pieces"][index]
     new_seg = new_segments[index]
-    out: dict = {"ok": True, "piece": index, "speed": speed, "reverse": reverse,
+    out: dict = {"ok": True, "piece": index, "speed": speed, "reverse": reverse, "smooth": smooth,
                  "audio": (entry[0].get("audio") or default_audio(entry[0])) if entry else None,
                  "length_before": round(seg_length(seg), 3), "length": round(seg_length(new_seg), 3),
                  "clip_start": piece["clip_start"], "clip_end": piece["clip_end"],
@@ -384,7 +420,10 @@ def h_set_segment_speed(ctx: ToolContext, args: dict) -> dict:
                           "скрыты. Проверь view_frame/contact_sheet и рендер.")}
     if note:
         out["changes"] = [note]
-    warnings = speed_warnings(speed, gaming_hint(ctx))
+    warnings = speed_warnings(speed, gaming_hint(ctx), smooth=smooth)
+    if smooth:
+        out["smooth_note"], smooth_warn = smooth_plan_note(ctx, seg, speed)
+        warnings += smooth_warn
     if reverse and normalize_audio(render.get("audio")).get("joins"):
         warnings.append("J/L на стыках с развёрнутым куском не работают — звук за краем к реверсу не относится")
     if describe(new_seg) and seg_length(new_seg) > 20:

@@ -160,6 +160,8 @@ export interface AiSegment {
   reverse?: boolean;
   /** Звук куска со скоростью/реверсом: tempo | pitch | mute | reverse. */
   speed_audio?: SpeedAudio;
+  /** Плавное слоу: рендер дорисует кадры RIFE вместо повтора (только замедление вперёд). */
+  speed_smooth?: boolean;
   /** 🎨 Цветокоррекция куска (set_piece_color / match_piece_colors, app/piece_color.py). */
   color_fix?: ColorFix;
 }

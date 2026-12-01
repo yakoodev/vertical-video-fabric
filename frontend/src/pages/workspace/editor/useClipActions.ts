@@ -271,7 +271,7 @@ export function useClipActions({
   // ⏩ Скорость/реверс куска — тем же инструментом, что у агента (set_segment_speed): сервер
   // сдвигает слои, камеру и субтитры за новой длиной куска, поэтому панель перечитываем.
   const segmentSpeed = useMutation({
-    mutationFn: async (body: { planId: number; piece: number; speed: number; reverse: boolean; audio?: SpeedAudio }) => {
+    mutationFn: async (body: { planId: number; piece: number; speed: number; reverse: boolean; audio?: SpeedAudio; smooth?: boolean }) => {
       await flushSettings();
       const { planId, ...rest } = body;
       return clipPlansApi.setSegmentSpeed(planId, rest);

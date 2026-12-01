@@ -18,6 +18,9 @@ id куска (segment id), как у J/L: кусок подрезали или 
 по умолчанию у скорости), ``pitch`` — как плёнка (тон ниже на slow-mo), ``mute`` — тишина
 (по умолчанию у реверса), ``reverse`` — звук задом наперёд (только с реверсом).
 
+Плавное слоу (``smooth``, только замедление вперёд): рендер берёт вместо записи кусок с дорисованными кадрами
+(RIFE, app/media_slowmo.smooth_input) — движение без «ступенек» повтора; нет модели — как раньше, повтором кадров.
+
 Субтитры: слова куска со скоростью — те же слова с таймингом, растянутым ровно в ``1/speed``
 (``app/clip_subtitles.remap_to_pieces`` по штампу кусков), у реверса — не показываются
 (``drop_reversed``): речь задом не читается.
@@ -49,7 +52,8 @@ def _num(value: Any) -> float | None:
 
 
 def normalize_speed(raw: Any) -> list[dict]:
-    """``[{piece, speed?, reverse?, audio?}]``: speed 0.25..4 (1 не храним), reverse — флаг,
+    """``[{piece, speed?, reverse?, audio?, smooth?}]``: speed 0.25..4 (1 не храним), reverse — флаг, smooth — плавное
+    слоу (только speed < 1 без реверса),
     audio — из ``AUDIO_MODES`` (только если не по умолчанию); пустые записи выброшены,
     повтор куска — последний."""
     out: dict[int, dict] = {}
@@ -65,6 +69,8 @@ def normalize_speed(raw: Any) -> list[dict]:
             entry["speed"] = round(min(MAX_SPEED, max(MIN_SPEED, speed)), 3)
         if item.get("reverse") is True:
             entry["reverse"] = True
+        if item.get("smooth") is True and entry.get("speed", 1.0) < 1.0 and not entry.get("reverse"):
+            entry["smooth"] = True  # плавное слоу: кадры дорисовывает RIFE (app/media_slowmo.py)
         audio = str(item.get("audio") or "")
         if audio in AUDIO_MODES and len(entry) > 1:
             if audio == "reverse" and not entry.get("reverse"):
@@ -94,6 +100,7 @@ def attach(segments: list[dict], render: Any) -> list[dict]:
         if entry:
             seg = {**seg, **({"speed": entry["speed"]} if "speed" in entry else {}),
                    **({"reverse": True} if entry.get("reverse") else {}),
+                   **({"speed_smooth": True} if entry.get("smooth") else {}),
                    "speed_audio": entry.get("audio") or default_audio(entry)}
         out.append(seg)
     return out
@@ -229,4 +236,11 @@ def describe(seg: dict) -> str:
         bits.append("реверс")
     if seg_speed(seg) != 1.0:
         bits.append(f"×{seg_speed(seg):g}")
+    if is_smooth(seg):
+        bits.append("плавно")
     return " ".join(bits)
+
+
+def is_smooth(seg: Any) -> bool:
+    """Плавное слоу куска: замедление вперёд с дорисовкой кадров."""
+    return isinstance(seg, dict) and seg.get("speed_smooth") is True and seg_speed(seg) < 1.0 and not is_reversed(seg)

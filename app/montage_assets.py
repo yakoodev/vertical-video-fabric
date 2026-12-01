@@ -73,6 +73,7 @@ BLACK_EDGE_SHARE = 0.9  # доля почти чёрных пикселей по
 BLACK_ALL_SHARE = 0.5  # …и во всём кадре не меньше этой доли: тёмное фото с виньеткой не выбиваем
 BLACK_LEVEL = 24
 BLACK_KEY = "colorkey=0x000000:0.08:0.04"
+WEBM_ALPHA_DECODERS = {"vp9": "libvpx-vp9", "vp8": "libvpx"}  # как app/anim_frames._ALPHA_DECODERS
 
 
 def asset_matte(path: str | Path) -> str | None:
@@ -89,12 +90,33 @@ def asset_has_alpha(path: str | Path) -> bool:
     return asset_matte(path) == "alpha"
 
 
+def alpha_decoder(path: str | Path) -> list[str]:
+    """Декодер с альфой для WebM (VP9/VP8): встроенный декодер ffmpeg альфу WebM теряет — прозрачное видео
+    (cutout, svg_to_webm) встало бы на чёрном. Остальное — как есть."""
+    if str(path).lower().endswith(".webm"):
+        codec = _webm_codec(str(path))
+        if codec in WEBM_ALPHA_DECODERS:
+            return ["-c:v", WEBM_ALPHA_DECODERS[codec]]
+    return []
+
+
+@lru_cache(maxsize=256)
+def _webm_codec(path: str) -> str:
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name",
+                              "-of", "csv=p=0", path], capture_output=True, text=True, timeout=30, check=False).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return (out or "").strip().splitlines()[0] if (out or "").strip() else ""
+
+
 @lru_cache(maxsize=256)
 def _matte(path: str, _mtime: int, _size: int) -> str | None:
     side = 48
     try:
         raw = subprocess.run(
-            ["ffmpeg", "-v", "error", "-i", path, "-frames:v", "1", "-vf", f"scale={side}:{side},format=rgba",
+            ["ffmpeg", "-v", "error", *alpha_decoder(path), "-i", path, "-frames:v", "1", "-vf",
+             f"scale={side}:{side},format=rgba",
              "-f", "rawvideo", "-"], capture_output=True, timeout=30, check=True,
         ).stdout
     except (OSError, subprocess.SubprocessError):
@@ -122,6 +144,10 @@ def resolve_fill(ins: dict, asset: dict | None) -> str:
     if fill in FULL_FILLS:
         return str(fill)
     if asset and asset.get("kind") in ("image", "gif") and asset_matte(asset.get("file_path") or ""):
+        return ALPHA_FILL
+    # Видео с прозрачностью (WebM с альфой: cutout, svg_to_webm) — тоже поверх размытого кадра клипа.
+    if (asset and asset.get("kind") == "video" and str(asset.get("file_path") or "").lower().endswith(".webm")
+            and asset_matte(asset.get("file_path") or "") == "alpha"):
         return ALPHA_FILL
     return DEFAULT_FULL_FILL
 
@@ -398,7 +424,7 @@ def build_inserts_args(
         elif kind == "gif":
             args += ["-ignore_loop", "0", "-t", pic, "-i", path]
         elif kind == "video":
-            args += ["-stream_loop", "-1", "-t", pic, "-i", path]
+            args += ["-stream_loop", "-1", "-t", pic, *alpha_decoder(path), "-i", path]
         else:
             args += ["-t", f"{ins['len']:.3f}", "-i", path]
 

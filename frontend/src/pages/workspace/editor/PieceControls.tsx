@@ -6,7 +6,7 @@ import { type AiSegment, type ColorFix, type SpeedAudio, segLen, segSpeed } from
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
 
 export function speedBadge(seg: AiSegment): string {
-  const bits = [seg.reverse ? "реверс" : "", segSpeed(seg) !== 1 ? `×${segSpeed(seg)}` : ""].filter(Boolean);
+  const bits = [seg.reverse ? "реверс" : "", segSpeed(seg) !== 1 ? `×${segSpeed(seg)}` : "", seg.speed_smooth ? "плавно" : ""].filter(Boolean);
   return bits.join(" ") || "×1";
 }
 
@@ -20,17 +20,21 @@ export function SegmentSpeedControl({
   segment: AiSegment;
   index: number;
   busy: boolean;
-  onChange: (body: { piece: number; speed: number; reverse: boolean; audio?: SpeedAudio }) => void;
+  onChange: (body: { piece: number; speed: number; reverse: boolean; audio?: SpeedAudio; smooth?: boolean }) => void;
 }) {
   const speed = segSpeed(segment);
   const reverse = Boolean(segment.reverse);
   const audio: SpeedAudio = segment.speed_audio ?? (reverse ? "mute" : "tempo");
+  const smooth = Boolean(segment.speed_smooth);
   const sourceLen = segment.end_sec - segment.start_sec;
-  const send = (next: { speed?: number; reverse?: boolean; audio?: SpeedAudio }) => {
+  const send = (next: { speed?: number; reverse?: boolean; audio?: SpeedAudio; smooth?: boolean }) => {
     const r = next.reverse ?? reverse;
+    const s = next.speed ?? speed;
     let a: SpeedAudio | undefined = next.audio ?? audio;
     if (a === "reverse" && !r) a = undefined;
-    onChange({ piece: index, speed: next.speed ?? speed, reverse: r, audio: a });
+    // Плавное слоу — только замедление вперёд: при реверсе или ×1 и быстрее снимается само.
+    const sm = (next.smooth ?? smooth) && s < 1 && !r;
+    onChange({ piece: index, speed: s, reverse: r, audio: a, smooth: sm || undefined });
   };
   return (
     <div style={{ display: "grid", gap: 8, fontSize: 12.5 }}>
@@ -57,6 +61,15 @@ export function SegmentSpeedControl({
         />
         Задом наперёд{sourceLen > 10 && !reverse ? " (кусок длиннее 10 с)" : ""}
       </label>
+      {speed < 1 && !reverse ? (
+        <label
+          style={{ display: "flex", gap: 8, alignItems: "center" }}
+          title="Рендер дорисует промежуточные кадры локальной моделью RIFE: движение без «ступенек» повтора. Дольше рендер (один раз, дальше кэш); без модели — обычный повтор кадров"
+        >
+          <input type="checkbox" checked={smooth} disabled={busy || index < 0} onChange={(e) => send({ smooth: e.target.checked })} />
+          Плавное слоу (дорисовка кадров)
+        </label>
+      ) : null}
       {speed !== 1 || reverse ? (
         <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
           Звук

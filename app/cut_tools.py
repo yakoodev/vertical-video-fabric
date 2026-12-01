@@ -272,15 +272,20 @@ def tools() -> list[Tool]:
             "сами, субтитры куска растягиваются в 1/speed (у реверса скрыты). audio: tempo (по умолчанию у скорости — "
             "речь без смены тона), pitch (как плёнка: на слоу-мо ниже), mute (по умолчанию у реверса), reverse (звук "
             "задом, только с reverse). Повтор килла в слоу-мо — отдельный кусок того же момента (create_clip/"
-            "spec) со speed 0.5. speed 1 и reverse false — снять. Не запрещает, но предупреждает (warnings) по правилам "
+            "spec) со speed 0.5. smooth: true — ПЛАВНОЕ слоу (только speed < 1 без reverse): при рендере локальная модель "
+            "RIFE дорисует промежуточные кадры вместо повтора (на 30 к/с ×0.5 без «ступенек»; CPU ~1–2 с на кадр, один "
+            "раз, потом кэш; нет модели — повтор кадров, как без smooth). speed 1 и reverse false — снять. Не запрещает, но предупреждает (warnings) по правилам "
             "владельца: медленнее 0.3 — почти стоп-кадр; у записи игры и мувика — вне 0.87–1.15× (рамп к моменту, "
             "без стоп-кадров, под текст не замедлять). / Piece playback speed and reverse.",
             _obj({"piece": {"type": "integer"}, "speed": {"type": "number", "description": "0.25..4, 1 — как есть"},
                   "reverse": {"type": "boolean"},
-                  "audio": {"type": "string", "enum": ["tempo", "pitch", "mute", "reverse"]}}, ["piece"]),
+                  "audio": {"type": "string", "enum": ["tempo", "pitch", "mute", "reverse"]},
+                  "smooth": {"type": "boolean", "description": "плавное слоу: дорисовка кадров RIFE (speed < 1)"}},
+                 ["piece"]),
             h_set_segment_speed, mutating=True,
             label=lambda a: (f"Кусок {a.get('piece')}: " + ("реверс " if a.get("reverse") else "")
-                             + (f"×{a.get('speed')}" if a.get("speed") not in (None, 1, 1.0) else "")).strip(),
+                             + (f"×{a.get('speed')}" if a.get("speed") not in (None, 1, 1.0) else "")
+                             + (" плавно" if a.get("smooth") else "")).strip(),
         ),
         Tool(
             "set_piece_color", "Цвет куска",
@@ -355,7 +360,8 @@ def tools() -> list[Tool]:
             "(fill blur, по умолчанию), cover — обрезать во весь кадр, black — чёрные поля. Один файл дважды — "
             "предупреждение. duck_volume 0..1 — насколько тише звук клипа под вставкой (0 — выключен), level "
             "speech — звук вставки вровень с голосом. Реакции-видеомемы проще ставить place_video_meme "
-            "(search_video_memes). / Insert.",
+            "(search_video_memes). Мем или персонаж с ненужным фоном — сначала cutout (PNG/WebM с альфой): "
+            "прозрачная вставка mode full ляжет поверх размытого кадра клипа. / Insert.",
             _obj({"asset_id": {"type": "integer"}, "at": {"type": "number"}, "duration": {"type": "number"},
                   "mode": {"type": "string", "enum": ["pip", "full", "sound"]}, "x": {"type": "number"},
                   "y": {"type": "number"}, "scale": {"type": "number"}, "volume": {"type": "number"},

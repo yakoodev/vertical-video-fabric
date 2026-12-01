@@ -597,7 +597,7 @@
 {
 "name": "set_chroma_key",
 "title": "Вырезаю зелёный фон",
-"description": "d0dfd86467f02b6a",
+"description": "46a6783b6d4488ed",
 "parameters": "9c90b57967388877",
 "mutating": true,
 "scope": "clip",
@@ -1092,8 +1092,8 @@
 {
 "name": "set_segment_speed",
 "title": "Скорость куска",
-"description": "e3dd0e9ca72abf23",
-"parameters": "c9ac385bbf4f9519",
+"description": "d48da697cf061764",
+"parameters": "3e3cd8aa25b61320",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -1147,7 +1147,7 @@
 {
 "name": "add_insert",
 "title": "Вставляю мем",
-"description": "ed8e70463decbf4c",
+"description": "e410a865ae44536d",
 "parameters": "2df858653a3690bd",
 "mutating": true,
 "scope": "clip",
@@ -1857,6 +1857,61 @@
 "scope": "global",
 "module": "paper_assets",
 "handler": "h_paper_presets",
+"label": true
+},
+{
+"name": "slowmo",
+"title": "Плавное слоу",
+"description": "ec47f10a7f32e7a4",
+"parameters": "8aaef9cffe141678",
+"mutating": false,
+"scope": "global",
+"module": "media_tools",
+"handler": "h_slowmo",
+"label": true,
+"cost": [
+"cpu",
+"ram"
+]
+},
+{
+"name": "cutout",
+"title": "Вырезаю фон",
+"description": "c3f9b86bc0d6a179",
+"parameters": "66a8f8b1353889c5",
+"mutating": false,
+"scope": "global",
+"module": "media_tools",
+"handler": "h_cutout",
+"label": true,
+"cost": [
+"cpu",
+"ram"
+]
+},
+{
+"name": "erase_region",
+"title": "Стираю надпись",
+"description": "7cc1730667c574d8",
+"parameters": "37228edad2947c2c",
+"mutating": false,
+"scope": "global",
+"module": "media_tools",
+"handler": "h_erase_region",
+"label": true,
+"cost": [
+"cpu"
+]
+},
+{
+"name": "media_job_status",
+"title": "Медиа-задачи",
+"description": "5c78a5706182eae0",
+"parameters": "e3c068c4d4aa028a",
+"mutating": false,
+"scope": "global",
+"module": "media_tools",
+"handler": "h_media_job_status",
 "label": true
 }
 ],

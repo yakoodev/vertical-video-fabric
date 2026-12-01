@@ -64,20 +64,22 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "set_audio_keys", "set_audio_joins", "set_source_audio", "source_loudness", "audio_mix_report", "auto_mix", "balance_sfx", "set_mix", "audio_fx_reference",
         "set_audio_chain", "auto_sfx", "audio_crossfade")),
     "cuts": ("куски и кадр: вырезы, обрезка, скорость/реверс куска, цвет куска, фокус, где аватар/вебка, раскладка, "
-             "хромакей, формат, части для TikTok", (
+             "хромакей и фон без зелёнки, формат, части для TikTok, плавное слоу (дорисовка кадров)", (
         "suggest_cuts", "apply_cuts", "voice_trim", "trim_piece", "set_segment_speed", "set_piece_color", "match_piece_colors",
         "set_end_hold", "set_focus", "auto_focus",
         "auto_crop_layer", "detect_avatar",
-        "set_piece_fit", "set_layout", "set_chroma_key", "set_format", "set_aspect", "plan_tiktok_parts")),
+        "set_piece_fit", "set_layout", "set_chroma_key", "set_format", "set_aspect", "plan_tiktok_parts", "slowmo",
+        "cutout")),
     "voice": ("голос: озвучить клип или холст текстом (add_voiceover), проверить озвучку, пробы голосов, банк голосов", (
         "add_voiceover", "check_voiceover", "tts_preview", "list_voices")),
     "screens": ("плашка с именем, концовка, промо приложения, холст", (
         "set_nameplate", "set_end_screen", "build_app_promo", "create_canvas_clip")),
-    "assets": ("библиотека: картинки и видео по ссылке, поиск мемов, шрифты, паки, генерация, бумажные ассеты коллажа", (
+    "assets": ("библиотека: картинки и видео по ссылке, поиск мемов, шрифты, паки, генерация, бумажные ассеты коллажа, "
+               "вырезать фон без зелёнки, стереть надпись с картинки", (
         "list_assets", "search_web_images", "add_image_from_url", "archive_photo_search", "archive_photo_fetch",
         "add_video_from_url", "add_video_from_source",
         "upload_image", "upload_video", "generate_image", "list_fonts", "upload_font", "search_emoji", "list_packs",
-        "search_pack", "svg_to_webm", "make_paper_asset", "paper_presets")),
+        "search_pack", "svg_to_webm", "make_paper_asset", "paper_presets", "cutout", "erase_region", "media_job_status")),
     "sources": ("исходники: расшифровка, склейки планов, лист кадров, чат Twitch, новый клип, компиляция, "
                 "новый источник из торрента или окном локальной записи", (
         "get_source_transcript", "get_shots", "source_contact_sheet", "chat_activity", "get_chat", "create_clip",
@@ -147,9 +149,10 @@ _PRELOAD = {
     "audio": ("звук", " мат", "мата", "запикай", "заглуш", "громк", "музык", "тише", "громче"),
     "cuts": ("вырез", "обреж", "обрез", "подрежь", "кадрир", "фокус", "формат", "16:9", "9:16", "раскладк",
              "слоу", "замедл", "ускор", "реверс", "задом", "цвет", "баланс", "экспоз", "светлее", "темнее",
-             "аватар", "вебк", "тикток-част", "части для тикток", "части тикток"),
+             "аватар", "вебк", "тикток-част", "части для тикток", "части тикток", "плавн", "без зелёнки", "без зеленки"),
     "screens": ("плашк", "концовк", "end screen", "промо", "холст"),
-    "assets": ("картинк", "библиотек", "шрифт", "архивн", "фото nasa", "commons", "коллаж", "вырезк", "бумаг"),
+    "assets": ("картинк", "библиотек", "шрифт", "архивн", "фото nasa", "commons", "коллаж", "вырезк", "бумаг",
+               "без фона", "убери фон", "вырежи фон", "фон убрать", "надпис", "логотип", "водяной знак", "вотермарк"),
     "sources": ("исходник", "расшифровк", "новый клип", "нарез", "момент", "компиляц", "торрент", "magnet", "магнет"),
     "ai_video": ("ии-видео", "ии видео", "сценари", "раскадров", "персонаж", "шот-лист", "серию с нуля"),
     "explainer": ("объяснял", "маскот", "библиотек поз", "позы маскота", "темы канала", "очередь тем"),
