@@ -36,7 +36,7 @@ needs_browser = pytest.mark.skipif(not BROWSER, reason="нет node или headl
 @needs_browser
 def test_snapshot_edit_versions_and_foreign_note(tmp_path, monkeypatch):
     client, store = _client(tmp_path, monkeypatch)
-    project = P.create_project(store, "Витубика", kind="promo", links=[{"url": "https://vtubika.store"}])
+    project = P.create_project(store, "Магазин", kind="promo", links=[{"url": "https://shop.example"}])
     site = build_site(tmp_path / "site")
     with serve(site) as base:
         made = client.post("/api/web-pages", json={"url": f"{base}/index.html", "project_id": project["id"]})
@@ -196,11 +196,11 @@ def test_instruction_to_ops_with_mocked_gemini():
 
 def test_own_hosts_from_project_links(tmp_path, monkeypatch):
     _c, store = _client(tmp_path, monkeypatch)
-    project = P.create_project(store, "Витубика", links=["vtubika.store", {"url": "https://www.youtube.com/@vtubika"}])
+    project = P.create_project(store, "Магазин", links=["shop.example", {"url": "https://www.youtube.com/@test_shop"}])
     owned = W.own_hosts(store, project["id"])
-    assert owned == ["vtubika.store", "youtube.com"]
-    assert W.is_own_host("shop.vtubika.store", owned) and W.is_own_host("www.vtubika.store", owned)
-    assert not W.is_own_host("vtubika.store.evil.com", owned) and not W.is_own_host("ozon.ru", owned)
+    assert owned == ["shop.example", "youtube.com"]
+    assert W.is_own_host("shop.shop.example", owned) and W.is_own_host("www.shop.example", owned)
+    assert not W.is_own_host("shop.example.evil.com", owned) and not W.is_own_host("ozon.ru", owned)
     assert W.own_hosts(store, None) == []
     with pytest.raises(ValueError):
         W.snapshot(store, "ftp://example.com")
@@ -243,7 +243,7 @@ def test_page_layer_missing_snapshot_is_skipped(tmp_path, monkeypatch):
 
 DDG_PAGE = """
 <div class="result results_links results_links_deep web-result ">
- <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fvtubika.store%2F&amp;rut=abc">Витубика — <b>модели</b></a>
+ <a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fshop.example%2F&amp;rut=abc">Магазин — <b>модели</b></a>
  <a class="result__snippet" href="#">Магазин моделей для витуберов.</a>
 </div>
 <div class="result result--ad "><a class="result__a" href="https://ads.example">Реклама</a></div>
@@ -261,14 +261,14 @@ def test_web_search_gemini_then_duckduckgo(monkeypatch):
 
     monkeypatch.setattr(proxy_config, "download_proxy", lambda: "")
     fake = _FakeGemini(json.dumps({"results": [
-        {"title": "Витубика", "url": "https://vtubika.store/", "snippet": "магазин"},
-        {"title": "дубль", "url": "https://vtubika.store/"}, {"title": "не ссылка", "url": "vtubika"}]}))
-    got = web_search("витубика официальный сайт", 5, client=fake)
-    assert got["engine"] == "gemini" and [r["url"] for r in got["results"]] == ["https://vtubika.store/"]
+        {"title": "Магазин", "url": "https://shop.example/", "snippet": "магазин"},
+        {"title": "дубль", "url": "https://shop.example/"}, {"title": "не ссылка", "url": "shop"}]}))
+    got = web_search("магазин официальный сайт", 5, client=fake)
+    assert got["engine"] == "gemini" and [r["url"] for r in got["results"]] == ["https://shop.example/"]
     assert fake.calls[0]["tools"] == [{"google_search": {}}]
     # Без JSON — источники поиска из groundingMetadata.
-    grounded = web_search("витубика", 5, client=_FakeGemini("не json", grounding=[{"title": "vtubika.store", "uri": "https://vtubika.store/"}]))
-    assert grounded["results"][0]["url"] == "https://vtubika.store/"
+    grounded = web_search("магазин", 5, client=_FakeGemini("не json", grounding=[{"title": "shop.example", "uri": "https://shop.example/"}]))
+    assert grounded["results"][0]["url"] == "https://shop.example/"
     # Gemini упал — DuckDuckGo; реклама выдачи пропущена, адрес из редиректа раскрыт.
     seen = {}
 
@@ -276,12 +276,12 @@ def test_web_search_gemini_then_duckduckgo(monkeypatch):
         seen.update(kwargs)
         return _Resp(200, DDG_PAGE)
 
-    fallback = web_search("витубика", 5, client=_FakeGemini(error=RuntimeError("429 Too Many Requests")), fetch=fetch)
+    fallback = web_search("магазин", 5, client=_FakeGemini(error=RuntimeError("429 Too Many Requests")), fetch=fetch)
     assert fallback["engine"] == "duckduckgo" and "429" in fallback["note"]
-    assert [r["url"] for r in fallback["results"]] == ["https://vtubika.store/", "https://example.org/x"]
-    assert fallback["results"][0]["title"] == "Витубика — модели" and "proxy" not in seen
+    assert [r["url"] for r in fallback["results"]] == ["https://shop.example/", "https://example.org/x"]
+    assert fallback["results"][0]["title"] == "Магазин — модели" and "proxy" not in seen
     with pytest.raises(SearchError, match="поиск не удался"):
-        web_search("витубика", 5, client=_FakeGemini(error=RuntimeError("blocked")), fetch=lambda url, **kw: _Resp(503, ""))
+        web_search("магазин", 5, client=_FakeGemini(error=RuntimeError("blocked")), fetch=lambda url, **kw: _Resp(503, ""))
     assert parse_ddg("<html>ничего</html>", 5) == []
 
 

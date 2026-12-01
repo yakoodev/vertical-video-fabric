@@ -43,7 +43,7 @@ def _clip(store, source_id, title="Клип"):
 def setup(tmp_path, monkeypatch):
     client, store = _client(tmp_path, monkeypatch)
     source = _make_source(store, "a.mp4", 120.0)
-    project = P.create_project(store, "Мура", source_ids=[source["id"]])
+    project = P.create_project(store, "Лира", source_ids=[source["id"]])
     return client, store, source["id"], project["id"]
 
 
@@ -290,8 +290,8 @@ def test_video_without_project_keeps_project_questions_on_its_page(tmp_path, mon
 
 def test_clip_question_follows_versions(setup):
     _client_, store, sid, _pid = setup
-    clip = _clip(store, sid, "Мура v1")
-    version = create_manual_clip(store, sid, "Мура v2", [{"start_sec": 1, "end_sec": 15}], version_of=clip["id"])
+    clip = _clip(store, sid, "Лира v1")
+    version = create_manual_clip(store, sid, "Лира v2", [{"start_sec": 1, "end_sec": 15}], version_of=clip["id"])
     qid = Q.add_questions(store, sid, [_ask(question="Как начать?", level="clip", clip_id=clip["id"])])["added"][0]
     assert [q["id"] for q in Q.clip_state(store, version["id"])["questions"]] == [qid]
     assert Q.montage_gate(store, sid, version["id"])["paused"] is True

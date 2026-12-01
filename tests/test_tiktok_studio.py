@@ -151,30 +151,30 @@ def _service_post(store, plan_id, account, url, days_ago=3):
 
 def test_account_mapping_by_handle_and_label(tmp_path, monkeypatch):
     _c, store = _client(tmp_path, monkeypatch)
-    sova = _tt_account(store, "сова", handle="user5260959022512")
-    yakoo = _tt_account(store, "yakoodev", handle="yakoodev")
+    sova = _tt_account(store, "сова", handle="user1000000000001")
+    creator = _tt_account(store, "test_creator", handle="test_creator")
     store.upsert_account("youtube", "yt", "SID=a; HSID=b; SSID=c; APISID=d; SAPISID=e")
     accounts = C.tiktok_accounts(store)
-    assert set(accounts) == {sova["id"], yakoo["id"]}
-    assert C.account_for_handle(accounts, "@User5260959022512") == sova["id"]
-    assert C.account_for_handle(accounts, "psx53") is None  # аккаунт DnD в сервис не подключён
+    assert set(accounts) == {sova["id"], creator["id"]}
+    assert C.account_for_handle(accounts, "@User1000000000001") == sova["id"]
+    assert C.account_for_handle(accounts, "other_creator") is None  # аккаунт DnD в сервис не подключён
     # Ника в ссылке нет — по подписи аккаунта (ник или название).
-    assert C.account_for_handle(accounts, "", "@yakoodev") == yakoo["id"]
+    assert C.account_for_handle(accounts, "", "@test_creator") == creator["id"]
     assert C.account_for_handle(accounts, "", "Сова") == sova["id"]
     # Ник в ссылке есть, но чужой — подпись не спасает: аналитику читает только владелец ролика.
-    assert C.account_for_handle(accounts, "psx53", "сова") is None
+    assert C.account_for_handle(accounts, "other_creator", "сова") is None
 
 
 def test_candidates_service_and_manual(tmp_path, monkeypatch):
     _c, store = _client(tmp_path, monkeypatch)
-    sova = _tt_account(store, "сова", handle="user5260959022512")
+    sova = _tt_account(store, "сова", handle="user1000000000001")
     source = _source(store)
     project = P.create_project(store, "Сова", source_ids=[source["id"]])
     plan = _plan(store, source["id"], "Клип")
     target = _service_post(store, plan["id"], sova, f"https://www.tiktok.com/@/video/{VIDEO}")
-    mine = P.add_manual_publication(store, f"https://www.tiktok.com/@user5260959022512/video/{MISSING}",
+    mine = P.add_manual_publication(store, f"https://www.tiktok.com/@user1000000000001/video/{MISSING}",
                                     clip_plan_id=plan["id"])
-    P.add_manual_publication(store, "https://www.tiktok.com/@psx53/video/7300000000000000099", project_id=project["id"])
+    P.add_manual_publication(store, "https://www.tiktok.com/@other_creator/video/7300000000000000099", project_id=project["id"])
     P.add_manual_publication(store, "https://vm.tiktok.com/ZMabc/", project_id=project["id"])
     items, unmapped = C.candidates(store)
     assert unmapped == 1
@@ -353,16 +353,16 @@ def test_manual_tiktok_link_numbers_go_through_the_owner_account_proxy(tmp_path,
     """С адреса сервера TikTok отвечает «IP blocked»: числа ручной ссылки — через прокси аккаунта по нику,
     чужой ник — через любой TikTok-аккаунт с прокси."""
     _c, store = _client(tmp_path, monkeypatch)
-    _tt_account(store, "сова", handle="user5260959022512", proxy="http://u:p@10.0.0.1:1000")
-    _tt_account(store, "yakoodev", handle="yakoodev", proxy="http://u:p@10.0.0.2:2000")
+    _tt_account(store, "сова", handle="user1000000000001", proxy="http://u:p@10.0.0.1:1000")
+    _tt_account(store, "test_creator", handle="test_creator", proxy="http://u:p@10.0.0.2:2000")
     source = _source(store)
     project = P.create_project(store, "Сова", source_ids=[source["id"]])
     seen = []
     monkeypatch.setattr("app.platform_stats.fetch_ytdlp_stats",
                         lambda url, account_proxy="", **kw: seen.append(account_proxy) or {"views": 5})
-    mine = P.add_manual_publication(store, "https://www.tiktok.com/@yakoodev/video/7706134923484122389",
+    mine = P.add_manual_publication(store, "https://www.tiktok.com/@test_creator/video/7300000000000000101",
                                     project_id=project["id"])
-    other = P.add_manual_publication(store, "https://www.tiktok.com/@.psx53/video/7706158002662903060",
+    other = P.add_manual_publication(store, "https://www.tiktok.com/@.other_creator/video/7300000000000000102",
                                      project_id=project["id"])
     assert P.refresh_manual_publication(store, mine["id"])["ok"]
     assert P.refresh_manual_publication(store, other["id"])["ok"]

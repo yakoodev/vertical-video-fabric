@@ -412,7 +412,7 @@ def test_scaffold_refuses_16x9_with_explanation():
 
     from app.promo_scaffold import ScaffoldError, build_app_promo, check_format
 
-    fixture = json.loads((Path(__file__).parent / "fixtures" / "collabika_scaffold_spec.json").read_text(encoding="utf-8"))
+    fixture = json.loads((Path(__file__).parent / "fixtures" / "promo_scaffold_spec.json").read_text(encoding="utf-8"))
     spec = copy.deepcopy(fixture["spec"])
     with pytest.raises(ScaffoldError) as err:
         build_app_promo(spec, fixture["assets"], fmt="16:9")

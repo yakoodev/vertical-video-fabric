@@ -1,6 +1,6 @@
 """Заготовка промо приложения (app/promo_scaffold.py) и инструмент build_app_promo.
 
-Фикстура — реальные записи Collabika из библиотеки (ассеты 147–151: 1170×2532, 9.4/4.6/7.8/8.6/8.0 с,
+Фикстура — реальные записи промо-приложения из библиотеки (ассеты 147–151: 1170×2532, 9.4/4.6/7.8/8.6/8.0 с,
 логотип 152) и трек «no biggie» (122 BPM). Заготовка должна быть детерминированной, чередовать позы
 телефона, ставить кульминацию на сильную долю, давать финал ≥ 3 с и проходить проверку слоёв и линт
 промо без единого предупреждения — в пределах слоёв и ключей камеры."""
@@ -18,7 +18,7 @@ from app import motion, promo_lint
 from app.agent_tools import lint_layers, text_half_height
 from app.promo_scaffold import NAME_PREFIX, OVERLAP_SEC, SFX, ScaffoldError, build_app_promo, normalize_spec
 
-FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "collabika_scaffold_spec.json").read_text(encoding="utf-8"))
+FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "promo_scaffold_spec.json").read_text(encoding="utf-8"))
 # Прогон Gemini №4 (клип 581, рендер 309): spec заготовки (восстановлен по слоям) и слои клипа.
 FIXTURE_581 = json.loads((Path(__file__).parent / "fixtures" / "clip581_scaffold.json").read_text(encoding="utf-8"))
 ASSETS = FIXTURE["assets"]
@@ -104,7 +104,7 @@ def test_hook_and_final():
     final = [l for l in out["layers"] if l["end"] >= out["duration"] - 1e-3 and l["type"] != "audio"]
     logo = next(l for l in final if l["type"] == "image")
     assert str(logo["props"]["asset_id"]) == "152"
-    cta = next(l for l in final if l["type"] == "text" and l["props"]["text"] == "t.me/Collabikabot")
+    cta = next(l for l in final if l["type"] == "text" and l["props"]["text"] == "t.me/demo_app_bot")
     assert cta["props"]["size"] >= 56 and cta["props"]["bg"]["color"] == "#ff6a1f"
     lines = next(l for l in final if l["type"] == "text" and "1 ноября" in l["props"]["text"])
     assert "Регистрация открыта" in lines["props"]["text"] and lines["props"]["size"] >= 56
@@ -115,7 +115,7 @@ def test_hook_and_final():
 @pytest.mark.parametrize("changes", [
     {}, {"variant": 1}, {"variant": 2}, {"duration": 22}, {"duration": 40}, {"music": None},
     {"hook": ["Новинка вышла?"]},
-    {"end": {"logo_asset_id": 152, "lines": ["Старт 1 ноября", "19:00 МСК"], "cta": "t.me/Collabikabot"}},
+    {"end": {"logo_asset_id": 152, "lines": ["Старт 1 ноября", "19:00 МСК"], "cta": "t.me/demo_app_bot"}},
 ])
 def test_no_problems_and_no_lint_warnings(changes):
     out = _build(**changes)
@@ -210,12 +210,12 @@ def _spec_581(**changes):
 
 
 def _variant_cases():
-    """spec фикстуры Collabika и spec клипа 581 — на 4 вариантах variant."""
-    return [(name, variant) for name in ("collabika", "clip581") for variant in range(4)]
+    """spec фикстуры промо и spec клипа 581 — на 4 вариантах variant."""
+    return [(name, variant) for name in ("promo_app", "clip581") for variant in range(4)]
 
 
 def _build_case(name, variant):
-    if name == "collabika":
+    if name == "promo_app":
         return _build(variant=variant), ASSETS
     return build_app_promo(_spec_581(variant=variant), FIXTURE_581["assets"]), FIXTURE_581["assets"]
 
@@ -359,7 +359,7 @@ def _canvas_with_assets(tmp_path, monkeypatch):
     plan = canvas.create_canvas_clip(store, 15, "aurora", "Промо")
     ids = {}
     for key, info in ASSETS.items():
-        asset = store.create_montage_asset(kind=info["kind"], label=f"Collabika {key}",
+        asset = store.create_montage_asset(kind=info["kind"], label=f"Promo {key}",
                                            file_path=str(tmp_path / f"{key}.bin"), width=info["width"],
                                            height=info["height"], duration_sec=info["duration"])
         ids[key] = asset["id"]

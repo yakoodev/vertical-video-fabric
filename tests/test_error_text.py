@@ -10,8 +10,8 @@ from app.store_common import (PUBLISH_FILE_CHANGED_ERROR, PUBLISH_FILE_MISSING_E
 
 # Настоящие тексты из базы (17.11) и из кода площадок.
 CASES = [
-    ("канал UCk6xxxxxxxxxxxxxxxxxxxx не найден у этого входа (есть: ни одного)", "youtube_logged_out"),
-    ("канал UCk6xxxxxxxxxxxxxxxxxxxx не найден у этого входа (есть: Другой канал (UCzz))", "youtube_channel_missing"),
+    ("канал UCxxxxxxxxxxxxxxxxxxxxxx не найден у этого входа (есть: ни одного)", "youtube_logged_out"),
+    ("канал UCxxxxxxxxxxxxxxxxxxxxxx не найден у этого входа (есть: Другой канал (UCzz))", "youtube_channel_missing"),
     ("активен другой канал: Мой (UC1), а нужен Второй (UC2)", "youtube_wrong_channel"),
     ("канал YouTube не задан", "youtube_channel_unset"),
     ("Нужны свежие cookie: Error: Request to https://upload.youtube.com//upload/youtubei?prettyPrint=false&alt=json "
@@ -73,11 +73,11 @@ def test_known_errors(raw: str, key: str) -> None:
 
 
 def test_youtube_logged_out_names_account_and_points_to_accounts() -> None:
-    view = error_text.explain("канал UCk6 не найден у этого входа (есть: ни одного)", platform="youtube",
-                              account="vtubika.store")
+    view = error_text.explain("канал UCxx не найден у этого входа (есть: ни одного)", platform="youtube",
+                              account="shop.example")
     assert view == {
         "key": "youtube_logged_out",
-        "text": "Слетел вход в YouTube для аккаунта «vtubika.store»",
+        "text": "Слетел вход в YouTube для аккаунта «shop.example»",
         "action": "обнови куки в «Публикации и аккаунты → Аккаунты»",
         "to": "/pubs?tab=accounts",
     }
@@ -102,11 +102,11 @@ def test_explain_job_takes_platform_and_account_from_failed_target() -> None:
     targets = [
         {"status": "succeeded", "error": "", "platform": "tiktok", "account_label": "tt"},
         {"status": "needs_reauth", "error": "канал UC1 не найден у этого входа (есть: ни одного)",
-         "platform": "youtube", "account_label": "Мура"},
+         "platform": "youtube", "account_label": "Лира"},
     ]
     view = error_text.explain_job(job, targets)
     assert view["key"] == "youtube_logged_out"
-    assert view["text"] == "Слетел вход в YouTube для аккаунта «Мура»"
+    assert view["text"] == "Слетел вход в YouTube для аккаунта «Лира»"
 
 
 RAW_JOB = "Нужны свежие cookie: канал UC1 не найден у этого входа (есть: ни одного)"
@@ -115,7 +115,7 @@ RAW_TARGET = "канал UC1 не найден у этого входа (ест�
 
 def _seed_failed_job(store) -> int:
     account = store.db.execute(
-        "INSERT INTO accounts (platform, label, encrypted_cookies) VALUES ('youtube', 'Мура', 'x')").lastrowid
+        "INSERT INTO accounts (platform, label, encrypted_cookies) VALUES ('youtube', 'Лира', 'x')").lastrowid
     job_id = store.db.execute(
         "INSERT INTO jobs (status, title, source_filename, source_path, source_sha256, source_size_bytes, error) "
         "VALUES ('needs_reauth', 'Ролик', 'a.mp4', '/a.mp4', '', 1, ?)", (RAW_JOB,)).lastrowid
@@ -132,7 +132,7 @@ def test_job_api_home_and_tasks_carry_error_view(tmp_path, monkeypatch) -> None:
     client, store = _client(tmp_path, monkeypatch)
     monkeypatch.setattr(home, "_module_on", lambda _store, _module: True)
     job_id = _seed_failed_job(store)
-    human = "Слетел вход в YouTube для аккаунта «Мура»"
+    human = "Слетел вход в YouTube для аккаунта «Лира»"
 
     job = client.get(f"/api/jobs/{job_id}").json()
     assert job["error"] == RAW_JOB

@@ -183,7 +183,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr("app.ai.editor_agent.client_factory", None)
     source = store.create_source("upload", settings.source_dir / "mura.mp4", original_filename="mura.mp4",
                                  duration_sec=3600, status="ready")
-    pid = P.create_project(store, "Мура", kind="stream_channel", source_ids=[source["id"]])["id"]
+    pid = P.create_project(store, "Лира", kind="stream_channel", source_ids=[source["id"]])["id"]
     return client, store, source, pid
 
 

@@ -284,13 +284,13 @@ def test_transition_rules():
 
 
 def test_alert_once_per_incident_and_again_after_recovery(store):
-    acc = store.upsert_account("youtube", "yakoodev yt", YT_COOKIES)
+    acc = store.upsert_account("youtube", "test yt", YT_COOKIES)
     sent: list[str] = []
     sender = lambda store_, text: sent.append(text) or True  # noqa: E731
     for _ in range(3):
         H.record(store, acc["id"], "needs_reauth", "кнопка «Войти»", sender=sender)
     H.record(store, acc["id"], "error", "прокси упал", sender=sender)
-    assert sent == ["Вход YouTube «yakoodev yt» умер — сними новые куки в приватном окне (инструкция в Настройках)"]
+    assert sent == ["Вход YouTube «test yt» умер — сними новые куки в приватном окне (инструкция в Настройках)"]
     assert _row(store, acc["id"])["session_state"] == "needs_reauth"
     H.record(store, acc["id"], "ok", sender=sender)
     H.record(store, acc["id"], "needs_reauth", sender=sender)
@@ -582,10 +582,10 @@ def test_api_switch_and_settings(tmp_path, monkeypatch):
 
 def test_youtube_never_launches_the_browser(store, monkeypatch):
     _enable(store)
-    acc = store.upsert_account("youtube", "vtubika", YT_COOKIES, proxy_url=PROXY)
-    store.set_account_channel(acc["id"], "@vtubika")
+    acc = store.upsert_account("youtube", "channel-a", YT_COOKIES, proxy_url=PROXY)
+    store.set_account_channel(acc["id"], "@test_channel")
     monkeypatch.setattr(K, "prepare_profile", lambda *a, **k: pytest.fail("профиль Chromium для YouTube"))
-    node = FakeBrowser(yt_answer=_yt_logged_in(channel={"found": True, "label": "@vtubika"}))
+    node = FakeBrowser(yt_answer=_yt_logged_in(channel={"found": True, "label": "@test_channel"}))
     out = K.tick(store, runner=node)
     assert out["state"] == "ok" and out["channel_found"] is True and not out["reseeded"]
     assert node.calls == [] and len(node.yt_calls) == 1
@@ -594,7 +594,7 @@ def test_youtube_never_launches_the_browser(store, monkeypatch):
     assert not call["locked"] and call["env"] is None
     # Секреты — через stdin, как у загрузки: cookie студии, прокси аккаунта, канал.
     assert call["payload"]["proxyUrl"] == PROXY and "SAPISID=5" in call["payload"]["cookie"]
-    assert call["payload"]["channel"] == "@vtubika"
+    assert call["payload"]["channel"] == "@test_channel"
     assert not any("s3cret" in a or "SAPISID" in a for a in call["args"])
     assert not K.profile_dir(acc["id"]).exists()
     # И напрямую браузер YouTube не откроет.
@@ -621,7 +621,7 @@ def test_youtube_logged_out_marks_reauth_alerts_once_and_keeps_cookies(store, mo
     _enable(store)
     sent: list[str] = []
     monkeypatch.setattr(H, "_send_telegram", lambda store_, text: sent.append(text) or True)
-    acc = store.upsert_account("youtube", "vtubika", YT_COOKIES, proxy_url=PROXY)
+    acc = store.upsert_account("youtube", "channel-a", YT_COOKIES, proxy_url=PROXY)
     guest = {"ok": True, "loggedIn": False, "signal": "yt_li", "refreshedCookies": {"__Secure-1PSIDTS": "guest"}}
     # Первый ответ «без входа» — только подозрение: ни сообщения, ни паузы, перепроверка через 5–7 минут.
     out = K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=guest))
@@ -638,7 +638,7 @@ def test_youtube_logged_out_marks_reauth_alerts_once_and_keeps_cookies(store, mo
     out = K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=guest))
     assert out["state"] == "needs_reauth" and out["telegram"] is True
     K.visit(store, acc["id"], runner=FakeBrowser(yt_answer=guest))
-    assert sent == ["Вход YouTube «vtubika» умер — сними новые куки в приватном окне (инструкция в Настройках)"]
+    assert sent == ["Вход YouTube «channel-a» умер — сними новые куки в приватном окне (инструкция в Настройках)"]
     assert _row(store, acc["id"])["session_state"] == "needs_reauth"
     # Вылетевший не проверяется, пока владелец не пришлёт новые cookie.
     assert K.tick(store, runner=FakeBrowser()) is None
@@ -678,7 +678,7 @@ def test_youtube_suspect_cleared_by_a_live_recheck(store, monkeypatch):
     ({"menuChannel": None, "channels": {"count": 0}}, "", "ok"),
     # Канал должен быть (виден в шапке меню или задан у аккаунта), а у входа ни одного — признак смерти (12–16.11).
     ({"menuChannel": True, "channels": {"count": 0}}, "", "needs_reauth"),
-    ({"menuChannel": None, "channels": {"count": 0}}, "@vtubika", "needs_reauth"),
+    ({"menuChannel": None, "channels": {"count": 0}}, "@test_channel", "needs_reauth"),
 ])
 def test_youtube_empty_channel_list_is_dead_only_when_a_channel_is_expected(answer, handle, state):
     data = {"ok": True, "loggedIn": True, "signal": "menu", **answer}
@@ -701,7 +701,7 @@ def test_youtube_success_clears_a_stale_state(store, monkeypatch):
     _enable(store)
     sent: list[str] = []
     monkeypatch.setattr(H, "_send_telegram", lambda store_, text: sent.append(text) or True)
-    acc = store.upsert_account("youtube", "vtubika", YT_COOKIES, proxy_url=PROXY)
+    acc = store.upsert_account("youtube", "channel-a", YT_COOKIES, proxy_url=PROXY)
     H.record(store, acc["id"], "needs_reauth", "в браузере нет SAPISID — Google выкинул из аккаунта",
              source="keepalive:schedule")
     out = K.visit(store, acc["id"], runner=FakeBrowser())
@@ -731,8 +731,8 @@ def test_youtube_not_checked_before_upload(store, tmp_path, monkeypatch):
 
 
 def test_reset_of_youtube_states_left_by_the_browser(store):
-    yt_false = store.upsert_account("youtube", "vtubika", YT_COOKIES, proxy_url=PROXY)
-    yt_off = store.upsert_account("youtube", "yakoodev yt", YT_COOKIES, proxy_url=PROXY)
+    yt_false = store.upsert_account("youtube", "channel-a", YT_COOKIES, proxy_url=PROXY)
+    yt_off = store.upsert_account("youtube", "test yt", YT_COOKIES, proxy_url=PROXY)
     yt_upload = store.upsert_account("youtube", "upload-dead", YT_COOKIES)
     yt_err = store.upsert_account("youtube", "yt-err", YT_COOKIES)
     tt = store.upsert_account("tiktok", "сова", TT_COOKIES, proxy_url=PROXY)

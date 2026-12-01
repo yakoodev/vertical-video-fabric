@@ -4,8 +4,8 @@ import test from 'node:test';
 
 import { check, loginFromMenu, trackingFlags } from './youtube-session.mjs';
 
-const VTUBIKA = 'UCFqc0NBJUuaUuTa6hLsD53w';
-const DEV = 'UCJ0aKr7L0kTqQk2v0kTqQk2';
+const CHANNEL_A = 'UCaaaaaaaaaaaaaaaaaaaaaa';
+const CHANNEL_B = 'UCbbbbbbbbbbbbbbbbbbbbbb';
 
 const menu = (name, handle, channelId) => ({
   actions: [{ openPopupAction: { popup: { multiPageMenuRenderer: { header: { activeAccountHeaderRenderer: {
@@ -48,7 +48,7 @@ function fakeClient({ menuData, menuError, rotate = {} } = {}) {
           }
           if (path === '/account/accounts_list') {
             if (session.account_index > 0) throw new Error('Request failed with status code 403');
-            return { data: switcher([{ name: 'Vtubika store', handle: '@vtubika', channelId: VTUBIKA }]) };
+            return { data: switcher([{ name: 'Test Channel A', handle: '@test_channel_a', channelId: CHANNEL_A }]) };
           }
           calls.push(`FORBIDDEN ${path}`);
           return {};
@@ -61,7 +61,7 @@ function fakeClient({ menuData, menuError, rotate = {} } = {}) {
 
 test('logged in: the account menu header, rotated cookies come back, nothing but reads', async () => {
   const { factory, calls } = fakeClient({
-    menuData: menu('Vtubika store', '@vtubika', VTUBIKA), rotate: { '__Secure-1PSIDTS': 'new' }
+    menuData: menu('Test Channel A', '@test_channel_a', CHANNEL_A), rotate: { '__Secure-1PSIDTS': 'new' }
   });
   const result = await check({ cookie: 'SID=1' }, { createClient: factory });
   assert.equal(result.ok, true);
@@ -88,14 +88,14 @@ test('no signals at all — unknown, not «logged out»', () => {
 });
 
 test('channel: only listed (no switching), missing channel does not make the login dead', async () => {
-  const found = fakeClient({ menuData: menu('Vtubika store', '@vtubika', VTUBIKA) });
-  const ok = await check({ cookie: 'SID=1', channel: '@vtubika' }, { createClient: found.factory });
-  assert.deepEqual(ok.channel, { found: true, label: '@vtubika' });
+  const found = fakeClient({ menuData: menu('Test Channel A', '@test_channel_a', CHANNEL_A) });
+  const ok = await check({ cookie: 'SID=1', channel: '@test_channel_a' }, { createClient: found.factory });
+  assert.deepEqual(ok.channel, { found: true, label: '@test_channel_a' });
   assert.deepEqual(found.calls, ['/account/account_menu', '/account/accounts_list']);
-  const missing = fakeClient({ menuData: menu('Vtubika store', '@vtubika', VTUBIKA) });
-  const other = await check({ cookie: 'SID=1', channel: DEV }, { createClient: missing.factory });
+  const missing = fakeClient({ menuData: menu('Test Channel A', '@test_channel_a', CHANNEL_A) });
+  const other = await check({ cookie: 'SID=1', channel: CHANNEL_B }, { createClient: missing.factory });
   assert.equal(other.loggedIn, true);
-  assert.deepEqual(other.channel, { found: false, label: DEV });
+  assert.deepEqual(other.channel, { found: false, label: CHANNEL_B });
   assert.ok(missing.calls.every((path) => !path.startsWith('FORBIDDEN')));
 });
 
@@ -111,7 +111,7 @@ test('request failure: error text and the cookies Google already rotated', async
 
 // Клиент понарошку с другим ответом списка каналов (остальное — как у fakeClient).
 function withAccountsList(answer) {
-  const base = fakeClient({ menuData: menu('Vtubika store', '@vtubika', VTUBIKA) });
+  const base = fakeClient({ menuData: menu('Test Channel A', '@test_channel_a', CHANNEL_A) });
   const factory = async (jar) => {
     const yt = await base.factory(jar);
     const execute = yt.actions.execute;
@@ -122,7 +122,7 @@ function withAccountsList(answer) {
 }
 
 test('listChannels: count of channels for the login (empty list = dead login), only reads', async () => {
-  const live = fakeClient({ menuData: menu('Vtubika store', '@vtubika', VTUBIKA) });
+  const live = fakeClient({ menuData: menu('Test Channel A', '@test_channel_a', CHANNEL_A) });
   const ok = await check({ cookie: 'SID=1', listChannels: true }, { createClient: live.factory });
   assert.deepEqual(ok.channels, { count: 1 });
   assert.equal(ok.channel, null);
@@ -142,7 +142,7 @@ test('listChannels: the first login did not answer — unknown, not «no channel
 
 test('login without a YouTube channel (download account): header without UC…, menuChannel=false', async () => {
   // 30.11, «для скачивания»: у аккаунта Google нет канала — шапка меню есть, ссылки на канал нет.
-  const { factory } = fakeClient({ menuData: menu('Yakoo', '', '') });
+  const { factory } = fakeClient({ menuData: menu('Test User', '', '') });
   const result = await check({ cookie: 'SID=1', listChannels: true }, { createClient: factory });
   assert.equal(result.loggedIn, true);
   assert.equal(result.signal, 'menu');

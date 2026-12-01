@@ -187,7 +187,7 @@ function SeriesStrip({ series }: { series: ChannelProject[] }) {
           <input
             className="input"
             autoFocus
-            placeholder="Название: «Мура — стримы», «Сериал …»"
+            placeholder="Название: «Мой канал — стримы», «Сериал …»"
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && name.trim() && create.mutate()}

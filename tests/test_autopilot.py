@@ -33,12 +33,12 @@ def env(tmp_path, monkeypatch):
     monkeypatch.delenv("AUTOPILOT_TG_TOKEN", raising=False)
     source = store.create_source("upload", settings.source_dir / "mura.mp4", original_filename="mura.mp4",
                                  duration_sec=3600, status="ready")
-    pid = P.create_project(store, "Мура", kind="stream_channel", source_ids=[source["id"]])["id"]
+    pid = P.create_project(store, "Лира", kind="stream_channel", source_ids=[source["id"]])["id"]
     store.upsert_account("youtube", "yt-main", COOKIE)
     return client, store, source, pid
 
 
-def _clip(store, source_id, title="Мура пугается", tags=()):
+def _clip(store, source_id, title="Лира пугается", tags=()):
     analysis = store.create_ai_analysis(source_id, "manual", status="succeeded")
     seg = store.create_ai_segment(analysis["id"], {"start_sec": 10, "end_sec": 25, "title": title})
     plan = store.create_clip_plan(source_id, analysis["id"], title, segment_ids=[seg["id"]])
@@ -65,8 +65,8 @@ def test_nothing_published_without_approval_then_slot(env):
     _c, store, source, pid = env
     A.update_config(store, pid, {"slots": [{"days": [0, 1, 2, 3, 4], "times": ["18:00"]}], "platforms": ["youtube"]})
     plan = _clip(store, source["id"])
-    card = A.submit_clip(store, plan["id"], title="Мура пугается", tags=["#мура", "vtuber"])
-    assert card["status"] == "pending" and card["trust"] == "approve" and card["tags"] == ["мура", "vtuber"]
+    card = A.submit_clip(store, plan["id"], title="Лира пугается", tags=["#лира", "vtuber"])
+    assert card["status"] == "pending" and card["trust"] == "approve" and card["tags"] == ["лира", "vtuber"]
     assert not _jobs(store)  # без approved — никаких заданий публикации
     assert [b["action"] for b in card["buttons"]] == ["approve", "changes", "reject"]
 
@@ -76,7 +76,7 @@ def test_nothing_published_without_approval_then_slot(env):
     assert len(jobs) == 1 and jobs[0]["status"] == "queued"
     # Ближайший слот после среды 19:00 МСК — четверг 18:00 МСК = 15:00 UTC.
     assert jobs[0]["scheduled_at"] == "2026-11-05 15:00:00"
-    assert "#мура" in jobs[0]["description"] and "#vtuber" in jobs[0]["description"]
+    assert "#лира" in jobs[0]["description"] and "#vtuber" in jobs[0]["description"]
     got = A.get_approval(store, card["id"])
     assert got["scheduled_local"] == "2026-11-05 18:00" and got["publish_status"] == "scheduled"
     with pytest.raises(ValueError):
@@ -400,7 +400,7 @@ def test_weekly_digest(env):
     digest = A.weekly_digest(store, pid)
     assert digest["published"] == 6 and digest["hits"] and len(digest["top"]) == 3
     text = digest["text"]
-    assert "Неделя проекта «Мура»" in text and "Топ:" in text and "Антитоп:" in text
+    assert "Неделя проекта «Лира»" in text and "Топ:" in text and "Антитоп:" in text
     assert "Подтвердились гипотезы" in text
     A.update_config(store, pid, {"digest": {"enabled": True, "weekday": 2, "hour": 10}})
     assert A.digest_due(store, pid)  # среда 19:00 МСК, сводка по средам с 10:00
@@ -472,11 +472,11 @@ def test_tg_secret_encrypted_and_masked(tg):
 
 def test_tg_card_sent_as_video_with_buttons(tg):
     _c, store, source, pid = tg
-    card = A.submit_clip(store, _clip(store, source["id"])["id"], title="Мура пугается", description="лучшее")
+    card = A.submit_clip(store, _clip(store, source["id"])["id"], title="Лира пугается", description="лучшее")
     assert card["tg_state"] == "queued"
     assert notify_tg.send_queued_cards(store) == 1
     method, data, files = next(c for c in FakeTG.calls if c[0] == "sendVideo")
-    assert files == ["video"] and data["message_thread_id"] == 5 and "Мура пугается" in data["caption"]
+    assert files == ["video"] and data["message_thread_id"] == 5 and "Лира пугается" in data["caption"]
     buttons = [b[0]["callback_data"] for b in data["reply_markup"]["inline_keyboard"]]
     assert buttons == [f"vvf:{card['id']}:approve", f"vvf:{card['id']}:changes", f"vvf:{card['id']}:reject"]
     assert A.get_approval(store, card["id"])["tg_state"] == "sent"
@@ -529,10 +529,10 @@ def test_tg_project_topic_and_chat_reply(tg, monkeypatch):
     _c, store, _source, pid = tg
     res = notify_tg.create_project_topic(store, pid)
     assert res["mode"] == "topic" and res["thread_id"] == 77
-    monkeypatch.setattr("app.ai.editor_agent.client_factory", lambda: Scripted([[{"text": "Привет, я агент Муры."}]]))
+    monkeypatch.setattr("app.ai.editor_agent.client_factory", lambda: Scripted([[{"text": "Привет, я агент Лиры."}]]))
     notify_tg.handle_update(store, _msg("как дела у канала?", thread=77))
     assert project_chat.wait(pid, 10)
-    sent = [c for c in FakeTG.calls if c[0] == "sendMessage" and c[1].get("text") == "Привет, я агент Муры."]
+    sent = [c for c in FakeTG.calls if c[0] == "sendMessage" and c[1].get("text") == "Привет, я агент Лиры."]
     assert sent and sent[0][1]["message_thread_id"] == 77
     assert [m["role"] for m in project_chat.list_messages(store, pid)] == ["user", "assistant"]
 
@@ -560,7 +560,7 @@ def test_mcp_tools(env):
     _c, store, source, pid = env
     A.update_config(store, pid, {"platforms": ["youtube"], "slots": [{"days": [3], "times": ["18:00"]}]})
     plan = _clip(store, source["id"])
-    res = mcp_call_tool(store, "submit_for_approval", {"clip_id": plan["id"], "title": "Мура", "tags": ["мура"]})
+    res = mcp_call_tool(store, "submit_for_approval", {"clip_id": plan["id"], "title": "Лира", "tags": ["лира"]})
     assert not res["isError"] and res["structuredContent"]["approval"]["status"] == "pending"
     listed = mcp_call_tool(store, "list_approvals", {"source_id": source["id"], "status": "pending"})
     assert len(listed["structuredContent"]["approvals"]) == 1
@@ -579,18 +579,18 @@ def test_submit_runs_quality_lint_without_blocking(env, monkeypatch):
     rs["layers"] = [{"id": "low", "type": "text", "start": 0, "end": 3, "x": 0.5, "y": 0.77,
                      "props": {"text": "ПОДПИСЬ", "size": 80}}]
     store.set_clip_plan_render_settings(plan["id"], rs)
-    card = A.submit_clip(store, plan["id"], title="Мура")
+    card = A.submit_clip(store, plan["id"], title="Лира")
     # Линт — предупреждения: карточка ушла, а подпись Reels (площадка проекта) названа.
     assert card["status"] == "pending" and card["lint"]["counts"]["warn"] >= 1
     assert any("Instagram Reels" in w for w in card["lint"]["warnings"])
     submitted = [e for e in A.list_events(store, pid) if e["event"] == "submitted"]
     assert submitted
-    res = mcp_call_tool(store, "submit_for_approval", {"clip_id": plan["id"], "title": "Мура v2"})
+    res = mcp_call_tool(store, "submit_for_approval", {"clip_id": plan["id"], "title": "Лира v2"})
     content = res["structuredContent"]
     assert not res["isError"] and content["lint"]["counts"]["warn"] >= 1 and "lint_clip" in content["note"]
     # Линт упал — отправка всё равно проходит.
     monkeypatch.setattr("app.quality_lint.lint_clip", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
-    again = A.submit_clip(store, plan["id"], title="Мура v3")
+    again = A.submit_clip(store, plan["id"], title="Лира v3")
     assert again["status"] == "pending" and "lint" not in again
 
 

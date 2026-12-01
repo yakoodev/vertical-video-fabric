@@ -34,7 +34,7 @@ def _seg(start, end):
 
 
 def test_real_case_scraps_between_long_cuts():
-    # Горизонталка Муры: два выреза на 6 и 13 с, между ними — одно слово на 0.8 с.
+    # Горизонталка Лиры: два выреза на 6 и 13 с, между ними — одно слово на 0.8 с.
     words = _phrase(0, 10) + [_w("Да", 16.2, 16.8)] + _phrase(30, 40)
     cuts = [{"start": 10, "end": 16}, {"start": 17, "end": 30}]
     islands = kept_islands(cuts, words, total=40.0)

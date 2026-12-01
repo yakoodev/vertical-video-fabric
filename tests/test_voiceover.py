@@ -259,7 +259,7 @@ def test_narrator_voice_from_brief(canvas, monkeypatch):
     from app.projects_brief import narrator_voice, update_brief
 
     store, clip_id = canvas
-    project = P.create_project(store, "vtubika.store") if hasattr(P, "create_project") else None
+    project = P.create_project(store, "shop.example") if hasattr(P, "create_project") else None
     if project is None:
         pytest.skip("нет create_project")
     pid = int(project["id"])
@@ -334,7 +334,7 @@ def test_check_catches_subtitles_off_the_voice_and_silent_tail(canvas):
 
     # Субтитры со словами, которых нет в голосе (обрезанный текст A1).
     extra = words + [{"word": x, "start": out["voice_end"] + 0.2 + i * 0.3, "end": out["voice_end"] + 0.45 + i * 0.3}
-                     for i, x in enumerate(["платишь", "рублях", "сайте", "vtubika"])]
+                     for i, x in enumerate(["платишь", "рублях", "сайте", "shopexample"])]
     run_tool(ctx, "set_subtitle_words", {"words": extra, "align": False})
     report = _check(store, clip_id, levels=False)
     assert "sub_unheard" in _codes(report)

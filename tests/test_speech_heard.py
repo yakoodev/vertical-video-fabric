@@ -18,7 +18,7 @@ from app.speech_heard import (
 from app.speech_onsets import snap_payload, trim_stretched
 from test_api_pipeline import _client
 
-FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "sub_sync_mura_v3.json").read_text(encoding="utf-8"))
+FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "sub_sync_stream_v3.json").read_text(encoding="utf-8"))
 CLIPS = sorted(FIXTURE["clips"])
 
 
@@ -104,7 +104,7 @@ def test_stretched_recognised_word_counts_from_its_end():
 
 
 def test_same_word_goes_to_the_nearest_voice():
-    # «Привет!» Муры и то же слово чата пятью секундами позже: распознанное слово одно.
+    # «Привет!» Лиры и то же слово чата пятью секундами позже: распознанное слово одно.
     words = [_w("Привет!", 41.2, 41.9, "A"), _w("Привет", 46.5, 47.2, "C")]
     found = align_words(words, [_w("Привет!", 41.2, 41.9)])
     assert list(found) == [0]

@@ -64,7 +64,7 @@ def test_centered_title_nameplate_emoji_and_sticker():
     layers = motion.normalize_layers([
         _text("ok", "НОРМ", y=0.4),
         {"id": "np", "type": "nameplate", "start": 0, "end": 6, "x": 0.9, "y": 0.6,
-         "props": {"handle": "sareamura", "platform": "twitch"}},
+         "props": {"handle": "test_streamer", "platform": "twitch"}},
         {"id": "em", "type": "emoji", "start": 0, "end": 2, "x": 0.95, "y": 0.7, "props": {"char": "😂", "size": 160}},
         {"id": "st", "type": "image", "start": 0, "end": 2, "x": 0.94, "y": 0.75,
          "props": {"src": "sticker:pack/cat", "w": 220}},

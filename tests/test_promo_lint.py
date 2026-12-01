@@ -73,7 +73,7 @@ def _fixed_575():
     link = layers["l_1af6db"]["props"]
     link.update({"color": "#ffffff", "size": 56, "bg": {"color": "#ff6a1f", "opacity": 1, "radius": 24,
                                                          "padX": 28, "padY": 14}})
-    link["text"] = "t.me/Collabikabot"
+    link["text"] = "t.me/demo_app_bot"
     return list(layers.values())
 
 
@@ -196,7 +196,7 @@ def test_add_layers_on_canvas_warns_about_title_over_phone(tmp_path, monkeypatch
     assert any(w.startswith("нет финала") for w in res["warnings"]), res["warnings"]
     clip, ok = run_tool(ctx, "get_clip", {})
     assert ok and any(w.startswith("пустой кадр 6.0–10.0 с") for w in clip["warnings"]), clip["warnings"]
-    cta = {"type": "text", "start": 5.8, "end": 10, "y": 0.5, "props": {"text": "t.me/Collabikabot", "size": 60}}
+    cta = {"type": "text", "start": 5.8, "end": 10, "y": 0.5, "props": {"text": "t.me/demo_app_bot", "size": 60}}
     res, ok = run_tool(ctx, "add_layers", {"layers": [cta]})
     assert ok and not any(w.startswith(("пустой кадр", "нет финала")) for w in res["warnings"]), res["warnings"]
 

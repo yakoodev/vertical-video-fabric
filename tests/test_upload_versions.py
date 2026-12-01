@@ -40,7 +40,7 @@ def test_upload_key_keeps_episode_numbers():
     assert U.upload_key("Гайд №5") == U.upload_key("Гайд №5 (v1b)") == U.upload_key("гайд_№5_v2.mp4") == "гайд 5"
     assert U.upload_key("Сова 24 — финал") == U.upload_key("Сова 24 ver.3") == "сова 24"
     assert U.upload_key("Гайд №5") != U.upload_key("Гайд №6")
-    assert U.upload_key("Мура 1/4") != U.upload_key("Мура 2/4")
+    assert U.upload_key("Лира 1/4") != U.upload_key("Лира 2/4")
     assert U.upload_key("Проснулся в 3 часа") == "проснулся в 3 часа"  # «в 3» — не пометка версии
 
 

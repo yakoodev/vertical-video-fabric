@@ -39,7 +39,7 @@ def _upload(client, name="my-edit.mp4", **data):
 def _foreign(store, count: int = 3) -> dict:
     """Чужие планы и рендеры: у загрузки номер рендера не совпадёт с номером плана, а по её номеру лежит чужой клип."""
     source = add_source(store)
-    plan = add_plan(store, source, "Мура: чужой клип")
+    plan = add_plan(store, source, "Лира: чужой клип")
     for _ in range(count):
         add_render(store, plan)
     return plan

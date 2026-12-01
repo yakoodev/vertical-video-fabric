@@ -151,9 +151,9 @@ test('helpers', async () => {
 
 // --- Канал: у одного входа Google несколько каналов (10.11 ролик ушёл не на тот) ---------------------- //
 
-const VTUBIKA = 'UCFqc0NBJUuaUuTa6hLsD53w';
-const DEV = 'UCk6k6kwZyYr3LMDAqyQ7pdg';
-const PERSONAL = 'UCSBt6RRscIXKNOYHI5VNv1g';
+const CHANNEL_A = 'UCaaaaaaaaaaaaaaaaaaaaaa';
+const CHANNEL_B = 'UCbbbbbbbbbbbbbbbbbbbbbb';
+const PERSONAL = 'UCcccccccccccccccccccccc';
 
 function accountItem({ name, handle, channelId, pageId, authUser, selected = false }) {
   const tokens = [];
@@ -173,10 +173,10 @@ function accountItem({ name, handle, channelId, pageId, authUser, selected = fal
 
 // Ответ переключателя каналов, как пришёл 10.11 (только нужные поля): authuser=1 — 403.
 const LOGINS = {
-  0: [accountItem({ name: 'Vtubika store', handle: '@vtubika', channelId: VTUBIKA, authUser: 0, selected: true })],
+  0: [accountItem({ name: 'Test Channel A', handle: '@test_channel_a', channelId: CHANNEL_A, authUser: 0, selected: true })],
   2: [
-    accountItem({ name: 'Яков Мишка', handle: '@ЯковМишка-о2ь', channelId: PERSONAL, authUser: 2, selected: true }),
-    accountItem({ name: 'Yakoo dev', handle: '@yakoodev', channelId: DEV, pageId: '113000', authUser: 2 })
+    accountItem({ name: 'Тест Канал', handle: '@ТестКанал-о2ь', channelId: PERSONAL, authUser: 2, selected: true }),
+    accountItem({ name: 'Test Channel B', handle: '@test_channel_b', channelId: CHANNEL_B, pageId: '113000', authUser: 2 })
   ]
 };
 const switcher = (items) => ({
@@ -189,7 +189,7 @@ const menu = (name, handle, channelId) => ({
   } } } } } }]
 });
 const CHANNELS = {
-  [VTUBIKA]: ['Vtubika store', '@vtubika'], [DEV]: ['Yakoo dev', '@yakoodev'], [PERSONAL]: ['Яков Мишка', '@ЯковМишка-о2ь']
+  [CHANNEL_A]: ['Test Channel A', '@test_channel_a'], [CHANNEL_B]: ['Test Channel B', '@test_channel_b'], [PERSONAL]: ['Тест Канал', '@ТестКанал-о2ь']
 };
 
 // Клиент youtubei.js понарошку: какой канал активен — по authuser + pageId, как у YouTube.
@@ -209,8 +209,8 @@ function channelClient({ accountIndex = 0, onBehalfOfUser, activeOverride } = {}
           return { data: switcher(items) };
         }
         if (path === '/account/account_menu') {
-          let id = session.account_index === 2 ? PERSONAL : VTUBIKA;
-          if (onBehalfOfUser === '113000') id = DEV;
+          let id = session.account_index === 2 ? PERSONAL : CHANNEL_A;
+          if (onBehalfOfUser === '113000') id = CHANNEL_B;
           if (activeOverride) id = activeOverride;
           return { data: menu(...CHANNELS[id], id) };
         }
@@ -232,21 +232,21 @@ async function channelRun(payload, { activeOverride } = {}) {
 }
 
 test('channel id: switches to the brand channel of the other login and uploads there', async () => {
-  const { result, calls } = await channelRun({ channel: DEV });
+  const { result, calls } = await channelRun({ channel: CHANNEL_B });
   assert.equal(result.ok, true);
   assert.equal(calls.upload, 1);
-  assert.deepEqual(calls.created.at(-1), { accountIndex: 2, onBehalfOfUser: '113000', channelId: DEV });
-  assert.deepEqual(result.channel, { id: DEV, name: 'Yakoo dev', handle: '@yakoodev' });
+  assert.deepEqual(calls.created.at(-1), { accountIndex: 2, onBehalfOfUser: '113000', channelId: CHANNEL_B });
+  assert.deepEqual(result.channel, { id: CHANNEL_B, name: 'Test Channel B', handle: '@test_channel_b' });
 });
 
 test('handle and exact name match too; the default channel needs no new client', async () => {
-  const byHandle = await channelRun({ channel: '@YakooDev' });
-  assert.equal(byHandle.result.channel.id, DEV);
-  const byName = await channelRun({ channel: 'yakoo dev' });
-  assert.equal(byName.result.channel.id, DEV);
-  const own = await channelRun({ channel: VTUBIKA });
+  const byHandle = await channelRun({ channel: '@Test_Channel_B' });
+  assert.equal(byHandle.result.channel.id, CHANNEL_B);
+  const byName = await channelRun({ channel: 'test channel b' });
+  assert.equal(byName.result.channel.id, CHANNEL_B);
+  const own = await channelRun({ channel: CHANNEL_A });
   assert.equal(own.calls.created.length, 1);
-  assert.equal(own.result.channel.id, VTUBIKA);
+  assert.equal(own.result.channel.id, CHANNEL_A);
 });
 
 test('unknown channel: no upload, clear error with what the login has', async () => {
@@ -254,16 +254,16 @@ test('unknown channel: no upload, clear error with what the login has', async ()
   assert.equal(result.ok, false);
   assert.equal(result.channelError, true);
   assert.match(result.error, /канал UCxxxxxxxxxxxxxxxxxxxxxx не найден у этого входа/);
-  assert.match(result.error, /Vtubika store/);
+  assert.match(result.error, /Test Channel A/);
   assert.equal(calls.upload, 0);
   assert.equal(calls.read, 0);
   assert.ok(result.identities.length === 3 && result.identities.every((it) => !('pageId' in it)));
 });
 
 test('switch did not take: verification fails, nothing is uploaded', async () => {
-  const { result, calls } = await channelRun({ channel: DEV }, { activeOverride: VTUBIKA });
+  const { result, calls } = await channelRun({ channel: CHANNEL_B }, { activeOverride: CHANNEL_A });
   assert.equal(result.ok, false);
-  assert.match(result.error, /активен другой канал: «Vtubika store» \(UCFqc0NBJUuaUuTa6hLsD53w\), а нужен «Yakoo dev»/);
+  assert.match(result.error, /активен другой канал: «Test Channel A» \(UCaaaaaaaaaaaaaaaaaaaaaa\), а нужен «Test Channel B»/);
   assert.equal(calls.upload, 0);
 });
 
@@ -271,35 +271,35 @@ test('no channel set: old behaviour, the result tells where the video went', asy
   const { result, calls } = await channelRun({});
   assert.equal(result.ok, true);
   assert.equal(calls.created.length, 1);
-  assert.equal(result.channel.id, VTUBIKA);
+  assert.equal(result.channel.id, CHANNEL_A);
 });
 
 test('dry run stops before reading or uploading the file', async () => {
-  const { result, calls } = await channelRun({ channel: DEV, dryRun: true, filePath: '/no/such/file' });
+  const { result, calls } = await channelRun({ channel: CHANNEL_B, dryRun: true, filePath: '/no/such/file' });
   assert.equal(result.ok, true);
   assert.equal(result.dryRun, true);
-  assert.equal(result.channel.id, DEV);
+  assert.equal(result.channel.id, CHANNEL_B);
   assert.equal(calls.read, 0);
   assert.equal(calls.upload, 0);
-  assert.deepEqual(result.identities.map((it) => it.channelId), [VTUBIKA, PERSONAL, DEV]);
+  assert.deepEqual(result.identities.map((it) => it.channelId), [CHANNEL_A, PERSONAL, CHANNEL_B]);
   assert.deepEqual(result.refreshedCookies, {});
 });
 
 test('channel parsing helpers', () => {
-  assert.deepEqual(parseChannelTarget(DEV), { id: DEV, label: DEV });
-  assert.equal(parseChannelTarget('@ЯковМишка-о2ь').handle, 'яковмишка-о2ь');
+  assert.deepEqual(parseChannelTarget(CHANNEL_B), { id: CHANNEL_B, label: CHANNEL_B });
+  assert.equal(parseChannelTarget('@ТестКанал-о2ь').handle, 'тестканал-о2ь');
   assert.equal(parseChannelTarget('  '), null);
   const ids = identitiesFromAccountsList(switcher(LOGINS[2]), 5);
-  assert.deepEqual(ids.map((it) => [it.channelId, it.authUser, it.pageId]), [[PERSONAL, 2, ''], [DEV, 2, '113000']]);
-  assert.equal(matchIdentity(ids, parseChannelTarget('@yakoodev')).channelId, DEV);
+  assert.deepEqual(ids.map((it) => [it.channelId, it.authUser, it.pageId]), [[PERSONAL, 2, ''], [CHANNEL_B, 2, '113000']]);
+  assert.equal(matchIdentity(ids, parseChannelTarget('@test_channel_b')).channelId, CHANNEL_B);
   assert.equal(matchIdentity(ids, parseChannelTarget('@nobody')), null);
-  assert.deepEqual(activeChannelFromMenu(menu('Yakoo dev', '@yakoodev', DEV)), { channelId: DEV, name: 'Yakoo dev', handle: '@yakoodev' });
+  assert.deepEqual(activeChannelFromMenu(menu('Test Channel B', '@test_channel_b', CHANNEL_B)), { channelId: CHANNEL_B, name: 'Test Channel B', handle: '@test_channel_b' });
   assert.equal(activeChannelFromMenu({}), null);
 });
 
 // --- Загрузка на канал-бренд: 10.11 задание 117 — 401 у upload.youtube.com из-за X-Goog-PageId -------- //
 
-const BRAND = { authUser: 2, pageId: '113000', channelId: DEV };
+const BRAND = { authUser: 2, pageId: '113000', channelId: CHANNEL_B };
 
 // Запрос, как его отдаёт в fetch HTTPClient youtubei.js: Request + init с Headers и телом.
 function libRequest(url, headers, body) {
@@ -336,7 +336,7 @@ test('brand upload: createvideo keeps PageId and names the channel', () => {
   }, body);
   const patched = brandUploadRequest(input, init, BRAND);
   const sent = JSON.parse(patched.init.body);
-  assert.equal(sent.channelId, DEV);
+  assert.equal(sent.channelId, CHANNEL_B);
   assert.equal(sent.context.user.onBehalfOfUser, '113000');
   assert.deepEqual(sent.resourceId, { scottyResourceId: { id: 'r' } });
   assert.equal(patched.init.headers.get('x-goog-pageid'), '113000');
@@ -426,7 +426,7 @@ test('real youtubei.js studio.upload for the brand: start without PageId, create
   assert.equal(create.headers.get('x-goog-pageid'), '113000');
   assert.equal(create.headers.get('x-goog-authuser'), '2');
   const body = JSON.parse(create.body);
-  assert.equal(body.channelId, DEV);
+  assert.equal(body.channelId, CHANNEL_B);
   assert.equal(body.context.user.onBehalfOfUser, '113000');
   assert.equal(body.resourceId.scottyResourceId.id, 'res1');
   assert.equal(body.initialMetadata.privacy.newPrivacy, 'UNLISTED');

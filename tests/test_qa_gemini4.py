@@ -18,7 +18,7 @@ from app.agent_tools import ToolContext, run_tool
 from app.profanity import DEFAULT_GROUPS, GROUPS, classify_token
 from test_cuts import _mock_render
 
-REQUEST = ("Смонтируй по плейбуку vtuber-story: история витубера Муры — она думает, что по монитору ползёт "
+REQUEST = ("Смонтируй по плейбуку vtuber-story: история витубера Лиры — она думает, что по монитору ползёт "
            "огромный таракан; панчлайн «Я обосралась» в конце. Мат заглушить (censor_profanity).")
 
 

@@ -74,7 +74,7 @@ def test_apply_brand_places_intro_and_outro_to_last_frame(tmp_path, monkeypatch)
     logo, _track = _assets(store, tmp_path, monkeypatch)
     calls: list = []
     monkeypatch.setattr(T, "build_template", _fake_build(calls))
-    brand = store.create_brand("yakoodev", logo_asset_id=logo["id"],
+    brand = store.create_brand("test_brand", logo_asset_id=logo["id"],
                                logo_intro={"on": True, "min_clip_sec": 0}, logo_outro={"on": True, "min_clip_sec": 0})
 
     out = client.post(f"/api/clip-plans/{plan['id']}/apply-brand", json={"brand_id": brand["id"]})
@@ -150,7 +150,7 @@ def test_mcp_apply_brand_logo_overrides(tmp_path, monkeypatch):
     logo, _track = _assets(store, tmp_path, monkeypatch)
     calls: list = []
     monkeypatch.setattr(T, "build_template", _fake_build(calls))
-    brand = store.create_brand("yakoodev", logo_asset_id=logo["id"], logo_outro=True)
+    brand = store.create_brand("test_brand", logo_asset_id=logo["id"], logo_outro=True)
     props = get_tool("apply_brand").parameters["properties"]
     assert props["logo_intro"]["type"] == props["logo_outro"]["type"] == "boolean"
     ctx = ToolContext(store=store, clip_plan_id=plan["id"])
@@ -236,7 +236,7 @@ def test_apply_brand_with_real_templates(tmp_path, monkeypatch):
     _no_vision(monkeypatch)
     _client, store, _source, plan, _a, _b = _setup(tmp_path, monkeypatch)
     logo, _track = _assets(store, tmp_path, monkeypatch)
-    brand = store.create_brand("yakoodev", logo_asset_id=logo["id"], logo_intro={"on": True, "min_clip_sec": 0},
+    brand = store.create_brand("test_brand", logo_asset_id=logo["id"], logo_intro={"on": True, "min_clip_sec": 0},
                                logo_outro={"on": True, "min_clip_sec": 0, "color": "#ffd600"})
     out = brand_kit.apply_brand(store, plan["id"], brand["id"])
     layers = {l["id"]: l for l in store.get_clip_plan(plan["id"])["render_settings"]["layers"]}

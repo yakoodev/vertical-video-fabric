@@ -105,11 +105,11 @@ const DEMO_WORDS = "это был самый лучший момент всег�
 
 // Сообщения-образец для карточки «Чат стрима».
 const DEMO_CHAT = [
-  ["benzin_fan", "#ff6b6b", "АХАХАХ КЕК"],
-  ["yakoodev", "#8b5cf6", "это легендарно"],
-  ["ChefaChefa", "#22c55e", "W W W"],
-  ["eklsn99", "#38bdf8", "клип в студию!!"],
-  ["murrcka", "#f59e0b", "ору"],
+  ["viewer_one", "#ff6b6b", "АХАХАХ КЕК"],
+  ["viewer_two", "#8b5cf6", "это легендарно"],
+  ["ViewerThree", "#22c55e", "W W W"],
+  ["viewer44", "#38bdf8", "клип в студию!!"],
+  ["viewer_five", "#f59e0b", "ору"],
 ].map(([user, color, text], i) => ({ t: 0.1 + i * 0.25, user, color, text, fragments: [{ text }], badges: [] }));
 
 const PREVIEW_W = 135;

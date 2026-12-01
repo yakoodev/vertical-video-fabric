@@ -303,7 +303,7 @@ def test_chat_thread_shows_session_spend(tmp_path, monkeypatch):
 
     client, store = _client(tmp_path, monkeypatch)
     monkeypatch.setattr("app.ai.editor_agent.client_factory", None)
-    pid = P.create_project(store, "Мура", kind="stream_channel")["id"]
+    pid = P.create_project(store, "Лира", kind="stream_channel")["id"]
     thread = client.post("/api/chat/threads", json={"project_id": pid}).json()
     gemini = FakeGemini([[_answer("Привет", usage=_usage(prompt=1_000_000, out=0))]] * 3)
     sent = C.send_to_thread(store, thread["id"], "привет", client=gemini)

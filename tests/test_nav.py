@@ -42,10 +42,10 @@ def add_plan(store, source: dict, title: str) -> dict:
 @pytest.mark.parametrize(
     ("name", "kwargs", "want"),
     [
-        ("Мура Minecraft", {}, "Мура Minecraft"),
+        ("Лира Minecraft", {}, "Лира Minecraft"),
         ("promo_final_v2.mp4", {}, "promo final v2"),
         ("twitch-2915543509.mp4", {"vod_title": "Майнкрафт с чибиками"}, "Майнкрафт с чибиками"),
-        ("twitch-2915543509.mp4", {"plan_titles": ["Мура Minecraft 1/4", "Мура Minecraft 2/4", "Мура: мать года"]}, "Мура Minecraft"),
+        ("twitch-2915543509.mp4", {"plan_titles": ["Лира Minecraft 1/4", "Лира Minecraft 2/4", "Лира: мать года"]}, "Лира Minecraft"),
         ("twitch-2905714957.mp4", {"plan_titles": ["Кошка", "Паркуйтесь сами"]}, "Стрим 20.10"),
         ("e396f3f9827f4fa4bd63858819c45e6a.mp4", {"tag_title": "Видео с тегом"}, "Видео с тегом"),
         ("gromfaer-685246-s9-e1-Сыендук.mp4", {}, "Сезон 9, серия 1 (Сыендук)"),
@@ -60,22 +60,22 @@ def test_video_title(name: str, kwargs: dict, want: str) -> None:
 
 
 def test_owner_name_wins_over_hints() -> None:
-    source = {"original_filename": "Мура 27.10", "source_type": "twitch_url", "created_at": "2026-10-20 12:59:05"}
-    assert nav.video_title(source, plan_titles=["Что-то 1/2"], vod_title="Название VOD") == "Мура 27.10"
+    source = {"original_filename": "Лира 27.10", "source_type": "twitch_url", "created_at": "2026-10-20 12:59:05"}
+    assert nav.video_title(source, plan_titles=["Что-то 1/2"], vod_title="Название VOD") == "Лира 27.10"
 
 
 def test_titles_for_reads_plans_and_vod(store) -> None:
-    project = P.create_project(store, "Мура", kind="stream_channel")
+    project = P.create_project(store, "Лира", kind="stream_channel")
     with_parts = add_source(store, "twitch-1.mp4", "twitch_url", project["id"])
-    add_plan(store, with_parts, "Мура Minecraft 1/4")
+    add_plan(store, with_parts, "Лира Minecraft 1/4")
     bare = add_source(store, "twitch-2.mp4", "twitch_url", project["id"])
     names = nav.titles_for(store, [with_parts, bare])
-    assert names[with_parts["id"]] == "Мура Minecraft"
+    assert names[with_parts["id"]] == "Лира Minecraft"
     assert names[bare["id"]].startswith("Стрим ")
 
 
 def test_nav_counts(store) -> None:
-    mura = P.create_project(store, "Мура", kind="stream_channel")
+    mura = P.create_project(store, "Лира", kind="stream_channel")
     empty = P.create_project(store, "Пусто")
     source = add_source(store, "twitch-1.mp4", "twitch_url", mura["id"])
     add_source(store, "file.mp4")
@@ -91,14 +91,14 @@ def test_nav_counts(store) -> None:
 
 
 def test_project_videos_light_list(store) -> None:
-    project = P.create_project(store, "Мура", kind="stream_channel")
+    project = P.create_project(store, "Лира", kind="stream_channel")
     source = add_source(store, "twitch-1.mp4", "twitch_url", project["id"])
-    add_plan(store, source, "Мура 27.10 1/4")
+    add_plan(store, source, "Лира 27.10 1/4")
     outside = add_source(store, "other.mp4")
     data = nav.project_videos(store, project["id"])
     assert [v["id"] for v in data["videos"]] == [source["id"]]
     row = data["videos"][0]
-    assert row["name"] == "Мура 27.10"
+    assert row["name"] == "Лира 27.10"
     assert row["kind"] == "Стрим"
     assert row["clips"] == 1 and row["no_render"] == 1
     assert row["has_file"] is False
@@ -125,7 +125,7 @@ def test_inbox_questions_all_projects(store) -> None:
 
 
 def test_list_clips_for_project_keeps_other_modes(store) -> None:
-    project = P.create_project(store, "Мура", kind="stream_channel")
+    project = P.create_project(store, "Лира", kind="stream_channel")
     inside = add_source(store, "twitch-1.mp4", "twitch_url", project["id"])
     outside = add_source(store, "other.mp4")
     own = store.create_clip(inside["id"], title="В проекте")
@@ -140,7 +140,7 @@ def test_download_lands_in_project(store) -> None:
         def ingest_url(self, url: str, quality: str = "") -> dict:
             return add_source(store, "twitch-9.mp4", "twitch_url")
 
-    project = P.create_project(store, "Мура", kind="stream_channel")
+    project = P.create_project(store, "Лира", kind="stream_channel")
     service = DownloadService(Ingestor())
     seen: list[dict] = []
 
@@ -159,17 +159,17 @@ def test_download_lands_in_project(store) -> None:
 
 def test_api_routes(client_store) -> None:
     c, store = client_store
-    project = c.post("/api/projects", json={"name": "Мура", "kind": "stream_channel"}).json()
+    project = c.post("/api/projects", json={"name": "Лира", "kind": "stream_channel"}).json()
     source = add_source(store, "twitch-1.mp4", "twitch_url", project["id"])
-    add_plan(store, source, "Мура Minecraft 1/4")
+    add_plan(store, source, "Лира Minecraft 1/4")
 
     state = c.get("/api/nav").json()
     assert state["projects"][0]["videos"] == 1
     videos = c.get(f"/api/nav/videos?project_id={project['id']}").json()["videos"]
-    assert videos[0]["name"] == "Мура Minecraft"
-    assert c.get(f"/api/sources/{source['id']}").json()["display_name"] == "Мура Minecraft"
-    assert c.get("/api/sources?lite=1").json()[0]["display_name"] == "Мура Minecraft"
-    assert c.get(f"/api/projects/{project['id']}").json()["sources"][0]["display_name"] == "Мура Minecraft"
+    assert videos[0]["name"] == "Лира Minecraft"
+    assert c.get(f"/api/sources/{source['id']}").json()["display_name"] == "Лира Minecraft"
+    assert c.get("/api/sources?lite=1").json()[0]["display_name"] == "Лира Minecraft"
+    assert c.get(f"/api/projects/{project['id']}").json()["sources"][0]["display_name"] == "Лира Minecraft"
     assert c.get(f"/api/projects/{project['id']}/clips").json() == []
     assert c.get("/api/projects/999/clips").status_code == 404
     assert c.get("/api/stream-questions").json()["questions"] == []

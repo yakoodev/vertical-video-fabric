@@ -154,7 +154,7 @@ def _coded(u: dict) -> dict:
 
 
 def test_minute_notation_is_undone_by_whisper_words():
-    # Клип Муры: «Потап, ты где» у whisper на 79.9 с, у модели на 119.6 — это 1:19.6.
+    # Клип Лиры: «Потап, ты где» у whisper на 79.9 с, у модели на 119.6 — это 1:19.6.
     whisper = _speech(12, 10.0) + _speech(12, 80.0) + _speech(12, 150.0)
     utterances = [_coded(_utter("A", whisper[0:12])), _coded(_utter("B", whisper[12:24])), _coded(_utter("A", whisper[24:36]))]
     assert utterances[1]["start"] == 120.0 and utterances[2]["start"] == 230.0
@@ -259,10 +259,10 @@ def test_long_clip_is_heard_by_windows_with_one_letter_per_voice(monkeypatch):
     start = windows[1]["start"]
     one = [w for w in mura + guest if w["start"] < windows[0]["end"]]
     two = [w for w in mura + guest if w["start"] >= start]
-    # Первое окно: Мура A, гость B. Второе: модель поменяла буквы, гость A, остаток Муры B.
-    answer_one = {"speakers": {"A": "Мура", "B": "гость"},
+    # Первое окно: Лира A, гость B. Второе: модель поменяла буквы, гость A, остаток Лиры B.
+    answer_one = {"speakers": {"A": "Лира", "B": "гость"},
                   "utterances": _phrases([w for w in one if w in mura], "A", 0.0) + _phrases([w for w in one if w in guest], "B", 0.0)}
-    answer_two = {"speakers": {"A": "гость", "B": "Мура"},
+    answer_two = {"speakers": {"A": "гость", "B": "Лира"},
                   "utterances": _phrases([w for w in two if w in guest], "A", start) + _phrases([w for w in two if w in mura], "B", start)}
     client = _WindowClient([answer_one, answer_two])
     out = separate_voices(store, 1, client)
@@ -282,14 +282,14 @@ def test_long_clip_uses_voiceprints_when_overlap_says_nothing(monkeypatch):
     monkeypatch.setattr("app.ai.speakers._audio_piece", lambda audio, a, b: b"x")
     first = _speech(300, 0.0)
     second = _speech(300, 150.0)
-    vectors = {"мура": np.array([1.0, 0.0]), "гость": np.array([0.0, 1.0])}
+    vectors = {"лира": np.array([1.0, 0.0]), "гость": np.array([0.0, 1.0])}
     seen = []
 
     def prints(words):
         seen.append(1)
         out = {}
         for w in words:
-            person = "мура" if w["start"] < 150 else "гость"
+            person = "лира" if w["start"] < 150 else "гость"
             out[w["speaker"]] = vectors[person]
         return out
 
@@ -298,7 +298,7 @@ def test_long_clip_uses_voiceprints_when_overlap_says_nothing(monkeypatch):
     assert book.assign([{"word": "а", "start": 1.0, "end": 2.0, "speaker": "A"}]) == {"A": "A"}
     # Во втором окне гость идёт буквой A, но отпечаток другой — ему новая буква.
     assert book.assign([{"word": "б", "start": 200.0, "end": 201.0, "speaker": "A"}]) == {"A": "B"}
-    # Та же Мура буквой C — вернулась на A.
+    # Та же Лира буквой C — вернулась на A.
     assert book.assign([{"word": "в", "start": 2.0, "end": 3.0, "speaker": "C"}]) == {"C": "A"}
     assert seen
 

@@ -74,12 +74,12 @@ def env(tmp_path, monkeypatch):
                                  duration_sec=3600, status="ready")
     other = store.create_source("upload", settings.source_dir / "apex.mp4", original_filename="apex.mp4",
                                 duration_sec=3600, status="ready")
-    pid = P.create_project(store, "Мура", kind="stream_channel", source_ids=[source["id"]])["id"]
+    pid = P.create_project(store, "Лира", kind="stream_channel", source_ids=[source["id"]])["id"]
     other_pid = P.create_project(store, "Апекс", kind="stream_channel", source_ids=[other["id"]])["id"]
     return client, store, source, pid, other_pid
 
 
-def _plan(store, source_id, title="Мура пугается", provider="manual"):
+def _plan(store, source_id, title="Лира пугается", provider="manual"):
     analysis = store.create_ai_analysis(source_id, provider, status="succeeded")
     seg = store.create_ai_segment(analysis["id"], {"start_sec": 10, "end_sec": 25, "title": title})
     return store.create_clip_plan(source_id, analysis["id"], title, segment_ids=[seg["id"]])
@@ -119,7 +119,7 @@ def test_old_history_is_read_through_and_rows_stay(env):
     _send(store, thread, "где хук?", gemini)
 
     view = client.get(f"/api/chat/threads/{thread['id']}").json()
-    assert view["clip"]["id"] == plan["id"] and view["clip"]["title"] == "Мура пугается"
+    assert view["clip"]["id"] == plan["id"] and view["clip"]["title"] == "Лира пугается"
     texts = [m["text"] for m in view["messages"]]
     assert texts == ["сделай хук", "Поставил хук на 0–2 с.", "где хук?", "Хук стоит на 0–2 с."]
     assert [m["id"] < 0 for m in view["messages"]] == [True, True, False, False], "id старых реплик не пересекаются"
@@ -149,7 +149,7 @@ def test_old_chats_get_a_thread_row_and_show_in_the_list(env):
 
     listed = client.get("/api/chat/threads").json()
     mine = next(t for p in listed["projects"] if p["id"] == pid for t in p["threads"] if t["id"] == thread["id"])
-    assert mine["title"] == f"Клип #{plan['id']}: Мура пугается" and mine["messages_count"] == 2
+    assert mine["title"] == f"Клип #{plan['id']}: Лира пугается" and mine["messages_count"] == 2
     assert mine["last_text"] == "Поставил хук на 0–2 с."
     assert thread["id"] not in [t["id"] for t in listed["general"]]
 

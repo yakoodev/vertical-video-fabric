@@ -98,7 +98,7 @@ def test_answer_skip_reopen_and_page_progress(tmp_path, monkeypatch):
 def test_channel_answers_go_to_project_brief_and_stream_ones_do_not(tmp_path, monkeypatch):
     _client_, store, source = _source(tmp_path, monkeypatch)
     sid = source["id"]
-    project = P.create_project(store, "Мура", source_ids=[sid])
+    project = P.create_project(store, "Лира", source_ids=[sid])
     ids = Q.add_questions(store, sid, [
         _ask(question="Кто такой Глеб?", kind="who", scope="channel", about="Глеб", options=["Модератор", "Друг"]),
         _ask(question="В чём шутка про чибиков?", kind="joke", scope="channel", about="чибики", options=["Зрители", "Дети"]),
@@ -245,7 +245,7 @@ def test_memes_full_cycle(tmp_path, monkeypatch):
         asset = client.post("/api/montage-assets", files={"file": ("own.png", fileobj, "image/png")},
                             data={"label": "Свой"}).raise_for_status().json()
     out = Q.add_meme_choices(store, sid, [{
-        "t_start": 3, "t_end": 6, "why": "Мура заперла чибика",
+        "t_start": 3, "t_end": 6, "why": "Лира заперла чибика",
         "options": [{"catalog": "Two Buttons"}, {"asset_id": asset["id"], "note": "из библиотеки"}],
     }, {
         "t_start": 7, "why": "один вариант", "options": [{"catalog": "Two Buttons"}],
@@ -257,7 +257,7 @@ def test_memes_full_cycle(tmp_path, monkeypatch):
     moment_id = out["added"][0]["id"]
 
     # Повтор того же момента не плодит
-    again = Q.add_meme_choices(store, sid, [{"t_start": 3, "t_end": 6, "why": "Мура заперла чибика", "options": []}])
+    again = Q.add_meme_choices(store, sid, [{"t_start": 3, "t_end": 6, "why": "Лира заперла чибика", "options": []}])
     assert again["duplicates"] == [moment_id]
 
     state = client.get(f"/api/sources/{sid}/stream-questions").json()
@@ -341,7 +341,7 @@ def test_tools_fill_and_read(tmp_path, monkeypatch):
 def test_project_brief_carries_stream_answers(tmp_path, monkeypatch):
     _client_, store, source = _source(tmp_path, monkeypatch)
     sid = source["id"]
-    P.create_project(store, "Мура", source_ids=[sid])
+    P.create_project(store, "Лира", source_ids=[sid])
     qid = Q.add_questions(store, sid, [_ask()])["added"][0]
     Q.answer_question(store, qid, 0)
     result, ok = run_tool(ToolContext(store=store, clip_plan_id=None), "get_project_brief", {"source_id": sid})
@@ -351,7 +351,7 @@ def test_project_brief_carries_stream_answers(tmp_path, monkeypatch):
 def test_memes_keep_to_the_project_of_the_stream(tmp_path, monkeypatch):
     client, store, source = _source(tmp_path, monkeypatch)
     sid = source["id"]
-    mine = P.create_project(store, "Мура")["id"]
+    mine = P.create_project(store, "Лира")["id"]
     other = P.create_project(store, "Промо")["id"]
     P.set_source_project(store, sid, mine)
     path = tmp_path / "own.png"

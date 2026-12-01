@@ -85,7 +85,7 @@ export function VodWatchPanel({ projectId }: { projectId: number }) {
       </label>
       <label className="field">
         <span>Канал Twitch</span>
-        <input className="input" placeholder="sareamura или twitch.tv/sareamura" value={draft.channel} onChange={(e) => patch({ channel: e.target.value })} />
+        <input className="input" placeholder="channel_login или twitch.tv/channel_login" value={draft.channel} onChange={(e) => patch({ channel: e.target.value })} />
       </label>
       <div className="series-row">
         <label className="field" style={{ margin: 0 }}>

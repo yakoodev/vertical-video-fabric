@@ -161,7 +161,7 @@ export function PagesPanel({ onAdd, clipId }: { onAdd: AddLayers; clipId?: numbe
       <div className="lib-row">
         <input
           className="input"
-          placeholder="Ссылка: vtubika.store/…"
+          placeholder="Ссылка: shop.example/…"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && url.trim() && !snap.isPending && snap.mutate()}

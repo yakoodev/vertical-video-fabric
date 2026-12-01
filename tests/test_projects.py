@@ -15,7 +15,7 @@ from app.settings import settings
 from test_api_pipeline import _client
 
 YT = "https://www.youtube.com/shorts/abc123"
-TT = "https://www.tiktok.com/@mura/video/7300000000000000001"
+TT = "https://www.tiktok.com/@lira/video/7300000000000000001"
 IG = "https://www.instagram.com/reel/Cxyz/"
 
 
@@ -92,12 +92,12 @@ def test_migration_keeps_old_sources_without_project(tmp_path):
 def test_project_crud_and_sources(tmp_path, monkeypatch):
     _client_, store = _client(tmp_path, monkeypatch)
     a, b, c = _source(store, "s1.mp4"), _source(store, "s2.mp4"), _source(store, "s3.mp4")
-    brand = store.create_brand("Мура")
-    project = P.create_project(store, "  Мура  ", kind="stream_channel", description="Стримы",
-                               links=["https://twitch.tv/sareamura"], brand_id=brand["id"], source_ids=[a["id"]])
-    assert project["name"] == "Мура" and project["kind"] == "stream_channel"
-    assert project["links"] == [{"label": "", "url": "https://twitch.tv/sareamura"}]
-    assert project["brand"] == {"id": brand["id"], "name": "Мура"}
+    brand = store.create_brand("Лира")
+    project = P.create_project(store, "  Лира  ", kind="stream_channel", description="Стримы",
+                               links=["https://twitch.tv/test_streamer"], brand_id=brand["id"], source_ids=[a["id"]])
+    assert project["name"] == "Лира" and project["kind"] == "stream_channel"
+    assert project["links"] == [{"label": "", "url": "https://twitch.tv/test_streamer"}]
+    assert project["brand"] == {"id": brand["id"], "name": "Лира"}
     assert [s["id"] for s in project["sources"]] == [a["id"]]
     assert store.get_source(a["id"])["project_id"] == project["id"]
     assert store.get_source(c["id"])["project_id"] is None
@@ -107,7 +107,7 @@ def test_project_crud_and_sources(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         P.create_project(store, "")
 
-    project = P.update_project(store, project["id"], name="Мура (Twitch)", source_ids=[b["id"], c["id"]])
+    project = P.update_project(store, project["id"], name="Лира (Twitch)", source_ids=[b["id"], c["id"]])
     assert sorted(s["id"] for s in project["sources"]) == sorted([b["id"], c["id"]])
     assert store.get_source(a["id"])["project_id"] is None
 
@@ -133,18 +133,18 @@ def test_project_crud_and_sources(tmp_path, monkeypatch):
 
 def test_brief_partial_update_schema_and_conflict(tmp_path, monkeypatch):
     _c, store = _client(tmp_path, monkeypatch)
-    project = P.create_project(store, "Мура", kind="stream_channel")
+    project = P.create_project(store, "Лира", kind="stream_channel")
     brief = P.get_brief(store, project["id"])
     assert brief["brief_rev"] == 0
     assert brief["brief"]["schema"] == P.BRIEF_SCHEMA and brief["brief"]["version"] == P.BRIEF_VERSION
 
     out = P.update_brief(store, project["id"], {
-        "summary": "Витуберша Мура, стримы по выходным",
+        "summary": "Витуберша Лира, стримы по выходным",
         "people": [{"name": "Влад", "who": "муж", "traits": "спит рядом"},
                    {"name": "Онигуру", "who": "друг из дискорда"}],
-        "arcs": [{"title": "Мура vs джойстик", "about": "джойстик всегда отключается"}],
+        "arcs": [{"title": "Лира vs джойстик", "about": "джойстик всегда отключается"}],
         "jokes": ["«я не тупая, это лаг»"],
-        "taboo": [{"topic": "политика", "why": "просьба Муры"}],
+        "taboo": [{"topic": "политика", "why": "просьба Лиры"}],
     })
     assert out["brief_rev"] == 1
     people = {p["name"]: p for p in out["brief"]["people"]}
@@ -171,14 +171,14 @@ def test_brief_partial_update_schema_and_conflict(tmp_path, monkeypatch):
 def test_brief_includes_rules_covered_clips_and_draft_hook(tmp_path, monkeypatch):
     _c, store = _client(tmp_path, monkeypatch)
     source = _source(store)
-    project = P.create_project(store, "Мура", source_ids=[source["id"]])
-    done = _plan(store, source["id"], "Мура против джойстика", pieces=((100, 120), (130, 140)))
+    project = P.create_project(store, "Лира", source_ids=[source["id"]])
+    done = _plan(store, source["id"], "Лира против джойстика", pieces=((100, 120), (130, 140)))
     _plan(store, source["id"], "Кандидат анализа", rendered=False)
     # Кандидат обычного анализа без рендера — ещё не нарезка.
     analysis = store.create_ai_analysis(source["id"], "mock", status="succeeded")
     seg = store.create_ai_segment(analysis["id"], {"start_sec": 300, "end_sec": 320, "title": "c"})
     store.create_clip_plan(source["id"], analysis["id"], "Кандидат", segment_ids=[seg["id"]])
-    P.set_clip_tags(store, done["id"], add=["Мура vs джойстик", "hook question"])
+    P.set_clip_tags(store, done["id"], add=["Лира vs джойстик", "hook question"])
     P.add_rule(store, "Не брать политику", kind="dont", project_id=project["id"], quote="политику не бери",
                said_at="2026-10-30")
     P.add_rule(store, "Субтитры всегда крупно", scope="global")
@@ -187,10 +187,10 @@ def test_brief_includes_rules_covered_clips_and_draft_hook(tmp_path, monkeypatch
 
     brief = P.project_brief(store, project["id"])
     titles = [c["title"] for c in brief["covered"]]
-    assert "Мура против джойстика" in titles and "Кандидат" not in titles
-    covered = next(c for c in brief["covered"] if c["title"] == "Мура против джойстика")
+    assert "Лира против джойстика" in titles and "Кандидат" not in titles
+    covered = next(c for c in brief["covered"] if c["title"] == "Лира против джойстика")
     assert covered["pieces"] == [[100.0, 120.0], [130.0, 140.0]]
-    assert covered["tags"] == ["hook_question", "мура_vs_джойстик"]
+    assert covered["tags"] == ["hook_question", "лира_vs_джойстик"]
     rules = {r["text"]: r for r in brief["rules"]}
     assert set(rules) == {"Не брать политику", "Субтитры всегда крупно"}  # отменённое не отдаётся
     assert rules["Не брать политику"]["quote"] == "политику не бери"
@@ -221,7 +221,7 @@ def test_rule_normalization_and_similarity():
 
 def test_rules_duplicates_contradictions_supersede_revoke(tmp_path, monkeypatch):
     _c, store = _client(tmp_path, monkeypatch)
-    project = P.create_project(store, "Мура")
+    project = P.create_project(store, "Лира")
     pid = project["id"]
     first = P.add_rule(store, "Не брать политику", kind="dont", project_id=pid, quote="политику не трогай",
                        origin="tg", origin_ref="22274:101", said_at="2026-10-01")
@@ -275,7 +275,7 @@ def test_rules_duplicates_contradictions_supersede_revoke(tmp_path, monkeypatch)
 def test_manual_publications_and_project_stats(tmp_path, monkeypatch):
     _c, store = _client(tmp_path, monkeypatch)
     source = _source(store)
-    project = P.create_project(store, "Мура", source_ids=[source["id"]])
+    project = P.create_project(store, "Лира", source_ids=[source["id"]])
     pid = project["id"]
     hit = _plan(store, source["id"], "Зашло")
     flop = _plan(store, source["id"], "Не зашло")
@@ -346,7 +346,7 @@ def _numbered_clips(store, source_id, pid, views_tagged, views_plain):
 def test_hypothesis_little_data_then_confirmed_then_rule_review(tmp_path, monkeypatch):
     _c, store = _client(tmp_path, monkeypatch)
     source = _source(store)
-    pid = P.create_project(store, "Мура", source_ids=[source["id"]])["id"]
+    pid = P.create_project(store, "Лира", source_ids=[source["id"]])["id"]
     hyp = P.add_hypothesis(store, pid, "Хук-вопрос в первые 2 с даёт больше просмотров", "hook_question",
                            min_n=3, rule_text="Начинать клип с хука-вопроса")
     assert hyp["group"] == {"tag": "hook_question"} and hyp["status"] == "testing"
@@ -411,7 +411,7 @@ def test_mcp_project_tools(tmp_path, monkeypatch):
 
     result, ok = run_tool(ctx, "get_project_brief", {"source_id": source["id"]})
     assert not ok and "не в проекте" in result["error"]
-    result, ok = run_tool(ctx, "save_channel_project", {"name": "Мура", "kind": "stream_channel",
+    result, ok = run_tool(ctx, "save_channel_project", {"name": "Лира", "kind": "stream_channel",
                                                         "add_source_ids": [source["id"]]})
     assert ok and result["sources"] == [source["id"]]
     pid = result["project_id"]

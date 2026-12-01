@@ -19,7 +19,7 @@
       {"asset_id": 150, "from": 0.5, "to": 8.0, "title": "Тебя позвали? — Прими", "focus": {"x": 0.5, "y": 0.8}},
       {"asset_id": 151, "from": 0.0, "to": 6.0, "title": "Бесплатно — в Telegram", "focus": {"x": 0.5, "y": 0.9}}
     ],
-    "end": {"logo_asset_id": 152, "lines": ["Старт 1 ноября, 19:00 МСК"], "cta": "t.me/Collabikabot",
+    "end": {"logo_asset_id": 152, "lines": ["Старт 1 ноября, 19:00 МСК"], "cta": "t.me/demo_app_bot",
             "sub": "Регистрация открыта"},
     "music": {"track_id": 26},
     "variant": 0

@@ -1,6 +1,6 @@
 """Канал YouTube аккаунта (accounts.handle): настройка, передача помощнику, отказ без загрузки.
 
-10.11 ролик для «Yakoo dev» ушёл на «Vtubika store»: у одного входа Google несколько каналов,
+10.11 ролик для «Канала Б» ушёл на «Канал А»: у одного входа Google несколько каналов,
 а помощник грузил на канал по умолчанию. Сам выбор канала — node/youtube-upload.test.mjs."""
 
 import json
@@ -21,17 +21,17 @@ from app.worker import JobWorker
 from test_api_pipeline import _client
 
 YT_COOKIE = "SID=1; HSID=2; SSID=3; APISID=4; SAPISID=5"
-CHANNEL = "UCk6k6kwZyYr3LMDAqyQ7pdg"
+CHANNEL = "UCbbbbbbbbbbbbbbbbbbbbbb"
 
 
 @pytest.mark.parametrize("raw, stored", [
     ("", ""),
-    ("  UCk6k6kwZyYr3LMDAqyQ7pdg ", CHANNEL),
-    ("@yakoodev", "@yakoodev"),
-    ("https://www.youtube.com/channel/UCk6k6kwZyYr3LMDAqyQ7pdg/videos", CHANNEL),
-    ("youtube.com/@yakoodev/shorts", "@yakoodev"),
-    ("https://www.youtube.com/@%D0%AF%D0%BA%D0%BE%D0%B2", "@Яков"),
-    ("Yakoo dev", "Yakoo dev"),
+    ("  UCbbbbbbbbbbbbbbbbbbbbbb ", CHANNEL),
+    ("@test_channel_b", "@test_channel_b"),
+    ("https://www.youtube.com/channel/UCbbbbbbbbbbbbbbbbbbbbbb/videos", CHANNEL),
+    ("youtube.com/@test_channel_b/shorts", "@test_channel_b"),
+    ("https://www.youtube.com/@%D0%A2%D0%B5%D1%81%D1%82", "@Тест"),
+    ("Test Channel B", "Test Channel B"),
 ])
 def test_channel_forms_are_normalized(raw, stored):
     assert youtube_channel(raw) == stored
@@ -53,7 +53,7 @@ def test_channel_is_set_via_api_and_kept_on_fresh_cookies(api):
     acc = client.post("/api/accounts", json={"platform": "youtube", "label": "yt", "cookie": YT_COOKIE}).json()
     assert acc["handle"] == ""
     response = client.put(f"/api/accounts/{acc['id']}/channel",
-                          json={"channel": "https://www.youtube.com/channel/UCk6k6kwZyYr3LMDAqyQ7pdg"})
+                          json={"channel": "https://www.youtube.com/channel/UCbbbbbbbbbbbbbbbbbbbbbb"})
     assert response.status_code == 200, response.text
     assert response.json()["handle"] == CHANNEL
     assert client.get("/api/accounts").json()[0]["handle"] == CHANNEL
@@ -115,7 +115,7 @@ def test_mock_mode_accepts_the_channel(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "provider_mode", "mock")
     store = _worker_store(tmp_path, monkeypatch)
     acc = store.upsert_account("youtube", "yt", YT_COOKIE)
-    store.set_account_channel(acc["id"], "@yakoodev")
+    store.set_account_channel(acc["id"], "@test_channel_b")
     assert _run_job(store, tmp_path, [acc["id"]])["targets"][0]["status"] == "succeeded"
 
 
@@ -152,7 +152,7 @@ def _upload(monkeypatch, tmp_path, stdout, **kwargs):
 
 
 def test_provider_sends_the_channel_and_keeps_where_the_video_went(monkeypatch, tmp_path):
-    stdout = json.dumps({"ok": True, "videoId": "v1", "channel": {"id": CHANNEL, "name": "Yakoo dev"},
+    stdout = json.dumps({"ok": True, "videoId": "v1", "channel": {"id": CHANNEL, "name": "Test Channel B"},
                          "refreshedCookies": {"SID": "n"}})
     result, payload = _upload(monkeypatch, tmp_path, stdout, channel=f" {CHANNEL} ")
     assert payload["channel"] == CHANNEL
@@ -167,9 +167,9 @@ def test_provider_without_channel_keeps_the_old_payload(monkeypatch, tmp_path):
 
 def test_channel_refusal_is_a_plain_failure_not_reauth(monkeypatch, tmp_path):
     stdout = json.dumps({"ok": False, "channelError": True, "error": f"канал {CHANNEL} не найден у этого входа",
-                         "identities": [{"name": "Vtubika store", "channelId": "UCFqc0NBJUuaUuTa6hLsD53w"}],
+                         "identities": [{"name": "Test Channel A", "channelId": "UCaaaaaaaaaaaaaaaaaaaaaa"}],
                          "refreshedCookies": {"SID": "n"}})
     result, _ = _upload(monkeypatch, tmp_path, stdout, channel=CHANNEL)
     assert result.status == "failed" and "не найден" in result.error
     assert result.remote_id == "" and result.refreshed_cookies == {"SID": "n"}
-    assert result.response["identities"][0]["name"] == "Vtubika store"
+    assert result.response["identities"][0]["name"] == "Test Channel A"

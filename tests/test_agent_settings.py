@@ -40,7 +40,7 @@ def env(tmp_path, monkeypatch):
     client, store = _client(tmp_path, monkeypatch)
     monkeypatch.delenv("AUTOPILOT_TG_TOKEN", raising=False)
     source = _source(store)
-    pid = P.create_project(store, "Мура", kind="stream_channel", source_ids=[source["id"]])["id"]
+    pid = P.create_project(store, "Лира", kind="stream_channel", source_ids=[source["id"]])["id"]
     other_source = _source(store, "b.mp4")
     other = P.create_project(store, "Apex", kind="stream_channel", source_ids=[other_source["id"]])["id"]
     return SimpleNamespace(client=client, store=store, sid=source["id"], pid=pid, other_sid=other_source["id"], other=other)

@@ -77,7 +77,7 @@ def apply_groups(store) -> G.Proposal:
         ("Мура Minecraft 1/4", "мура minecraft 1/4"),
         ("QA Gemini 9: Мура — таракан в клипе (vtuber-story)", "мура таракан в клипе"),
         ("rentplay — аренда игр Steam (промо v3, HQ)", "rentplay аренда игр steam"),
-        ("Collabika — проверка Gemini №3", "collabika проверка gemini"),
+        ("DemoApp — проверка Gemini №3", "demoapp проверка gemini"),
     ],
 )
 def test_name_key(title, key):

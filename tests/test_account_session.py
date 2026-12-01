@@ -150,14 +150,14 @@ def test_stats_of_an_account_post_use_only_its_address(store, monkeypatch):
 
 def test_health_warns_about_shared_proxy_and_missing_proxy(store):
     a = store.upsert_account("tiktok", "сова", TT, proxy_url=PROXY)
-    b = store.upsert_account("tiktok", "yakoodev", TT, proxy_url=PROXY)
+    b = store.upsert_account("tiktok", "creator", TT, proxy_url=PROXY)
     c = store.upsert_account("youtube", "yt", "SID=1; HSID=2; SSID=3; APISID=4; SAPISID=5", proxy_url=OTHER)
     store.upsert_account("tiktok", "bare", TT)
     store.db.execute("UPDATE accounts SET proxy_ip = '203.0.113.9' WHERE id IN (?, ?)", (a["id"], c["id"]))
     health = {h["label"]: h for h in A.health(store)}
     keys = lambda label: {w["key"] for w in health[label]["warnings"]}  # noqa: E731
     shared = next(w for w in health["сова"]["warnings"] if w["key"] == "shared_proxy")
-    assert "«yakoodev»" in shared["text"] and "«yt»" in shared["text"]  # тот же прокси и тот же адрес выхода
+    assert "«creator»" in shared["text"] and "«yt»" in shared["text"]  # тот же прокси и тот же адрес выхода
     assert "shared_proxy" in keys("yt")
     assert health["bare"]["warnings"][0]["level"] == "error" and health["bare"]["warnings"][0]["key"] == "no_proxy"
     dump = json.dumps(health, ensure_ascii=False)

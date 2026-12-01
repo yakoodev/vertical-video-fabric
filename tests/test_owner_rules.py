@@ -68,7 +68,7 @@ def test_pinned_playbook_preloads_its_narrow_groups_only():
     assert "АКТИВНЫЙ ПЛЕЙБУК «frag-movie»" in prompt and "load_tools([" in prompt and '"montage"' in prompt
     assert {"game_events", "feed_add_version"} <= {d["name"] for d in policy.declarations(True)}
 
-    ad = ThreadPolicy(None, {"id": 2, "project_id": 9}, [], "Сделай рекламу сайта vtubika.store с озвучкой", None, "")
+    ad = ThreadPolicy(None, {"id": 2, "project_id": 9}, [], "Сделай рекламу сайта shop.example с озвучкой", None, "")
     ad.prompt(TurnState(contents=[], emit=lambda *a, **k: None))
     assert {"web", "voice", "feed"} <= set(ad.groups)
 

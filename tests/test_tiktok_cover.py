@@ -88,7 +88,7 @@ def test_approval_carries_the_cover_second_into_the_job(tmp_path, monkeypatch):
     monkeypatch.delenv("AUTOPILOT_TG_TOKEN", raising=False)
     source = store.create_source("upload", settings.source_dir / "m.mp4", original_filename="m.mp4",
                                  duration_sec=3600, status="ready")
-    pid = P.create_project(store, "Мура", kind="stream_channel", source_ids=[source["id"]])["id"]
+    pid = P.create_project(store, "Лира", kind="stream_channel", source_ids=[source["id"]])["id"]
     store.upsert_account("youtube", "yt-main", T.COOKIE)
     A.update_config(store, pid, {"slots": [{"days": [0, 1, 2, 3, 4], "times": ["18:00"]}], "platforms": ["youtube"]})
     plan = T._clip(store, source["id"])

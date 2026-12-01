@@ -116,21 +116,21 @@ def test_bad_variant_refuses_whole_version(env):
 
 def test_host_path_import_is_mapped_limited_and_moved(env, monkeypatch):
     _c, store = env
-    monkeypatch.setenv("FEED_HOST_MOUNTS", "D:/vvf-data/runtime={data}/runtime")
+    monkeypatch.setenv("FEED_HOST_MOUNTS", "D:/media-data/runtime={data}/runtime")
     staged = _video(settings.data_dir / "runtime" / "feed_import" / "stay_9x16.mp4", size="180x320")
-    assert F.container_path_of_host(r"D:\vvf-data\runtime\feed_import\stay_9x16.mp4") == staged
-    assert F.container_path_of_host("/d/vvf-data/runtime/feed_import/stay_9x16.mp4") == staged
+    assert F.container_path_of_host(r"D:\media-data\runtime\feed_import\stay_9x16.mp4") == staged
+    assert F.container_path_of_host("/d/media-data/runtime/feed_import/stay_9x16.mp4") == staged
     with pytest.raises(F.FeedFileError, match="смонтирован"):
         F.container_path_of_host(r"C:\Users\someone\video.mp4")
     with pytest.raises(F.FeedFileError):
-        F.import_path(r"D:\vvf-data\runtime\feed_import\..\..\x.mp4")
+        F.import_path(r"D:\media-data\runtime\feed_import\..\..\x.mp4")
     _video(settings.data_dir / "runtime" / "elsewhere.mp4")
     with pytest.raises(F.FeedFileError, match="импорт только"):
-        F.import_path(r"D:\vvf-data\runtime\elsewhere.mp4")
+        F.import_path(r"D:\media-data\runtime\elsewhere.mp4")
 
     work = FEED.create_work(store, "Stay Together", kind="movie")
     version = FEED.add_version(store, work["id"], variants=[
-        {"host_path": r"D:\vvf-data\runtime\feed_import\stay_9x16.mp4", "label": "9:16"}])
+        {"host_path": r"D:\media-data\runtime\feed_import\stay_9x16.mp4", "label": "9:16"}])
     variant = store.db.query_one("SELECT * FROM feed_variants WHERE id = ?", (version["variants"][0]["id"],))
     assert not staged.exists() and Path(variant["file_path"]).exists() and variant["owned"] == 1
     assert F.inside_feed(variant["file_path"])

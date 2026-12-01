@@ -34,14 +34,14 @@ def _canvas(store, project=None, hint=None, title="Промо"):
 
 
 def test_canvas_lands_in_project_and_reports_real_project(store):
-    nine = P.create_project(store, "vtubika.store")
+    nine = P.create_project(store, "shop.example")
     out = _canvas(store, nine["id"])
-    assert out["project_id"] == nine["id"] and out["project_name"] == "vtubika.store"
+    assert out["project_id"] == nine["id"] and out["project_name"] == "shop.example"
     assert out["source_id"] != nine["id"] or out["source_id"] == store.get_clip_plan(out["clip_id"])["source_id"]
     assert P.project_of_plan(store, out["clip_id"]) == nine["id"]
 
     got, ok = run_tool(ToolContext(store=store, clip_plan_id=out["clip_id"]), "get_clip", {})
-    assert ok and got["project_id"] == nine["id"] and got["project_name"] == "vtubika.store"
+    assert ok and got["project_id"] == nine["id"] and got["project_name"] == "shop.example"
     assert "project_unassigned" not in got
 
     listed, ok = run_tool(ToolContext(store=store), "list_clips", {"project_id": nine["id"]}, validate=True)

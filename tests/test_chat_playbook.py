@@ -7,7 +7,7 @@ from test_data_foundation import _store
 
 
 def test_pick_by_intent():
-    assert PB.pick("Сделай рекламный ролик для TikTok про магазин vtubika.store, с озвучкой") == "ad-voiceover"
+    assert PB.pick("Сделай рекламный ролик для TikTok про магазин shop.example, с озвучкой") == "ad-voiceover"
     assert PB.pick("Промо приложения по записям экрана, вот скринкаст") == "app-promo"
     assert PB.pick("Возьми отрезок стрима 3:23:00–3:38:00 и сделай вертикальную нарезку") == "stream-shorts"
     assert PB.pick("Сделай серию 3 по этому комментарию зрителя") == "series"

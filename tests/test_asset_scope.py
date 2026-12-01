@@ -56,8 +56,8 @@ def _plan(store, project_id: int | None = None) -> dict:
 def env(tmp_path, monkeypatch):
     client, store = _client(tmp_path, monkeypatch)
     a = P.create_project(store, "Мира", kind="other")["id"]
-    b = P.create_project(store, "Мура", kind="other")["id"]
-    assets = {"shared": _asset(store, "мем"), "mine": _asset(store, "кадр миры", a), "other": _asset(store, "кадр муры", b)}
+    b = P.create_project(store, "Лира", kind="other")["id"]
+    assets = {"shared": _asset(store, "мем"), "mine": _asset(store, "кадр миры", a), "other": _asset(store, "кадр лиры", b)}
     plan = _plan(store, a)
     return {"client": client, "store": store, "a": a, "b": b, "plan": plan, "ctx": ToolContext(store=store, clip_plan_id=plan["id"]),
             **assets}
@@ -158,7 +158,7 @@ def test_ai_montage_library_is_scoped(env):
 def test_story_sounds_are_scoped(env):
     store = env["store"]
     mine = _asset(store, "звук миры", env["a"], kind="audio", tags="звук")
-    other = _asset(store, "звук муры", env["b"], kind="audio", tags="звук")
+    other = _asset(store, "звук лиры", env["b"], kind="audio", tags="звук")
     shared = _asset(store, "общий звук", kind="audio", tags="звук")
     refs = {o["ref"] for o in S.sfx_options(store, env["a"])}
     assert {str(mine["id"]), str(shared["id"])} <= refs and str(other["id"]) not in refs
@@ -172,7 +172,7 @@ def test_add_layers_refuses_foreign_file_with_clear_message(env):
     out, ok = run_tool(env["ctx"], "add_layers", {"layers": [_image_layer(env["other"]["id"])]})
     assert not ok
     text = json.dumps(out, ensure_ascii=False)
-    assert f"#{env['other']['id']}" in text and "Мура" in text and "чужие файлы не брать" in text
+    assert f"#{env['other']['id']}" in text and "Лира" in text and "чужие файлы не брать" in text
     assert not (env["store"].get_clip_plan(env["plan"]["id"])["render_settings"] or {}).get("layers")
 
 
@@ -350,7 +350,7 @@ def test_brand_logo_from_other_project_is_skipped_with_warning(env):
 
 def test_default_pack_seed_creates_no_files(env):
     # Пак по умолчанию (app/default_pack.py) сеет оформление, файлов библиотеки у него нет: в базе только файлы теста.
-    assert {a["label"] for a in env["store"].list_montage_assets()} == {"мем", "кадр миры", "кадр муры"}
+    assert {a["label"] for a in env["store"].list_montage_assets()} == {"мем", "кадр миры", "кадр лиры"}
 
 
 # ---------------------------------------------------------------- новые файлы

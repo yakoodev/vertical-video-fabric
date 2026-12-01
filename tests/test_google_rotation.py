@@ -94,7 +94,7 @@ class Node:
         return subprocess.CompletedProcess(args, 0, json.dumps(self.answer), "")
 
 
-def _account(store, label="yakoodev yt", proxy=PROXY):
+def _account(store, label="test yt", proxy=PROXY):
     acc = store.upsert_account("youtube", label, json.dumps(JAR), proxy_url=proxy, user_agent=UA)
     return acc["id"]
 
@@ -254,7 +254,7 @@ def test_death_sends_one_alert_and_pauses_the_accounts_autopost(store, google, s
     _clock(monkeypatch, NOW + timedelta(minutes=6))
     out = GR.run_account(store, account_id, health_runner=dead)
     assert out["state"] == "dead"
-    assert sent == ["Вход YouTube «yakoodev yt» умер — сними новые куки в приватном окне (инструкция в Настройках)"]
+    assert sent == ["Вход YouTube «test yt» умер — сними новые куки в приватном окне (инструкция в Настройках)"]
     assert _row(store, account_id)["session_state"] == "needs_reauth"
     # Автопост ждёт с понятной причиной, работник его не берёт.
     assert store.next_queued_job() is None

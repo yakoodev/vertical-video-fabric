@@ -453,7 +453,7 @@ def test_promo_builds_a_clip_and_refusal_leaves_no_row(env):  # noqa: F811
 
 def test_compilation_is_listed_as_a_top_release(env):  # noqa: F811
     client, store, _tmp = env
-    pid = P.create_project(store, "Мура", kind="other")["id"]
+    pid = P.create_project(store, "Лира", kind="other")["id"]
     source = add_source(store, project_id=pid)
     plan = add_plan(store, source, "ТОП-3 моментов стрима")
     store.update_clip_plan_text(plan["id"], plan["title"], "Компиляция: один · два · три", "")

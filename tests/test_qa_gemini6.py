@@ -22,7 +22,7 @@ from app.settings import settings
 from test_cuts import _mock_render
 
 N = 6
-# Мура крупно (1-я сцена) и в углу справа (2-я) — как в ответе Gemini из отчёта QA 6, доли кадра.
+# Лира крупно (1-я сцена) и в углу справа (2-я) — как в ответе Gemini из отчёта QA 6, доли кадра.
 BIG = {"x0": 0.49, "y0": 0.04, "x1": 0.91, "y1": 0.94}
 CORNER = {"x0": 0.71, "y0": 0.46, "x1": 0.95, "y1": 0.96}
 FACE = {"x0": 0.79, "y0": 0.64, "x1": 0.9, "y1": 0.76}
@@ -94,7 +94,7 @@ def test_parse_pixels_and_frame_numbers_and_explicit_no_avatar():
     assert ok and all(_approx(b, CORNER) for b in boxes)
 
 
-@pytest.mark.parametrize("text", ["", "   ", "не знаю", "{\"frames\": [{\"what\": \"Мура\"}]}", "[1, 2", "{\"x\": 1}"])
+@pytest.mark.parametrize("text", ["", "   ", "не знаю", "{\"frames\": [{\"what\": \"Лира\"}]}", "[1, 2", "{\"x\": 1}"])
 def test_parse_failure_is_not_no_avatar(text):
     boxes, ok = avatar_box.parse_frames(text, 3)
     assert boxes == [None] * 3 and ok is False
@@ -212,7 +212,7 @@ class FakeVisionCheck:
         FakeVisionCheck.calls.append(payload)
         data = base64.b64decode(payload["contents"][0]["parts"][1]["inlineData"]["data"]).decode()
         x = float(data.split(":")[1])
-        answer = {"avatar": True, "what": "аватар Муры"} if x >= 0.5 else {"avatar": False, "what": "плеер YouTube"}
+        answer = {"avatar": True, "what": "аватар Лиры"} if x >= 0.5 else {"avatar": False, "what": "плеер YouTube"}
         return {"candidates": [{"content": {"parts": [{"text": json.dumps(answer, ensure_ascii=False)}]}}]}
 
 
@@ -321,7 +321,7 @@ def test_unverified_manual_frames_limit(tmp_path, monkeypatch):
 def test_framing_question_added_to_report():
     stop = "3 неудачных попыток"
     assert "Вопрос владельцу" in editor_agent.framing_question("Готово. Хук «ТАРАКАН НА МОНИТОРЕ?!» на 0–8 с.")
-    own = "Готово. Подскажите, где Мура на 5–28 с — в каком углу кадра?"
+    own = "Готово. Подскажите, где Лира на 5–28 с — в каком углу кадра?"
     assert editor_agent.framing_question(own) == own
     assert "СТОП кадрирования" in editor_agent.framing_stop_nudge(stop) and "?" in editor_agent.framing_stop_nudge(stop)
 
