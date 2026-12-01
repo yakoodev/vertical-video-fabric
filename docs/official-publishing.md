@@ -52,12 +52,14 @@ Cookie-способ остаётся: у каждого аккаунта мож�
   - «Отключить API».
 - У YouTube ещё есть галочка «Помечать ролики как созданные ИИ».
 
-Адреса, которые регистрируются у площадок:
+Адреса, которые регистрируются у площадок. Ниже вместо `https://your-domain.example` подставьте свой адрес сервиса (тот,
+по которому он открыт из интернета) и впишите его же в поле «Адрес сервиса» в блоке «Официальные API площадок». Пока
+поле пустое, сервис подставляет адрес из кода, а он не ваш.
 
-- YouTube: `https://video.d.yakoo.dev/api/oauth/youtube/callback`
-- TikTok: `https://video.d.yakoo.dev/api/oauth/tiktok/callback`
-- Terms: `https://video.d.yakoo.dev/legal/terms`
-- Privacy: `https://video.d.yakoo.dev/legal/privacy`. Обе страницы открываются без входа.
+- YouTube: `https://your-domain.example/api/oauth/youtube/callback`
+- TikTok: `https://your-domain.example/api/oauth/tiktok/callback`
+- Terms: `https://your-domain.example/legal/terms`
+- Privacy: `https://your-domain.example/legal/privacy`. Обе страницы открываются без входа.
 
 При локальном запуске (`http://localhost:…`) сервис показывает второй адрес возврата, для localhost. Его тоже можно
 добавить у площадки. Подключайте аккаунт с того же адреса, по которому открыт сервис: вход привязан к браузеру и
@@ -81,7 +83,7 @@ Cookie-способ остаётся: у каждого аккаунта мож�
      умирает через 7 дней.
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
    - Application type: **Web application**.
-   - **Authorized redirect URIs**: `https://video.d.yakoo.dev/api/oauth/youtube/callback` (и, если нужно, локальный
+   - **Authorized redirect URIs**: `https://your-domain.example/api/oauth/youtube/callback` (и, если нужно, локальный
      адрес из сервиса).
    - Скопируйте **Client ID** и **Client secret**.
 5. В сервисе: «Публикации → Аккаунты → Официальные API площадок → YouTube API (официальный)». Вставьте оба значения
@@ -127,13 +129,13 @@ Cookie-способ остаётся: у каждого аккаунта мож�
 1. Откройте https://developers.tiktok.com, войдите и выберите **Manage apps → Connect an app** (создать приложение).
 2. Заполните карточку приложения:
    - иконка, название, категория, описание («личный инструмент для публикации своих роликов»);
-   - **Terms of Service URL** `https://video.d.yakoo.dev/legal/terms`;
-   - **Privacy Policy URL** `https://video.d.yakoo.dev/legal/privacy`;
-   - **Platforms: Web**, сайт `https://video.d.yakoo.dev`.
+   - **Terms of Service URL** `https://your-domain.example/legal/terms`;
+   - **Privacy Policy URL** `https://your-domain.example/legal/privacy`;
+   - **Platforms: Web**, сайт `https://your-domain.example`.
    - Если прокси владельца закрывает домен паролем, откройте наружу хотя бы `/legal/*`, иначе проверяющие TikTok
      страниц не увидят.
 3. **Add products**: **Login Kit** и **Content Posting API**. Direct Post включать не нужно, нужен только upload.
-4. **Login Kit → Redirect URI**: `https://video.d.yakoo.dev/api/oauth/tiktok/callback`.
+4. **Login Kit → Redirect URI**: `https://your-domain.example/api/oauth/tiktok/callback`.
 5. **Scopes**: `user.info.basic` и `video.upload`.
 6. **Проба без проверки (Sandbox).** Переключите приложение в **Sandbox**. В «Sandbox settings → Target users»
    добавьте свой аккаунт TikTok. У Sandbox свои Client key и Client secret: для пробы вставьте их.

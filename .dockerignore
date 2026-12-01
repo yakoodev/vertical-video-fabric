@@ -12,6 +12,12 @@ uploads
 runtime
 logs
 .env
+.env.*
+.claude
+tests data
+*.sqlite
+*.sqlite.bak-*
+vvf-data.tar.gz
 
 vendor/packs
 node/scene3d/dist

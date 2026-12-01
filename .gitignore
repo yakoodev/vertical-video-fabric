@@ -15,9 +15,20 @@ frontend/dist/
 /tests data/
 
 .env
+.env.*
+!.env.example
 *.cookie
+cookies*.txt
 *.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite.bak-*
 *.db
+api_token.txt
+secret.key
+vvf-data.tar.gz
+# Личные пути и тома конкретного компьютера
+docker-compose.override.yml
 
 # Local agent artifacts (Claude Code session config + auto-memory)
 .claude/

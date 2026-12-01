@@ -21,7 +21,7 @@
 
 ## Шаг 2. Скачать проект
 
-1. Откройте **https://github.com/yakoodev/vertical-video-fabric**
+1. Откройте страницу проекта на GitHub — ссылку даст тот, кто поделился проектом.
 2. Зелёная кнопка **`Code`** → **Download ZIP**.
 3. Дважды кликните скачанный архив — распакуется папка `vertical-video-fabric-main`
    (перетащите её, например, в `Документы`).
@@ -40,7 +40,7 @@
    - **Gemini API ключ** — вставьте ключ из Google AI Studio (или Enter — добавите позже).
    - **Токен для входа** — нажмите **Enter**, он сгенерируется (установщик покажет — **запишите**).
    - **Режим** — Enter (real = публикует; `m` = тест без отправки).
-4. На «Собрать и запустить сейчас?» — **Enter**. Пойдёт сборка (**10–20 минут**, разово).
+4. На «Собрать и запустить сейчас?» — **Enter**. Пойдёт сборка (**20–40 минут** в первый раз, зависит от интернета).
 5. По готовности установщик **сам откроет** `http://localhost:8088`.
 
 ---
@@ -49,7 +49,7 @@
 
 Введите **токен**, который показал установщик. Готово 🎉
 
-Дальше — **[Руководство пользователя](user-guide.md)**, подключение аккаунтов — **[Импорт cookies](cookie-import.md)**.
+Дальше — **[первые 10 минут](../README.md#первые-10-минут)**, **[Руководство пользователя](user-guide.md)**, подключение аккаунтов — **[Импорт cookies](cookie-import.md)**.
 
 ---
 
@@ -60,7 +60,7 @@ Docker Desktop → **Containers** → строка `vertical-video-fabric`:
 - **⋮ → View details → Logs** — логи.
 - Сервис на **http://localhost:8088** (когда контейнер запущен).
 
-**Обновить:** скачайте свежий ZIP (Шаг 2) и снова дважды кликните `setup.command`. Данные сохранятся.
+**Обновить:** скачайте свежий ZIP (Шаг 2), **скопируйте файл `.env` из старой папки в новую** и дважды кликните `setup.command` в новой папке (на вопрос про `.env` — Enter). Данные хранятся внутри Docker и сохранятся: Docker находит их по строке `COMPOSE_PROJECT_NAME=vertical-video-fabric` в `.env`.
 
 <details>
 <summary>Для продвинутых: через Терминал</summary>
@@ -69,8 +69,13 @@ Docker Desktop → **Containers** → строка `vertical-video-fabric`:
 cp .env.example .env      # заполнить ключи + токен
 docker compose up -d --build
 docker compose logs -f app
-# бэкап тома данных:
-docker run --rm -v vv-fabric-data:/data -v "$PWD":/backup alpine tar czf /backup/vvf-data.tar.gz -C /data .
+# копия базы (сервис можно не останавливать):
+docker compose exec app python -m app.db_backup /data/app.sqlite.bak-1
+docker compose cp app:/data/app.sqlite.bak-1 .
+# копия всех данных (база и видео), при остановленном сервисе:
+docker compose stop app
+docker compose run --rm --no-deps -v "$PWD":/backup app tar czf /backup/vvf-data.tar.gz -C /data .
+docker compose start app
 ```
 </details>
 
@@ -83,4 +88,5 @@ docker run --rm -v vv-fabric-data:/data -v "$PWD":/backup alpine tar czf /backup
 | «setup.command не удаётся открыть» | Правый клик → «Открыть» → «Открыть»; либо разрешить в Настройки → Конфиденциальность и безопасность. |
 | Установщик пишет «Docker не запущен» | Запустите Docker Desktop, дождитесь **Engine running**, повторите. |
 | Сборка прервалась | Нет интернета во время сборки — подключитесь и снова запустите `setup.command`. |
-| `localhost:8088` не открывается | В Docker Desktop → Containers контейнер должен быть запущен; посмотрите Logs. |
+| `localhost:8088` не открывается | В Docker Desktop → Containers контейнер должен быть запущен; посмотрите Logs. Порт занят — см. [README](../README.md#порт-занят). |
+| «Invalid token» при входе | Токен — в файле `.env`, строка `POSTING_API_TOKEN=` (всё после `=`). |
