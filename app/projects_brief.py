@@ -42,6 +42,7 @@ def normalize_brief(raw: Any) -> dict:
     brief["summary"] = _long_text(raw.get("summary"), 3000)
     brief["notes"] = _long_text(raw.get("notes"), MAX_NOTES)
     brief["narrator_voice"] = _voice_name(raw.get("narrator_voice"), strict=False)
+    brief["narrator_pace"] = _pace(raw.get("narrator_pace"), strict=False)
     for section in BRIEF_SECTIONS:
         seen: set[str] = set()
         key = BRIEF_SECTIONS[section][0]
@@ -64,14 +65,16 @@ def merge_brief(current: dict, patch: Any) -> dict:
     """
     if not isinstance(patch, dict):
         raise ValueError("patch — объект")
-    unknown = set(patch) - {"summary", "notes", "narrator_voice", "replace_sections", "schema", "version",
-                            *BRIEF_SECTIONS}
+    unknown = set(patch) - {"summary", "notes", "narrator_voice", "narrator_pace", "replace_sections", "schema",
+                            "version", *BRIEF_SECTIONS}
     if unknown:
         raise ValueError(f"неизвестные поля брифа: {', '.join(sorted(unknown))} "
-                         f"(есть summary, notes, narrator_voice, {', '.join(BRIEF_SECTIONS)})")
+                         f"(есть summary, notes, narrator_voice, narrator_pace, {', '.join(BRIEF_SECTIONS)})")
     brief = normalize_brief(current)
     if "narrator_voice" in patch:
         brief["narrator_voice"] = _voice_name(patch["narrator_voice"], strict=True)
+    if "narrator_pace" in patch:
+        brief["narrator_pace"] = _pace(patch["narrator_pace"], strict=True)
     for name in ("summary", "notes"):
         if name in patch:
             brief[name] = _long_text(patch[name], MAX_NOTES if name == "notes" else 3000)
@@ -121,6 +124,20 @@ def _voice_name(value: Any, strict: bool) -> str:
             raise ValueError(f"narrator_voice: голос Gemini «{name}» не знаю — список и тембры в описании "
                              "tts_preview") from None
         return ""
+
+
+def _pace(value: Any, strict: bool) -> str:
+    """Цель темпа озвучки «140-160» (сл/мин); непонятное: в правке — ошибка, в сохранённом брифе — пусто."""
+    from app.voice_pace import parse_target, target_text
+
+    if value in (None, "", [], {}):
+        return ""
+    got = parse_target(value)
+    if got is None:
+        if strict:
+            raise ValueError("narrator_pace: «мин-макс» слов в минуту, например «140-160» (60–300, разница ≥ 5)")
+        return ""
+    return target_text(got).replace("–", "-")
 
 
 def narrator_voice(store: Any, project_id: int) -> str:

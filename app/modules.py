@@ -539,8 +539,8 @@ CORE_TOOLS: frozenset[str] = frozenset({
     "references_list", "reference_get", "reference_add",
     # проба голоса TTS (озвучка клипа и голоса персонажей ИИ-видео); платное — только с confirm
     "tts_preview",
-    # озвучка клипа/холста своим текстом и анализатор озвучки (app/voice_tools.py); платное — только с confirm
-    "add_voiceover", "check_voiceover",
+    # озвучка своим текстом, анализатор, дубли реплики, образец голоса для клона (app/voice_tools.py); платное — confirm
+    "add_voiceover", "check_voiceover", "voice_takes", "check_voice_sample", "widen_voice_sample",
     # слои, камера, библиотека
     "get_motion_reference", "get_motion_rules", "get_scene_reference", "preview_scene_frame", "add_layers", "update_layer", "remove_layers", "clear_layers", "set_camera",
     "camera_preset", "flow_transition", "frame_shots", "idle_drift", "add_annotation", "add_physics", "add_glitch", "list_motion_templates", "add_motion_template", "list_3d_presets",

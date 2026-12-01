@@ -572,7 +572,9 @@ DISCOVERY_TOOLS = [
         "выбрать голос. Озвучить клип или холст — НЕ этим: add_voiceover(lines) — по фразам, слои нужной длины, "
         "субтитры по голосу и проверка. provider gemini (по умолчанию) — БЕСПЛАТНО. voice — голос Gemini: "
         + voice_notes_text() + ". Голос рассказчика проекта — get_project_brief.narrator_voice. Как говорить "
-        "(бодро, шёпотом) указанием не задаётся — Gemini зачитывает его вслух; выбирай голос. provider polza — "
+        "(бодро, шёпотом) style-ом не задаётся — Gemini зачитывает его вслух; выбирай голос. Разметка в text — как у "
+        "add_voiceover: [пауза 0.5], [медленно]…[/медленно], +слово, зам+ок, [шёпотом] (чего движок не умеет — "
+        "убрано, в ответе markup_warnings; spoken — текст без разметки). provider polza — "
         "ПЛАТНО: без confirm только оценка, confirm — только по «да» владельца. Та же фраза тем же голосом — тот же "
         "файл. / Audition a TTS voice (gemini free, ≤1000 chars).",
         _obj({"provider": {"type": "string", "enum": ["gemini", "polza", "none"]}, "voice": {"type": "string"},

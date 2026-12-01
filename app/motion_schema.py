@@ -413,6 +413,16 @@ PROPS: dict[str, dict] = {
         "role": Opt(Choice("sfx", AUDIO_ROLES)),
         # Цепочка эффектов звука слоя (app/audio_fx.py): эквалайзер, компрессор, ревёрб, свип фильтра…
         "fx": Opt(FxChain()),
+        # Озвучка add_voiceover (app/voiceover.py): реплика с разметкой (app/voice_markup.py), что движок из неё не
+        # понял, дубли с оценками (app/voice_takes.py) и номер выбранного — их меняет voice_takes. Рендер не читает.
+        "markup": Opt(Text("", 600)),
+        "markup_warnings": Opt(ListOf(Text("", 300), 8)),
+        "takes": Opt(ListOf(Obj({
+            "asset_id": Opt(AssetRef()), "wpm": Opt(Num(0, 0, 600, 1)), "pace_off": Opt(Num(0, 0, 600, 1)),
+            "wer": Opt(Num(0, 0, 10, 3)), "heard_share": Opt(Num(0, 0, 1, 3)),
+            "artefacts": Opt(ListOf(Text("", 120), 6)), "lead": Opt(Num(0, 0, 50, integer=True)),
+        }), 5)),
+        "take": Opt(Num(1, 1, 5, integer=True)),
     },
     # Аватар владельца, который «говорит»: состояние (idle/talk/shout) по громкости голоса
     # дорожки — сервер считает его по кадрам (app/pngtuber.py) и отдаёт движку массивом
