@@ -21,6 +21,20 @@ from app.settings import settings
 from app.transitions import build_join_args, is_plain_concat, normalize_transition, part_overlaps, transition_region
 
 
+def _smooth_input(source: dict, segment: dict, fps: float) -> dict | None:
+    """Плавное слоу куска (``smooth``, app/media_slowmo.py) — вход с дорисованными кадрами или None (повтор кадров).
+    Выключенный модуль «Медиа-инструменты» модель не грузит."""
+    if not segment.get("speed_smooth"):
+        return None
+    from app import modules
+
+    if not modules.is_enabled("media_tools"):
+        return None
+    from app.media_slowmo import smooth_input
+
+    return smooth_input(source, segment, fps)
+
+
 class MontageRender:
     @heavy("render")
     def render_segment(
@@ -176,6 +190,13 @@ class MontageRender:
     def _build_part_args(self, **kwargs: Any) -> list[str]:
         return build_ffmpeg_render_args(**kwargs)
 
+    def _smooth_part_input(self, source: dict, segment: dict, fps: float) -> dict | None:
+        """Плавное слоу куска — только в настоящем рендере: предпросмотр со своим ``_build_part_args``
+        (app/stream_preview_record.py) кадры не дорисовывает и идёт быстро, как раньше."""
+        if type(self)._build_part_args is not MontageRender._build_part_args:
+            return None
+        return _smooth_input(source, segment, fps)
+
     def _build_join_args(self, *args: Any, **kwargs: Any) -> list[str]:
         return build_join_args(*args, **kwargs)
 
@@ -297,14 +318,21 @@ class MontageRender:
                 if edit:
                     piece_preset = {**piece_preset, "audio_edit": edit}
                 retime = _piece_retime(segment, source)
+                part_input = (Path(source["local_path"]), float(segment["start_sec"]), float(segment["end_sec"]))
                 if retime:
+                    # Плавное слоу (smooth): вход куска — тот же отрезок с дорисованными кадрами RIFE в реальном
+                    # времени (кэш); база графа — на его частоте, скорость дальше как всегда. Нет модели — None.
+                    smooth = self._smooth_part_input(source, segment, float(piece_preset.get("fps") or 30))
+                    if smooth:
+                        part_input = (Path(smooth["path"]), smooth["start"], smooth["end"])
+                        retime = {**retime, "base_fps": smooth["base_fps"]}
                     piece_preset = {**piece_preset, "piece_retime": retime}
                 _run_ffmpeg(
                     self._build_part_args(
-                        source_path=Path(source["local_path"]),
+                        source_path=part_input[0],
                         output_path=part_path,
-                        start_sec=float(segment["start_sec"]),
-                        end_sec=float(segment["end_sec"]),
+                        start_sec=part_input[1],
+                        end_sec=part_input[2],
                         preset=piece_preset,
                         banner=None if motion else banner,
                         source_crop=_base_crop(source, motion),

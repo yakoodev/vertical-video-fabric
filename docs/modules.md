@@ -74,6 +74,7 @@ OpenCV по кадрам, фоновые работники ходят в сет
 | `jump_cuts` | Джамп-каты | CPU | `/cuts/*`, `suggest_cuts`, `apply_cuts`, панель «Паузы и слова-паразиты» |
 | `pngtuber` | PNGtuber-аватар | CPU | `POST /api/clip-plans/{id}/voice`, `add_pngtuber` |
 | `chroma_key` | Хромакей | CPU | `/detect-key`, `/chroma-key`, `set_chroma_key`, блок «Хромакей» в раскладке |
+| `media_tools` | Медиа-инструменты | CPU, RAM | `slowmo` (плавное слоу: RIFE дорисовывает кадры), `cutout` (фон без зелёнки: BiRefNet → PNG/WebM с альфой), `erase_region` (стереть надпись со стоп-кадра: LaMa), `media_job_status`; галочка «Плавное слоу» в инспекторе куска (`set_segment_speed` `smooth`). Модели — docs/NOTICE-media.md |
 | `end_screen` | Концовка и SVG→видео | CPU | `/api/end-screen/*`, `/end-screen`, `/api/svg-to-webm`, `set_end_screen`, `svg_to_webm` |
 | `covers` | Обложки | CPU | варианты обложки (`/api/clips/{id}/covers*`), `generate_covers`, `list_covers`, `choose_cover`, `compose_cover`, блок обложек в окне публикации |
 | `stream_questions` | Вопросы по стриму и выбор мемов | сеть | вкладка «Вопросы» в проекте, `/api/sources/{id}/stream-questions`, `/api/sources/{id}/montage-without-answers`, `/api/clip-plans/{id}/stream-questions`, `/api/stream-questions/*`, `/api/meme-moments/*`, `/api/meme-options/*`, `add_stream_questions`, `list_stream_answers`, `add_meme_choices`, `list_meme_choices`, `list_meme_catalog` |

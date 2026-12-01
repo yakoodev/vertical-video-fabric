@@ -19,6 +19,7 @@ class SegmentSpeedRequest(BaseModel):
     speed: float = Field(default=1.0, ge=0.25, le=4.0, description="0.5 — вдвое медленнее, 2 — вдвое быстрее")
     reverse: bool = False
     audio: Literal["tempo", "pitch", "mute", "reverse"] | None = None
+    smooth: bool | None = Field(default=None, description="плавное слоу: дорисовка кадров RIFE (только speed < 1)")
 
 
 class PieceColorRequest(BaseModel):

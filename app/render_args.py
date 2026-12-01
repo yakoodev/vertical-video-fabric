@@ -30,6 +30,9 @@ def build_ffmpeg_render_args(
     retime = preset.get("piece_retime")
     # Кусок со скоростью: читаем секунды исходника, кадров — по длине на шкале клипа.
     out_duration = duration / float(retime["speed"]) if retime else duration
+    # Плавное слоу (app/media_slowmo.smooth_input): вход — кадры ×factor, база графа идёт на fps/speed, чтобы
+    # кадры не прорежались до скорости; выходную частоту ставит хвост скорости (video_chain).
+    base_fps = float(retime.get("base_fps") or fps) if retime else fps
     args = [
         "ffmpeg",
         "-y",
@@ -48,7 +51,7 @@ def build_ffmpeg_render_args(
     args.extend(
         [
             "-filter_complex",
-            _retimed(_filter_complex(width, height, fps, preset, banner, source_crop, reframe_x), preset, fps)
+            _retimed(_filter_complex(width, height, base_fps, preset, banner, source_crop, reframe_x), preset, fps)
             if retime else _filter_complex(width, height, fps, preset, banner, source_crop, reframe_x),
             "-map",
             "[vout]",
