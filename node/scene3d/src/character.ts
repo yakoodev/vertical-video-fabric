@@ -10,7 +10,7 @@
  */
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
-import { actionStates, facingYaw, samplePath, windowWeight, type Action, type Key } from "./timeline.ts";
+import { actionStates, facingYaw, samplePath, sampleVec, windowWeight, type Action, type Key } from "./timeline.ts";
 import { buildToy, type ToySpec } from "./toy.ts";
 import { fitSkeleton, glossFromColor, meshToChar, skinMeshes, tintColor, type MeshRigSpec } from "./meshrig.ts";
 import { updateMixerFresh } from "./mixer_fresh.ts";
@@ -26,6 +26,9 @@ export interface PoseSpec {
   rotate?: Record<string, number[]>;
   /** Покачивание: кость → [ось x,y,z в осях персонажа, амплитуда°, частота Гц]. */
   wiggle?: Record<string, number[]>;
+  /** Дотянуться (IK двух костей: плечо и предплечье): кость кисти → точка мира [x, y, z] или ключи {t, p}
+   * (рука ведёт вещь по пути). Локоть остаётся в своей плоскости сгиба; дальше длины руки — тянется сколько может. */
+  reach?: Record<string, number[] | Key[]>;
 }
 
 export interface CharacterSpec {
@@ -57,7 +60,14 @@ export interface CharacterSpec {
   facing?: Key[];
   actions?: Action[];
   poses?: PoseSpec[];
+  /** Герой в руке другого героя (схватил и тащит): своя точка хвата — кость bone (+ at в своих осях [вправо, вверх,
+   * вперёд]) — ставится к кости цели to «id:кость» (+ offset в осях цели); корень сдвигается целиком, поза своя.
+   * floor — ноги не ниже этой высоты (кости стоп выше floor + sole, м): волочится по земле, а не тонет в ней. */
+  attach?: CharAttach[];
 }
+
+export interface CharAttach { to: string; bone?: string; at?: number[]; offset?: number[]; start: number; end: number; fadeIn?: number; fadeOut?: number;
+  floor?: number; sole?: number }
 
 export interface Character {
   id: string;
@@ -554,6 +564,30 @@ export async function createCharacter(spec: CharacterSpec, load: (ref: string) =
       }
     }
   };
+  // reach — последним, когда корпус уже наклонён позами и корень сел на сиденье: кисть приходит ровно в точку мира.
+  const applyReach = (t: number) => {
+    for (const pose of spec.poses || []) {
+      if (!pose.reach) continue;
+      const w = windowWeight(t, pose.start, pose.end, pose.fade ?? 0.35, pose.fadeOut ?? pose.fade ?? 0.35);
+      if (w <= 0) continue;
+      for (const [name, tg] of Object.entries(pose.reach)) {
+        const hand = bones[name];
+        const lower = hand?.parent as THREE.Bone | undefined, upper = lower?.parent as THREE.Bone | undefined;
+        if (!hand || !lower?.isBone || !upper?.isBone) continue;
+        const p = typeof tg[0] === "number" ? (tg as number[]) : sampleVec(tg as Key[], t, "p");
+        if (!p) continue;
+        reachTwoBone(upper, lower, hand, new THREE.Vector3(p[0], p[1], p[2]), w);
+        // кисть после IK: aim той же позы для кисти — уже от нового предплечья (как держит вещь)
+        const dir = pose.aim?.[name];
+        const child = hand.children.find((c: any) => c.isBone) as THREE.Bone | undefined;
+        if (dir && child) {
+          const cur = child.getWorldPosition(tmpV2).sub(hand.getWorldPosition(tmpV)).normalize();
+          const target = new THREE.Vector3(-dir[0], dir[1], dir[2]).normalize().applyQuaternion(charQuat);
+          rotateBoneWorld(hand, new THREE.Quaternion().setFromUnitVectors(cur, target), w);
+        }
+      }
+    }
+  };
 
   // Поза покоя костей: перед каждым кадром кости возвращаются в неё — ни миксер, ни позы не
   // тянут состояние с прошлого кадра (кадр зависит только от t).
@@ -598,6 +632,7 @@ export async function createCharacter(spec: CharacterSpec, load: (ref: string) =
       root.position.y += spec.lie + 0.08 * (height / 1.65) - lowest;
       root.updateMatrixWorld(true);
     }
+    applyReach(t);
   };
 
   return {
@@ -692,6 +727,30 @@ function attachGlasses(scene: THREE.Object3D, bones: Record<string, THREE.Bone>,
   g.traverse((o: any) => {
     if (o.isMesh) o.castShadow = true;
   });
+}
+
+/**
+ * IK двух костей: плечо upper и предплечье lower так, чтобы кисть hand пришла в target (мир). Плоскость сгиба —
+ * текущая (локоть остаётся с той же стороны от линии плечо→цель); цель дальше длины руки — рука прямая к ней.
+ */
+export function reachTwoBone(upper: THREE.Bone, lower: THREE.Bone, hand: THREE.Bone, target: THREE.Vector3, w = 1) {
+  const A = upper.getWorldPosition(new THREE.Vector3()), B = lower.getWorldPosition(new THREE.Vector3());
+  const C = hand.getWorldPosition(new THREE.Vector3());
+  const a = A.distanceTo(B), b = B.distanceTo(C);
+  if (a < 1e-5 || b < 1e-5) return;
+  const toT = target.clone().sub(A);
+  const dir = toT.lengthSq() > 1e-10 ? toT.clone().normalize() : C.clone().sub(A).normalize();
+  const d = Math.min(Math.max(toT.length(), Math.abs(a - b) + 1e-4), a + b - 1e-4);
+  const elbow = B.clone().sub(A);
+  const perp = elbow.clone().addScaledVector(dir, -elbow.dot(dir));
+  if (perp.lengthSq() < 1e-10) perp.set(0, -1, 0).addScaledVector(dir, dir.y);
+  perp.normalize();
+  const cosA = Math.min(1, Math.max(-1, (a * a + d * d - b * b) / (2 * a * d)));
+  const B2 = A.clone().addScaledVector(dir, a * cosA).addScaledVector(perp, a * Math.sqrt(1 - cosA * cosA));
+  rotateBoneWorld(upper, new THREE.Quaternion().setFromUnitVectors(elbow.normalize(), B2.sub(A).normalize()), w);
+  const B3 = lower.getWorldPosition(new THREE.Vector3()), C3 = hand.getWorldPosition(new THREE.Vector3());
+  const T = A.clone().addScaledVector(dir, d);
+  rotateBoneWorld(lower, new THREE.Quaternion().setFromUnitVectors(C3.sub(B3).normalize(), T.sub(B3).normalize()), w);
 }
 
 /** Повернуть кость в мировых осях на долю w кватерниона q (сохраняя положение). */

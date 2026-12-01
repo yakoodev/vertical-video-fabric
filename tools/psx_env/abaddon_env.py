@@ -321,6 +321,8 @@ CLOCK = M("clock")
 TUBE = M("tube_metal")
 SHADE = M("lamp_shade")
 ROOM = dict(x0=-1.8, x1=1.8, z0=-2.0, z1=2.0, h=2.8)
+DESK_TOP = 0.77                 # верх столешницы (стакан ставится сюда; лист на столе — 0.775)
+PHONE_X = 0.25
 WINDOW = dict(x0=0.35, x1=1.45, y0=1.0, y1=2.2)
 DOOR_L = dict(z0=0.45, z1=1.35, h=2.05)
 
@@ -355,7 +357,8 @@ def build_office():
         p.box(WWOOD, [x0 + 0.02, d["h"] / 2, zz], [0.04, d["h"], 0.08], tile=(0.5, 1))
     p.box(WWOOD, [x0 + 0.02, d["h"] + 0.04, (d["z0"] + d["z1"]) / 2], [0.04, 0.08, d["z1"] - d["z0"] + 0.16], tile=(0.5, 1))
     # стол капитана: столешница, тумба с ящиками (к капитану, −z), боковина, царга
-    p.box(DESKW, [-0.2, 0.745, -0.9], [1.4, 0.05, 0.72], tile=(0.9, 0.9))
+    # столешница: правый край — x 0.65 (v3: 0.5, основание лампы висело в воздухе за краем)
+    p.box(DESKW, [-0.125, 0.745, -0.9], [1.55, 0.05, 0.72], tile=(0.9, 0.9))
     p.box(DESKW, [0.27, 0.36, -0.9], [0.46, 0.72, 0.68], mats={"-z": DESKF}, tile=(0.9, 0.9))
     p.box(DESKW, [-0.87, 0.36, -0.9], [0.04, 0.72, 0.68], tile=(0.9, 0.9))
     p.box(DESKW, [-0.3, 0.45, -0.58], [1.1, 0.5, 0.03], tile=(0.9, 0.9))  # царга к посетителям
@@ -369,12 +372,13 @@ def build_office():
     p.box(PAPER, [-0.05, 0.773, -0.78], [0.21, 0.004, 0.29], rot=(0, 22, 0), mats={"+y": PAPER}, tile=(0.3, 0.3))
     # телефон: корпус-клин, диск сверху, трубка на рычаге
     IVORY = M("wax")
-    p.box(IVORY, [0.25, 0.81, -1.05], [0.2, 0.08, 0.2], mats={"+y": PHONE}, tile=(0.4, 0.4))
-    p.box(IVORY, [0.25, 0.87, -1.12], [0.22, 0.045, 0.06], tile=(0.2, 0.2))
+    px = PHONE_X
+    p.box(IVORY, [px, 0.81, -1.05], [0.2, 0.08, 0.2], mats={"+y": PHONE}, tile=(0.4, 0.4))
+    p.box(IVORY, [px, 0.87, -1.12], [0.22, 0.045, 0.06], tile=(0.2, 0.2))
     for sx in (-0.1, 0.1):
-        p.box(IVORY, [0.25 + sx, 0.875, -1.12], [0.05, 0.06, 0.07], tile=(0.2, 0.2))
-    # лампа: основание, штанга, абажур
-    p.cyl(SHADE, [0.55, 0.77, -1.1], [0.55, 0.79, -1.1], 0.1, seg=8)
+        p.box(IVORY, [px + sx, 0.875, -1.12], [0.05, 0.06, 0.07], tile=(0.2, 0.2))
+    # лампа: основание, штанга, абажур (основание r 0.085 — целиком на столешнице, она теперь до x 0.65)
+    p.cyl(SHADE, [0.55, 0.77, -1.1], [0.55, 0.79, -1.1], 0.085, seg=8)
     p.cyl(TUBE, [0.55, 0.79, -1.1], [0.55, 1.08, -1.05], 0.012, seg=4)
     p.cyl(SHADE, [0.55, 1.12, -1.03], [0.55, 0.98, -0.98], 0.05, 0.16, seg=8, tile_u=2, tile_v=0.3)
     p.cyl(M("glass_lit", emissive="glass_lit", strength=2.0), [0.55, 0.99, -0.98], [0.55, 0.985, -0.98], 0.14, seg=8)
@@ -649,11 +653,65 @@ def build_dust():
     return p
 
 
+# --------------------------------------------------------------------------- стакан воды (v4)
+GLASS_R, GLASS_H, GLASS_WALL, GLASS_BOTTOM, WATER_LEVEL = 0.034, 0.105, 0.003, 0.008, 0.074
+
+
+def _glass_shell(p, mat):
+    """Открытый сверху стакан, начало координат — центр дна (стоит на y = 0): стенки снаружи и внутри, кромка, дно."""
+    R, H, ri = GLASS_R, GLASS_H, GLASS_R - GLASS_WALL
+    p.cyl(mat, [0, 0, 0], [0, H, 0], R, R * 1.06, seg=10, caps=False, tile_v=H)  # чуть шире кверху
+    p.cyl(mat, [0, GLASS_BOTTOM, 0], [0, H, 0], ri, ri * 1.06, seg=10, caps=False, tile_v=H)
+    p.cyl(mat, [0, 0, 0], [0, GLASS_BOTTOM, 0], R, seg=10, caps=True, tile_v=H)  # дно
+    for k in range(10):  # кромка: кольцо между стенками
+        a0, a1 = k / 10 * math.tau, (k + 1) / 10 * math.tau
+        o0 = [R * 1.06 * math.cos(a0), H, R * 1.06 * math.sin(a0)]
+        o1 = [R * 1.06 * math.cos(a1), H, R * 1.06 * math.sin(a1)]
+        i0 = [ri * 1.06 * math.cos(a0), H, ri * 1.06 * math.sin(a0)]
+        i1 = [ri * 1.06 * math.cos(a1), H, ri * 1.06 * math.sin(a1)]
+        p.quad(mat, [o0, i0, i1, o1], [(0, 0.9), (0, 1), (1, 1), (1, 0.9)], np.array([0, 1.0, 0]))
+
+
+def build_glass_water():
+    p = Part("glass_water")
+    _glass_shell(p, M("glass_water"))
+    ri = (GLASS_R - GLASS_WALL) * (1 + 0.06 * WATER_LEVEL / GLASS_H)
+    p.cyl(M("water_top"), [0, WATER_LEVEL - 0.002, 0], [0, WATER_LEVEL, 0], ri, seg=10, caps=True)  # вода
+    return p
+
+
+def build_glass_empty():
+    p = Part("glass_empty")
+    _glass_shell(p, M("glass_clear"))
+    p.cyl(M("water_top"), [0, GLASS_BOTTOM, 0], [0, GLASS_BOTTOM + 0.002, 0], GLASS_R - GLASS_WALL - 0.001, seg=10)  # остаток
+    return p
+
+
+def build_water_spill():
+    """Лужа на столе: неровное плоское пятно ~0.3 × 0.22 м (масштаб — ключами сцены), толщина 1 мм над опорой."""
+    p = Part("water_spill")
+    mat = M("water_spill")
+    n = 16
+    rs = np.random.default_rng(191)
+    rad = [1 + 0.35 * (rs.random() - 0.5) * 2 for _ in range(n)]
+    for k in range(n):  # сглаженный край
+        rad[k] = (rad[k - 1] + 2 * rad[k] + rad[(k + 1) % n]) / 4
+    c = [0, 0.001, 0]
+    for k in range(n):
+        a0, a1 = k / n * math.tau, (k + 1) / n * math.tau
+        q0 = [0.15 * rad[k] * math.cos(a0), 0.001, 0.11 * rad[k] * math.sin(a0)]
+        q1 = [0.15 * rad[(k + 1) % n] * math.cos(a1), 0.001, 0.11 * rad[(k + 1) % n] * math.sin(a1)]
+        uv = [(0.5, 0.5), (0.5 + 0.5 * q1[0] / 0.2, 0.5 + 0.5 * q1[2] / 0.2), (0.5 + 0.5 * q0[0] / 0.2, 0.5 + 0.5 * q0[2] / 0.2)]
+        p.tri_list(mat, [c, q1, q0], [np.array([0, 1.0, 0])] * 3, uv)
+    return p
+
+
 PARTS = {
     "yard_ground": build_ground, "yard_houses": build_houses, "yard_play": build_play, "yard_swing_seat": build_swing_seat,
     "yard_trees": build_trees, "office_room": build_office, "office_back": build_office_back,
     "office_fluo_tubes": build_office_tubes, "forest": build_forest, "hut": build_hut, "rope_swing": build_rope,
     "hut_inside": build_hut_inside, "dust_puff": build_dust,
+    "glass_water": build_glass_water, "glass_empty": build_glass_empty, "water_spill": build_water_spill,
 }
 
 
@@ -661,7 +719,8 @@ PARTS = {
 AMBIENT = {"yard_ground": (0.12, 0.14, 0.2), "yard_houses": (0.16, 0.19, 0.27), "yard_play": (0.14, 0.16, 0.23),
            "yard_swing_seat": (0.14, 0.16, 0.23), "yard_trees": (0.12, 0.14, 0.2), "office_room": (0.06, 0.06, 0.055),
            "office_back": (0.06, 0.06, 0.055), "forest": (0.2, 0.24, 0.3), "hut": (0.22, 0.23, 0.27),
-           "rope_swing": (0.2, 0.22, 0.26), "hut_inside": (0.04, 0.032, 0.025), "dust_puff": (0.12, 0.13, 0.15)}
+           "rope_swing": (0.2, 0.22, 0.26), "hut_inside": (0.04, 0.032, 0.025), "dust_puff": (0.12, 0.13, 0.15),
+           "glass_water": (0.1, 0.11, 0.12), "glass_empty": (0.1, 0.11, 0.12), "water_spill": (0.06, 0.07, 0.08)}
 
 
 def main():

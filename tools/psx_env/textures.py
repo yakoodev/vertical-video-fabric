@@ -744,6 +744,56 @@ def glass_cup():
     return img
 
 
+@tex("glass_clear")
+def glass_clear():
+    """Пустой гранёный стакан (v4): холодные блики граней, без воды."""
+    w = h = 32
+    yy, xx = np.mgrid[0:h, 0:w]
+    img = ramp(xx / w, [(0, "#7a909c"), (0.3, "#c8dce6"), (0.5, "#8ca2ae"), (1, "#6a808c")])
+    img = blend(img, hexc("#e8f6ff"), ((xx % 8) < 1).astype(float) * 0.35)  # рёбра граней
+    return img
+
+
+@tex("glass_water")
+def glass_water():
+    """Стакан с водой (v4): ниже уровня воды (нижние 70 % по высоте) — темнее и синее, тонкая светлая линия уровня."""
+    w = h = 32
+    yy, xx = np.mgrid[0:h, 0:w]
+    img = ramp(xx / w, [(0, "#7a909c"), (0.3, "#c8dce6"), (0.5, "#8ca2ae"), (1, "#6a808c")])
+    img = blend(img, hexc("#e8f6ff"), ((xx % 8) < 1).astype(float) * 0.35)
+    water = (yy < 22).astype(float)  # v у цилиндра — от дна вверх (geom.write переворачивает)
+    img = blend(img, hexc("#3e6a88"), water * 0.45)
+    img = blend(img, hexc("#e0f2ff"), ((yy >= 21) & (yy <= 22)).astype(float) * 0.6)
+    return img
+
+
+@tex("water_top")
+def water_top():
+    """Поверхность воды сверху: тёмная синева с бликом лампы."""
+    w = h = 32
+    yy, xx = np.mgrid[0:h, 0:w]
+    img = ramp(vnoise(w, h, 3, 3, 171, 3), [(0, "#2a4a62"), (1, "#3e6a88")])
+    d = np.hypot(xx - 20, yy - 11)
+    img = blend(img, hexc("#f0f8ff"), np.clip(1 - d / 4, 0, 1) * 0.8)
+    return img
+
+
+@tex("water_spill")
+def water_spill():
+    """Пролитая вода на столе: мокрое тёмное пятно с бликами, края светлее (плёнка)."""
+    w = h = 64
+    yy, xx = np.mgrid[0:h, 0:w]
+    img = ramp(vnoise(w, h, 4, 4, 181, 3), [(0, "#18242e"), (1, "#2c4456")])
+    r = rng(182)
+    for _ in range(5):
+        cx, cy, rad = r.random() * w, r.random() * h, 2 + r.random() * 5
+        d = np.hypot(xx - cx, yy - cy)
+        img = blend(img, hexc("#b8d4e8"), np.clip(1 - d / rad, 0, 1) * 0.55)
+    edge = np.clip(1 - np.hypot(xx - w / 2, yy - h / 2) / (w / 2), 0, 1)
+    img = blend(img, hexc("#6a8aa2"), (1 - edge) * 0.5)
+    return img
+
+
 # =========================================================================== лес и изба
 @tex("logs")
 def logs():
