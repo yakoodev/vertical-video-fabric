@@ -11,7 +11,10 @@
   (последние 30 % — молчание);
 * **громкость** — голос во время речи не меньше чем на 10–12 дБ громче музыки (стемы сведения, app/audio_mix_model.py);
   голос, учтённый как эффект или музыка (нет ``role: voice`` / не ``mode: track``);
-* **субтитры** — слова субтитров, которых нет в голосе, и сдвиг страницы больше 0.4 с.
+* **субтитры** — слова субтитров, которых нет в голосе, и сдвиг страницы больше 0.4 с;
+* **темп** — слов в минуту по реплике и по ролику против цели (140–160, app/voice_pace.py): «реплика 7: 190 сл/мин →
+  разбей или добавь паузу»;
+* **разметка** — что из разметки реплики (app/voice_markup.py) движок не понял и убрал (``props.markup_warnings``).
 
 Каждая находка — что не так, где (``t`` — шкала clip) и точное исправление: ``fix`` текстом и ``fix_call``
 ``{tool, args}``. Ничего не меняет.
@@ -84,6 +87,17 @@ def _pause_after(row: dict | None) -> float | None:
     return float(match.group(1)) if match else None
 
 
+def _markup_pause(row: dict | None) -> float:
+    """Самая длинная пауза разметки внутри файла ([пауза 1.5]) — её тишина не дыра."""
+    match = re.search(r"пауза в фразе до ([\d.]+) с", str((row or {}).get("description") or ""))
+    return float(match.group(1)) if match else 0.0
+
+
+def _voice_name(row: dict | None) -> str:
+    match = re.search(r"голос ([A-Za-z][\w-]*)", str((row or {}).get("description") or ""))
+    return match.group(1) if match else ""
+
+
 def voice_entries(store: Any, layers: list[dict], duration: float) -> list[dict]:
     """Слои-голоса клипа: роль voice или файл озвучки (TTS, проба голоса) — с файлом, длиной и текстом."""
     out = []
@@ -101,11 +115,13 @@ def voice_entries(store: Any, layers: list[dict], duration: float) -> list[dict]
         out.append({"layer": layer, "id": str(layer.get("id")), "row": row, "path": path, "role": role,
                     "mode": props.get("mode") or "effect", "start": start, "end": end,
                     "offset": max(0.0, _num(props.get("offset"))), "file_sec": VL.asset_seconds(store, props.get("asset_id")),
-                    "text": text, "text_full": full, "pause_after": _pause_after(row)})
+                    "text": text, "text_full": full, "pause_after": _pause_after(row),
+                    "markup_pause": _markup_pause(row), "voice": _voice_name(row),
+                    "markup_warnings": [str(w) for w in props.get("markup_warnings") or []][:8]})
     return sorted(out, key=lambda e: e["start"])
 
 
-def _digest(store: Any, plan: dict, rs: dict, asr: bool, levels: bool) -> str:
+def _digest(store: Any, plan: dict, rs: dict, asr: bool, levels: bool, pace: Any = None) -> str:
     payload = store.get_clip_plan_subtitles(int(plan["id"])) or {}
     files = []
     for layer in rs.get("layers") or []:
@@ -116,20 +132,23 @@ def _digest(store: Any, plan: dict, rs: dict, asr: bool, levels: bool) -> str:
                     files.append(f"{path}|{path.stat().st_size}|{int(path.stat().st_mtime)}")
                 except OSError:
                     pass
-    raw = json.dumps([rs, payload.get("words"), plan.get("segments"), files, asr, levels], sort_keys=True, default=str)
+    raw = json.dumps([rs, payload.get("words"), plan.get("segments"), files, asr, levels, pace], sort_keys=True,
+                     default=str)
     return f"{plan['id']}:{hashlib.sha1(raw.encode('utf-8')).hexdigest()}"
 
 
-def check_voiceover(store: Any, clip_plan_id: int, *, asr: bool = True, levels: bool = True) -> dict:
+def check_voiceover(store: Any, clip_plan_id: int, *, asr: bool = True, levels: bool = True,
+                    pace_wpm: Any = None) -> dict:
     """Проверить озвучку клипа. ``asr`` — слушать слои Whisper-ом (False — только по плану: обрезка, роль);
-    ``levels`` — мерить голос против музыки по стемам. Ответ: ok, verdict, lines, findings, levels, coverage."""
+    ``levels`` — мерить голос против музыки по стемам; ``pace_wpm`` — своя цель темпа («140-160»; нет — бриф
+    проекта narrator_pace, голос, 140–160). Ответ: ok, verdict, lines, findings, levels, coverage, pace."""
     from app.agent_tools import plan_clock
     from app.canvas import is_canvas
     from app.clip_settings import normalize_render_settings
 
     plan = store.get_clip_plan(int(clip_plan_id))
     rs = normalize_render_settings(plan.get("render_settings") or {})
-    key = _digest(store, plan, rs, asr, levels)
+    key = _digest(store, plan, rs, asr, levels, pace_wpm)
     with _CACHE_LOCK:
         hit = _CACHE.get(key)
         if hit and time.time() - hit[0] < _CACHE_SEC:
@@ -152,6 +171,7 @@ def check_voiceover(store: Any, clip_plan_id: int, *, asr: bool = True, levels: 
         return _remember(key, out)
 
     findings += _plan_findings(store, entries, layers, duration)
+    findings += _markup_findings(entries)
     lines: list[dict] = []
     heard_clip: list[dict] = []
     for e in entries:
@@ -169,6 +189,7 @@ def check_voiceover(store: Any, clip_plan_id: int, *, asr: bool = True, levels: 
         lines.append(line)
     out["lines"] = lines
     if asr and heard_clip:
+        findings += _pace_findings(store, int(clip_plan_id), entries, heard_clip, pace_wpm, out)
         heard_clip.sort(key=lambda w: w["start"])
         findings += _gap_findings(entries, heard_clip, duration, out)
         findings += _subtitle_findings(store, plan, clock, heard_clip, canvas, rs, out)
@@ -308,9 +329,38 @@ def _line_findings(e: dict, words: list[dict], line: dict, heard_clip: list[dict
     return out
 
 
+def _markup_findings(entries: list[dict]) -> list[dict]:
+    """Что из разметки реплики движок не понял (убрано при синтезе) — подсказки, не ошибки."""
+    out = []
+    for n, e in enumerate(entries, 1):
+        for w in e.get("markup_warnings") or []:
+            out.append(_finding("info", "markup", f"реплика {n} ({e['id']}): {w}",
+                                "так и задумано — проверь на слух (listen); нужна эмоция — голос или ElevenLabs v3+",
+                                t=e["start"], layer=e["id"]))
+    return out[:MAX_LIST * 2]
+
+
+def _pace_findings(store: Any, clip_plan_id: int, entries: list[dict], heard: list[dict], pace_wpm: Any,
+                   out: dict) -> list[dict]:
+    """Темп: слов в минуту по каждой реплике и по ролику против цели (app/voice_pace.py)."""
+    from app import voice_pace as P
+
+    voice = next((e["voice"] for e in entries if e.get("voice")), "")
+    target, source = P.target_for(store, clip_plan_id, voice, pace_wpm)
+    by_layer: dict[str, list[dict]] = {}
+    for w in heard:
+        by_layer.setdefault(w["layer"], []).append(w)
+    lines = [{"n": n, "layer": e["id"], "t": e["start"], "text": e["text"] or "", "heard": by_layer.get(e["id"], [])}
+             for n, e in enumerate(entries, 1) if by_layer.get(e["id"])]
+    res, summary = P.findings(lines, target, source, _finding)
+    out["pace"] = summary
+    return res
+
+
 def _gap_findings(entries: list[dict], heard: list[dict], duration: float, out: dict) -> list[dict]:
     res = []
     allowed = {}
+    in_file = {e["id"]: GAP_IN_FILE_SEC + float(e.get("markup_pause") or 0.0) for e in entries}
     for e in entries:
         if e["pause_after"] is not None:
             allowed[e["id"]] = e["pause_after"]
@@ -318,7 +368,7 @@ def _gap_findings(entries: list[dict], heard: list[dict], duration: float, out: 
     for prev, nxt in zip(heard, heard[1:]):
         gap = float(nxt["start"]) - float(prev["end"])
         # Внутри одного файла паузы ставит сам синтез (абзац, точка) — дырой считаем только заметно длиннее.
-        if gap <= (GAP_SEC if prev["layer"] != nxt["layer"] else GAP_IN_FILE_SEC):
+        if gap <= (GAP_SEC if prev["layer"] != nxt["layer"] else in_file.get(prev["layer"], GAP_IN_FILE_SEC)):
             continue
         ordered = allowed.get(prev["layer"])
         if prev["layer"] != nxt["layer"] and ordered is not None and gap <= ordered + GAP_TOLERANCE_SEC:

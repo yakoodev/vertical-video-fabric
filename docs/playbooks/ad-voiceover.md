@@ -20,6 +20,9 @@
    словами («двумерная модель», «бесплатная программа», «фри десять»). Латиница в `say` (или в `text` без `say`)
    — `add_voiceover` откажет до синтеза.
    **Без style**: Gemini зачитывает любое указание к речи вслух — характер задаёт выбор голоса.
+   **Разметка реплик** (docs/voice/markup.md) — пауза `[пауза 0.5]`, темп `[медленно]…[/медленно]`, акцент
+   `+слово`, ударение `зам+ок`, эмоция `[шёпотом]`. Пишется в `text` или `say`, в субтитры не попадает; чего голос
+   не умеет (у Gemini — эмоции и акцент), то убрано, а в ответе есть `markup_warnings`.
 4. **Холст.** `create_canvas_clip(project_id, duration: 30)` — длину потом подгонит озвучка.
 5. **Голос — одним вызовом:** `add_voiceover(clip_id, lines: [{text, say?}, …], voice?, tail_sec: 3)`
    (`tail_sec` — финал с логотипом после последнего слова).
@@ -30,9 +33,12 @@
    - В ответе: `table` (начало/конец/длина фраз), `lines[].speech` — где звучат слова, `verdict` проверки.
    - Переделать — тот же вызов с `replace: true`. Платный голос (polza) — только оценка, синтез по «да»
      владельца (`confirm`).
+   - Ключевые фразы (хук, промокод, концовка) — `takes: 3`: три дубля, лучший без брака, с меньшим WER и по темпу
+     ближе к 140–160 сл/мин. Остальные — `voice_takes(layer)`. У платного голоса это цена ×3, оценка её покажет.
 6. **Проверка голоса:** `check_voiceover(clip_id)` должен сказать «озвучка в порядке». Каждая находка — с `fix` и
    `fix_call {tool, args}`: обрезанный слой — `update_layer` end, зачитанный style или не тот текст —
-   `add_voiceover(replace: true)`, дыра в голосе — сдвинуть фразу, субтитры мимо — `snap_subtitles_to_speech`.
+   `add_voiceover(replace: true)`, дыра в голосе — сдвинуть фразу, субтитры мимо — `snap_subtitles_to_speech`,
+   темп («реплика 7: 190 сл/мин») — разбить фразу или добавить `[пауза 0.3]`, взять другой дубль.
 7. **Визуал под фразы** — по `lines[].speech`: на каждую фразу свой экран сайта (слой page / блоки
    `page_to_layers`), наезд камерой на цену, кнопку, карточку товара; титр 2–5 слов из самой речи.
    Финал ≥ 3 с после последней фразы: логотип + промокод крупно (если голос кончился раньше — финал
@@ -49,7 +55,7 @@
 ## Инструменты MCP
 
 `get_project_brief`, `web_search`, `page_snapshot`, `page_edit`, `page_to_layers`, `tts_preview`,
-`create_canvas_clip`, `add_voiceover`, `check_voiceover`, `add_layers`, `update_layer`, `set_camera`,
+`create_canvas_clip`, `add_voiceover`, `check_voiceover`, `voice_takes`, `add_layers`, `update_layer`, `set_camera`,
 `list_music`, `set_music`, `auto_mix`, `audio_mix_report`, `lint_clip`, `render_clip`, `render_status`,
 `contact_sheet`, `listen`, `feed_create_work`, `feed_add_version`.
 

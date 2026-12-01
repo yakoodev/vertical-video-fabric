@@ -289,7 +289,8 @@ def project_tools() -> list[Tool]:
         Tool(
             "update_project_brief", "Обновляю бриф",
             "Частично обновить лор: patch {summary?, notes?, narrator_voice? (голос рассказчика — голос Gemini, "
-            "только по слову владельца), people? [{name, who, traits, aliases}], arcs? [{title, "
+            "только по слову владельца), narrator_pace? (темп озвучки «140-160» сл/мин — цель check_voiceover и "
+            "дублей), people? [{name, who, traits, aliases}], arcs? [{title, "
             "about, status ongoing|closed}], jokes? [{text, about, example}], taboo? [{topic, why}], "
             "replace_sections?}. Элемент списка дополняется по ключу (name/title/text/topic), {name, _delete:true} "
             "— убрать. Пиши только то, что видел/слышал. base_rev — ревизия из get_project_brief (защита от "

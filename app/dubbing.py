@@ -875,12 +875,18 @@ def tts_preview(store: Any, provider: str | None = None, voice: str | None = Non
     tts = tts or get_tts_provider(provider, model=model, voice=voice, style=style)
     ignored = " ".join(str(style or getattr(tts, "style_ignored", "") or "").split())
     style_text = str(getattr(tts, "style", "") or "")
-    rub = round(len(phrase) * tts.price_rub_per_char(), 2)
+    from app import voice_markup as VM  # разметка реплики ([пауза], +слово, [шёпотом]…) — диалект движка
+
+    marked, rendered = VM.render_for(tts, phrase)
+    spoken = marked.plain() if marked.marked else phrase
+    rub = round(rendered.chars * tts.price_rub_per_char(), 2)
     cap = min(PREVIEW_BUDGET_RUB, budget_cap(None))
     info = {"provider": tts.name, "model": tts.model, "voice": tts.voice, "text": phrase, "chars": len(phrase),
             "truncated": False, "paid": bool(tts.paid), "estimate_rub": rub,
             **({"style": style_text} if style_text else {}),
-            **({"style_ignored": ignored, "style_note": STYLE_IGNORED_NOTE} if ignored else {})}
+            **({"style_ignored": ignored, "style_note": STYLE_IGNORED_NOTE} if ignored else {}),
+            **({"spoken": spoken} if spoken != phrase else {}),
+            **({"markup_warnings": rendered.warnings} if rendered.warnings else {})}
     if tts.paid:
         if not confirm:
             return {"ok": True, "status": "estimate", **info,
@@ -890,7 +896,7 @@ def tts_preview(store: Any, provider: str | None = None, voice: str | None = Non
             raise DubError("озвучка выключена (DUBBING_ENABLED=0): платную пробу включает только владелец")
         if rub > cap:
             raise DubError(f"проба ≈ {rub:.2f} ₽ дороже потолка пробы {cap:.2f} ₽ — сократи фразу")
-    key = "|".join([tts.name, tts.model, tts.voice, style_text, phrase])
+    key = "|".join([tts.name, tts.model, tts.voice, style_text, rendered.signature()])
     filename = f"tts-preview-{hashlib.sha1(key.encode('utf-8')).hexdigest()[:16]}.mp3"
     row = store.db.query_one("SELECT id FROM montage_assets WHERE original_filename = ? ORDER BY id DESC LIMIT 1",
                              (filename,))
@@ -905,7 +911,7 @@ def tts_preview(store: Any, provider: str | None = None, voice: str | None = Non
     work = settings.tmp_dir / f"tts-preview-{uuid4().hex}"
     work.mkdir(parents=True, exist_ok=True)
     try:
-        speech = tts.synthesize(phrase, work / "preview.mp3")
+        speech = VM.speak(tts, rendered, work / "preview.mp3")
         dest = assets_dir() / f"{uuid4().hex}-{filename}"
         shutil.move(str(speech.path), dest)
     finally:
@@ -913,7 +919,7 @@ def tts_preview(store: Any, provider: str | None = None, voice: str | None = Non
     meta = probe_asset(dest)
     label = f"Проба голоса: {tts.name} · {tts.voice}" + (f" · {style_text}" if style_text else "")
     asset = store.create_montage_asset(
-        kind="audio", label=label[:120], description=voice_description(phrase, tts),
+        kind="audio", label=label[:120], description=voice_description(spoken, tts),
         tags="проба голоса", file_path=str(dest), original_filename=filename, mime_type="audio/mpeg",
         size_bytes=dest.stat().st_size, **{**meta, "width": 0, "height": 0},
     )

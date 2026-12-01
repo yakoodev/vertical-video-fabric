@@ -70,7 +70,8 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "auto_crop_layer", "detect_avatar",
         "set_piece_fit", "set_layout", "set_chroma_key", "set_format", "set_aspect", "plan_tiktok_parts")),
     "voice": ("голос: озвучить клип или холст текстом (add_voiceover), проверить озвучку, пробы голосов, банк голосов", (
-        "add_voiceover", "check_voiceover", "tts_preview", "list_voices")),
+        "add_voiceover", "check_voiceover", "voice_takes", "tts_preview", "check_voice_sample", "widen_voice_sample",
+        "list_voices")),
     "screens": ("плашка с именем, концовка, промо приложения, холст", (
         "set_nameplate", "set_end_screen", "build_app_promo", "create_canvas_clip")),
     "assets": ("библиотека: картинки и видео по ссылке, поиск мемов, шрифты, паки, генерация, бумажные ассеты коллажа", (

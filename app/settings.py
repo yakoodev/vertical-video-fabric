@@ -186,6 +186,9 @@ class Settings:
         # Защита синтеза Gemini TTS (app/dubbing.GeminiTTS._guarded): Whisper слушает первые 2.5 с, не тот текст —
         # синтез ещё раз. 0 — без проверки (тесты; машина без Whisper).
         self.tts_guard = os.getenv("TTS_GUARD", "1").strip().lower() not in ("0", "false", "no", "off", "")
+        # Эмоция из разметки реплики ([шёпотом]…) — указанием Gemini TTS (app/voice_markup.py). По умолчанию выкл.:
+        # 13.11 модель зачитывала указания вслух; включено — add_voiceover слышит зачитанное и повторяет без него.
+        self.gemini_tts_style_hints = _truthy(os.getenv("GEMINI_TTS_STYLE_HINTS", "0"))
         self.polza_base_url = os.getenv("POLZA_BASE_URL", "https://polza.ai/api/v1").strip()
         self.polza_video_model = os.getenv(
             "POLZA_VIDEO_MODEL", "google/gemini-2.5-pro-preview"

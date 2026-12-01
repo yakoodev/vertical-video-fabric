@@ -319,6 +319,8 @@ class BriefConflict(Exception):
 
 def empty_brief() -> dict:
     # narrator_voice — голос рассказчика проекта (Gemini TTS: Aoede, Puck…): add_voiceover берёт его, если голос
-    # не назван. Пусто — голос сервиса по умолчанию.
+    # не назван. Пусто — голос сервиса по умолчанию. narrator_pace — цель темпа озвучки «140-160» сл/мин
+    # (app/voice_pace.py: check_voiceover, выбор дублей); пусто — 140–160.
     return {"schema": BRIEF_SCHEMA, "version": BRIEF_VERSION, "summary": "", "notes": "", "narrator_voice": "",
+            "narrator_pace": "",
             **{name: [] for name in BRIEF_SECTIONS}}
