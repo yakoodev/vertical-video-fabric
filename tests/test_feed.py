@@ -193,6 +193,13 @@ def test_tool_variant_by_render_or_clip_plan_id(env):
     ctx = ToolContext(store=store)
     work, ok = run_tool(ctx, "feed_create_work", {"title": "Сова 20", "kind": "series"}, validate=True)
     assert ok, work
+    # «Сначала посмотри рендер» (app/render_views.py): не открытый рендер лента не принимает
+    unseen, ok = run_tool(ctx, "feed_add_version", {"work_id": work["work_id"],
+                                                    "variants": [{"clip_plan_id": up["clip_plan_id"]}]}, validate=True)
+    assert not ok and "не открывал" in unseen["error"]
+    from app import render_views
+
+    render_views.mark(up["clip_id"], "contact_sheet", up["clip_plan_id"])
     by_plan, ok = run_tool(ctx, "feed_add_version", {"work_id": work["work_id"], "note": "v1",
                                                      "variants": [{"clip_plan_id": up["clip_plan_id"]}]}, validate=True)
     assert ok and by_plan["variants"][0]["clip_id"] == up["clip_id"] and by_plan["variants"][0]["label"] == "9:16"

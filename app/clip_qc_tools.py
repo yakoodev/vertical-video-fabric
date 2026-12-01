@@ -16,7 +16,7 @@ def h_check_render(ctx: ToolContext, args: dict):
     try:
         result = check_clip(ctx.store, ctx.plan_id, holds=args.get("holds"), platforms=args.get("platforms"),
                             tiles=args.get("tiles"), tiles_per_sec=args.get("tiles_per_sec"),
-                            faces=args.get("faces", True) is not False)
+                            faces=args.get("faces", True) is not False, ignore=args.get("ignore_regions"))
     except (ValueError, FileNotFoundError) as exc:
         raise ToolError(f"check_render: {exc}") from None
     except RuntimeError as exc:
@@ -45,13 +45,16 @@ def h_gauntlet_log(ctx: ToolContext, args: dict) -> dict:
         out = G.table(ctx.plan_id)
         out["note"] = (f"Кругов: {len(out['rounds'])} из {G.MAX_ROUNDS}. " + GAUNTLET_RULE
                        if out["rounds"] else "Кругов ещё нет. " + GAUNTLET_RULE)
+        if any(r.get("proof", {}).get("url") for r in out["rows"]):
+            out["proofs_first"] = ("у пунктов «исправлено» есть proof — кадры «до | после»: сначала посмотри их "
+                                   "(fix_proof с теми же t), потом верь статусу")
         return out
     try:
         return G.add_round(ctx.plan_id, items=args.get("items"), verdict=args.get("verdict"),
                            reviewer=args.get("reviewer"), brief=args.get("brief"),
                            render_clip_id=args.get("render_clip_id"), note=args.get("note"),
                            measures=args.get("measures"), chapter=args.get("chapter"),
-                           one_defect=args.get("one_defect"))
+                           one_defect=args.get("one_defect"), store=ctx.store)
     except G.GauntletError as exc:
         raise ToolError(f"gauntlet_log: {exc}") from None
 
@@ -63,7 +66,9 @@ def tools() -> list[Tool]:
             "Проверка ГОТОВОГО файла клипа (последний рендер) по пикселям и звуку: ✗ брак / ! предупреждение / ✓ норма, "
             "с числами и секундой. Застывшее ≥ 0.6 с и > 3 одинаковых кадров подряд, вспышка в 1 кадр, чёрные кадры, "
             "концовка 0.6–1.4 с после последнего события и последний план ≤ 25 %, крючок (перемена в первые 3 с), "
-            "громкость (цель −14 LUFS), true peak ≤ −1 dBTP, скачки громкости, требования TikTok/Shorts/Reels "
+            "громкость (цель −14 LUFS), true peak ≤ −1 dBTP, скачки громкости, первый звук ≤ 1 с, тихое начало (первые "
+            "2 с тише медианы на 8+ LU), «движение встало» (часть кадра стоит ≥ 2 с, а остальное идёт; нарочно "
+            "неподвижное — ignore_regions, запоминается у клипа), требования TikTok/Shorts/Reels "
             "(1080×1920, fps, длина, кодек, вес), лист кадров с зонами интерфейса площадок и лица под ними (картинка "
             "в ответе). not_checked — чего проверка НЕ видела: это не «ок». holds — нарочные паузы [[a, b]] (секунды "
             "файла: пауза перед панчлайном); стоп-кадры клипа учтены сами. Дополняет lint_clip (тот — по плану и слоям). "
@@ -75,6 +80,10 @@ def tools() -> list[Tool]:
                   "tiles": {"type": "integer", "minimum": 2, "maximum": 48, "description": "плиток листа (12)"},
                   "tiles_per_sec": {"type": "number", "description": "плиток в секунду вместо tiles (до 48)"},
                   "faces": {"type": "boolean", "description": "искать лица под интерфейсом (true)"},
+                  "ignore_regions": {"type": "array", "items": {"type": "array", "items": {"type": "number"}},
+                                     "description": "нарочно неподвижные части кадра [[x0, y0, x1, y1]] в долях 0..1 "
+                                                    "(логотип, плашка): «движение встало» их не судит; запоминается у "
+                                                    "клипа, [] — очистить"},
                   "image": {"type": "boolean", "description": "вернуть лист картинкой (true)"}}),
             h_check_render,
             cost=("cpu",),
@@ -86,6 +95,8 @@ def tools() -> list[Tool]:
             "P0|P1|P2, t, status (прошлые пункты — fixed/partial/not_fixed, новые — not_fixed), regression (сломано "
             "правкой)}], verdict «сдавать» / «ещё проход» (по умолчанию — по открытым P0/P1), reviewer, render_clip_id, "
             "measures {lufs, true_peak…}, chapter — глава объяснялки (explainer_chapter_qc: круги по главе). Пишет ПРОВЕРЯЮЩИЙ, не монтажёр. Больше 3 кругов — неси владельцу как есть. "
+            "Пункт fixed/partial с t (и region [x0, y0, x1, y1] в долях) получает proof — кадры «до | после» из рендера "
+            "прошлого круга и этого: следующий проверяющий смотрит их первыми. "
             "Пункт — «проблема → правка с числами»: finding со стрелкой («титр под кнопками → поднять на 140 px») или "
             "problem + fix; правка без чисел — строка в format_notes ответа. one_defect=true — режим «один дефект за "
             "круг»: в круг идёт только самый тяжёлый новый пункт (остальные — deferred), режим запоминается у клипа. "

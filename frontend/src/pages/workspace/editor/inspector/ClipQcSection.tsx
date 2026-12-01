@@ -3,7 +3,9 @@
  * независимого проверяющего (app/gauntlet.py, MCP `gauntlet_log`).
  *
  * Файл: ✗ брак / ! предупреждение / ✓ норма с числами — застывшее, одинаковые кадры, вспышка в 1 кадр,
- * чёрное, концовка, крючок, громкость, требования площадок; лист кадров с зонами интерфейса; что НЕ проверено.
+ * чёрное, концовка, крючок, громкость, первый звук, тихое начало, «движение встало», требования площадок; лист
+ * кадров с зонами интерфейса; что НЕ проверено. Ниже — «Как в референсе?» (RefCompareBlock) и круги проверяющего
+ * с кадрами «до | после» у исправленных пунктов.
  * Время находок — секунды готового файла, «▶» перематывает превью на то же место клипа.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -16,6 +18,7 @@ import {
   type QcResult,
 } from "@/api/clipQc";
 import { useToast } from "@/components/Toast";
+import { RefCompareBlock } from "./RefCompareBlock";
 import "@/styles/clip-qc.css";
 
 type Props = {
@@ -205,9 +208,12 @@ export function ClipQcSection({ clipPlanId, onSeek }: Props) {
         <p className="cut-empty">
           Последний готовый рендер по пикселям и звуку: застывшее дольше 0.6 с, больше 3 одинаковых кадров подряд,
           вспышка в один кадр, чёрные кадры, концовка 0.6–1.4 с и последний план ≤ 25 %, крючок в первые 3 с,
-          громкость около −14 LUFS и пик ≤ −1 dBTP, требования TikTok / Shorts / Reels, лист кадров с зонами интерфейса.
+          первый звук не позже 1 с, тихое начало, часть кадра встала на 2 с, громкость около −14 LUFS и пик ≤ −1 dBTP,
+          требования TikTok / Shorts / Reels, лист кадров с зонами интерфейса.
         </p>
       )}
+
+      <RefCompareBlock clipPlanId={clipPlanId} />
 
       <div className="qc-gauntlet">
         <div className="qc-gauntlet-head">
@@ -245,6 +251,15 @@ export function ClipQcSection({ clipPlanId, onSeek }: Props) {
                         {r.t ? <span className="mono">{r.t} с · </span> : null}
                         {r.finding}
                         {r.regression ? <span className="qc-regress"> регрессия</span> : null}
+                        {r.proof?.url ? (
+                          <>
+                            {" "}
+                            <a className="qc-proof" href={r.proof.url} target="_blank" rel="noreferrer"
+                              title={`Кадры до и после: рендер #${r.proof.before_render_id} и #${r.proof.after_render_id}`}>
+                              до | после
+                            </a>
+                          </>
+                        ) : null}
                       </td>
                       <td className={r.severity === "P0" ? "qc-fail" : r.severity === "P1" ? "qc-warn" : undefined}>
                         {r.severity}

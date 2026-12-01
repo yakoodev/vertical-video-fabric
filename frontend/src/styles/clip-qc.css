@@ -34,3 +34,10 @@
 .qc-sheet figcaption { font-size: 11px; color: var(--text-faint); line-height: 1.4; }
 .qc-gauntlet { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
 .qc-gauntlet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* «Как в референсе?» (RefCompareBlock) и кадры «до | после» у пунктов проверяющего */
+.qc-refcmp { display: grid; gap: 6px; margin-top: 10px; }
+.qc-refcmp-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.qc-refcmp-select { max-width: 100%; min-width: 0; flex: 1 1 140px; }
+.qc-refcmp-table td, .qc-refcmp-table th { text-align: left; }
+.qc-proof { font-size: 11px; white-space: nowrap; }

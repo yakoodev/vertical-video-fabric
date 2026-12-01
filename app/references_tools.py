@@ -16,7 +16,7 @@ from app.tool_core import ImageResult, Tool, ToolContext, ToolError, _obj
 RULE = ("референс — образец приёмов (что отмечено в note и tags), чужие кадры, музыку и тексты не переиспользуй")
 INFO_KEYS = ("duration", "aspect", "width", "height", "fps", "has_audio", "shots", "cuts_per_min", "shot_len",
              "pace", "music", "hits", "flashes", "shake_share", "look", "palette", "brightness",
-             "text", "page", "energy", "scanned_sec")
+             "text", "page", "energy", "scanned_sec", "camera")
 
 
 def _project_id(ctx: ToolContext, args: dict) -> int:
@@ -181,7 +181,8 @@ def tools() -> list[Tool]:
             "Один референс: разбор и картинка, чтобы посмотреть глазами. Видео — лист кадров (по кадру на план: #n, "
             "секунда, длина плана) + числа: склейки (cut_times, склеек в минуту, кривая темпа pace по окнам), "
             "музыка (BPM, ясность ритма, сколько склеек в долю против случайного chance_share), удары звука (hits), "
-            "вспышки, удары зумом, тряска, палитра, keyframes. Надписи в кадре сервис не распознаёт — читай их "
+            "вспышки, удары зумом, тряска, камера по каждому плану (camera: наезд/отъезд/панорама/тряска/стоит и доли), "
+            "палитра, keyframes. Надписи в кадре сервис не распознаёт — читай их "
             "глазами: keyframe=n — этот кадр крупно. Картинка — сама картинка, размер, палитра. Звук — BPM, громкость "
             "(energy), взлёты и провалы. detail=true — подробный разбор (длины планов в долях, склейки к атакам, "
             "zoom/shake по времени); image=false — только числа. / One reference: breakdown + contact sheet.",

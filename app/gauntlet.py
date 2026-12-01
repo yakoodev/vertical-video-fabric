@@ -15,6 +15,10 @@ t, status fixed|partial|not_fixed, regression}`` — первый круг пи�
 за круг» (``one_defect``): в круг идёт только самый тяжёлый новый пункт, остальное — в ``deferred``; правится по
 одному, и следующий свежий проверяющий ищет следующий худший.
 
+Доказательство правки (идея ReelMimic): пункт со статусом fixed/partial и секундой ``t`` получает ``proof`` — лист
+«до | после» того же момента (и рамку ``region`` [x0, y0, x1, y1], если дана) из рендера прошлого круга и рендера
+этого (``app/fix_proof.py``). Следующий проверяющий сначала смотрит доказательства.
+
 Хранится файлом ``runtime/gauntlet/clip_<id>.json`` (не в спеке клипа: история правок и откат клипа его не
 трогают). HTTP — ``app/clip_qc_api.py``, MCP — ``gauntlet_log`` (``app/clip_qc_tools.py``).
 """
@@ -137,6 +141,9 @@ def normalize_item(raw: Any, index: int) -> dict:
         item["own_id"] = True
     if raw.get("t") not in (None, ""):
         item["t"] = _text(raw.get("t"), 30)
+    region = raw.get("region")
+    if isinstance(region, (list, tuple)) and len(region) == 4 and all(isinstance(v, (int, float)) for v in region):
+        item["region"] = [round(min(1.0, max(0.0, float(v))), 3) for v in region]
     if fix:
         item["fix"] = fix
         item["numbers"] = has_numbers(fix)
@@ -156,14 +163,15 @@ def one_defect_items(items: list[dict], previous_ids: set[str]) -> tuple[list[di
 
 def add_round(clip_plan_id: int, *, items: Any, verdict: Any = None, reviewer: Any = None, brief: Any = None,
               render_clip_id: Any = None, note: Any = None, measures: Any = None, chapter: Any = None,
-              one_defect: Any = None) -> dict:
+              one_defect: Any = None, store: Any = None) -> dict:
     """Дописать круг → {round, entry, rounds, warning?, format_notes?, deferred?}. Пункты без статуса — ``not_fixed``
     (открытые). ``chapter`` — глава объяснялки (app/explainer_qc.py): круги считаются по главе, своя тройка на главу.
 
     Пункт — «проблема → правка с числами» (``finding`` со стрелкой или ``problem`` + ``fix``); правка без чисел —
     строка в ``format_notes``. ``one_defect`` — режим «один дефект за круг»: из новых открытых пунктов в круг идёт
     только самый тяжёлый (P0 → P2, регрессия раньше), остальные — в ``deferred`` ответа; отметки прошлых пунктов
-    остаются все. Режим запоминается у клипа (``one_defect: false`` — выключить)."""
+    остаются все. Режим запоминается у клипа (``one_defect: false`` — выключить). ``store`` — тогда к пунктам
+    fixed/partial с секундой прикладывается ``proof`` (кадры «до | после»)."""
     if not isinstance(items, list) or not items:
         raise GauntletError("items — непустой список пунктов {finding, severity P0|P1|P2, status, t, regression}")
     if len(items) > MAX_ITEMS:
@@ -208,6 +216,8 @@ def add_round(clip_plan_id: int, *, items: Any, verdict: Any = None, reviewer: A
     if isinstance(measures, dict) and measures:
         entry["measures"] = {str(k)[:40]: v for k, v in list(measures.items())[:20]
                              if isinstance(v, (int, float, str, bool)) or v is None}
+    if store is not None:
+        attach_proofs(store, clip_plan_id, data["rounds"], entry)
     data["rounds"].append(entry)
     log_path(clip_plan_id).write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     out = {"round": entry["round"], "entry": entry, **table(clip_plan_id, data)}
@@ -223,6 +233,33 @@ def add_round(clip_plan_id: int, *, items: Any, verdict: Any = None, reviewer: A
     return out
 
 
+def attach_proofs(store: Any, clip_plan_id: int, rounds: list[dict], entry: dict) -> int:
+    """Пункты fixed/partial с секундой → ``proof``: «до» — рендер круга, где пункт был в последний раз, «после» —
+    рендер этого круга (или последний готовый). Не вышло — ``proof.error`` (пункт всё равно пишется)."""
+    from app.fix_proof import ProofError, clip_proof, parse_t
+
+    made = 0
+    chapter = entry.get("chapter")
+    for item in entry["items"]:
+        if item.get("status") not in ("fixed", "partial") or parse_t(item.get("t")) is None:
+            continue
+        before = next((r.get("render_clip_id") for r in reversed(rounds)
+                       if (r.get("chapter") or None) == chapter and r.get("render_clip_id")
+                       and any(str(i.get("id")) == str(item["id"]) for i in r.get("items") or [])), None)
+        if before is not None and before == entry.get("render_clip_id"):
+            before = None  # тот же рендер — «до» возьмём предыдущий готовый
+        try:
+            proof = clip_proof(store, clip_plan_id, item["t"], before_render_id=before,
+                               after_render_id=entry.get("render_clip_id"), region=item.get("region"))
+            item["proof"] = {k: proof[k] for k in ("url", "t", "before_render_id", "after_render_id")}
+            made += 1
+        except ProofError as exc:
+            item["proof"] = {"error": str(exc)}
+        except Exception as exc:  # noqa: BLE001 - без доказательства круг всё равно пишется
+            item["proof"] = {"error": f"кадры не сняты: {str(exc)[:160]}"}
+    return made
+
+
 def table(clip_plan_id: int, data: dict | None = None) -> dict:
     """Таблица кругов: строки (круг, пункт, важность, статус, регрессия) + сводка последнего круга."""
     data = data or load(clip_plan_id)
@@ -234,7 +271,8 @@ def table(clip_plan_id: int, data: dict | None = None) -> dict:
                          "severity": item.get("severity"), "status": item.get("status"),
                          "status_label": STATUS_LABELS.get(item.get("status"), item.get("status")),
                          "regression": bool(item.get("regression")), "t": item.get("t"),
-                         **({"fix": item["fix"]} if item.get("fix") else {})})
+                         **({"fix": item["fix"]} if item.get("fix") else {}),
+                         **({"proof": item["proof"]} if item.get("proof") else {})})
     last = data["rounds"][-1] if data["rounds"] else None
     summary = None
     if last:
@@ -253,5 +291,6 @@ def table(clip_plan_id: int, data: dict | None = None) -> dict:
             "lines": lines, "summary": summary, "max_rounds": MAX_ROUNDS}
 
 
-__all__ = ["MAX_ROUNDS", "SEVERITIES", "STATUSES", "GauntletError", "add_round", "load", "table", "defect_line",
+__all__ = ["MAX_ROUNDS", "SEVERITIES", "STATUSES", "GauntletError", "add_round", "attach_proofs", "load", "table",
+           "defect_line",
            "split_defect", "has_numbers", "format_notes", "worst_first", "one_defect_items"]

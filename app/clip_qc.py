@@ -21,6 +21,8 @@
 * ``hook`` — в первые 3 с картинка заметно меняется (разница с кадром 0 ≥ ``HOOK_MAD`` или склейка);
 * ``loudness`` / ``true_peak`` / ``loud_jump`` — интегральная громкость около −14 LUFS, true peak ≤ −1 dBTP,
   резкие скачки громкости (момент. громкость 400 мс выше уровня секундой раньше на ≥ ``JUMP_LU``);
+* ``first_sound`` / ``quiet_open`` / ``part_freeze`` — первый звук позже 1 с, тихое начало, «движение встало» в части
+  кадра (``app/clip_qc_opening.py``);
 * ``platform`` — требования TikTok / YouTube Shorts / Instagram Reels (``app/clip_qc_platforms.py``);
 * ``faces`` и лист кадров с зонами интерфейса площадок — ``app/clip_qc_sheet.py``.
 
@@ -55,6 +57,9 @@ CHECK_LABELS = {
     "loudness": "Громкость",
     "true_peak": "Пик",
     "loud_jump": "Скачки громкости",
+    "first_sound": "Первый звук",
+    "quiet_open": "Тихое начало",
+    "part_freeze": "Движение встало",
     "platform": "Площадки",
     "faces": "Лица под интерфейсом",
 }
@@ -221,6 +226,7 @@ class FrameScan:
 
     def __init__(self, fps: float, *, skip_at: Callable[[float], bool] | None = None,
                  mask_at: Callable[[float], Any] | None = None):
+        from app.clip_qc_opening import PartCollector
         from app.quality_lint_freeze import FREEZE_FPS, FreezeScanner
 
         self.fps = float(fps)
@@ -237,6 +243,7 @@ class FrameScan:
         self._freeze_fps = FREEZE_FPS
         self._freeze_bin = -1
         self.freeze = FreezeScanner(FREEZE_FPS, skip_at=skip_at, mask_at=mask_at)
+        self.cells = PartCollector()  # те же клетки — для «движение встало» (app/clip_qc_opening.py)
 
     def feed(self, chunk: Any) -> None:
         import numpy as np
@@ -268,6 +275,7 @@ class FrameScan:
                 self._freeze_bin = k
                 cells = frame.reshape(40, GRID_H // 40, 40, GRID_W // 40).mean(axis=(1, 3))
                 self.freeze.feed(cells[None, ...])
+                self.cells.add(cells)
 
     @property
     def frames(self) -> int:
@@ -600,10 +608,13 @@ def summarize(findings: list[dict]) -> dict:
 
 def check_file(path: Any, *, holds: Any = None, skip_at: Callable[[float], bool] | None = None,
                mask_at: Callable[[float], Any] | None = None, platforms: Any = None, sheet_path: Any = None,
-               tiles: int | None = None, tiles_per_sec: float | None = None, faces: bool = True) -> dict:
+               tiles: int | None = None, tiles_per_sec: float | None = None, faces: bool = True,
+               ignore_regions: Any = None) -> dict:
     """Проверить готовый файл. ``holds`` — нарочные паузы (секунды файла), ``skip_at``/``mask_at`` — от клипа
     (стоп-кадры, клетки под слоями), ``platforms`` — tiktok/shorts/reels (пусто — все три), ``sheet_path`` — куда
-    положить лист кадров с зонами (None — без листа). Ничего не меняет."""
+    положить лист кадров с зонами (None — без листа), ``ignore_regions`` — нарочно неподвижные части кадра
+    [[x0, y0, x1, y1]] в долях (для «движение встало»). Ничего не меняет."""
+    from app.clip_qc_opening import opening_findings, part_freeze_findings
     from app.clip_qc_platforms import platform_findings, platform_table
 
     started = time.monotonic()
@@ -630,6 +641,12 @@ def check_file(path: Any, *, holds: Any = None, skip_at: Callable[[float], bool]
     duration = info["duration"] or scan.frames / fps
     frame_items, measures = frame_findings(scan, holds=spans, skip_at=skip_at, duration=duration)
     findings += frame_items
+    part_items, part_skip, measures["part_freeze"] = part_freeze_findings(
+        scan.cells, width=info["width"], height=info["height"], ignore=ignore_regions, skip_at=scanner_skip,
+        mask_at=mask_at)
+    findings += part_items
+    not_checked += part_skip
+    scan.cells.cells = []  # клетки больше не нужны — память
 
     loud = measure_loudness(path) if info["has_audio"] else None
     loud_items, loud_skip = loudness_findings(loud, info["has_audio"])
@@ -637,6 +654,10 @@ def check_file(path: Any, *, holds: Any = None, skip_at: Callable[[float], bool]
     not_checked += loud_skip
     if loud:
         measures["loudness"] = {k: v for k, v in loud.items() if k != "momentary"}
+    open_items, open_skip = opening_findings(path, {**info, "duration": duration}, loud,
+                                             vertical=info["height"] > info["width"])
+    findings += open_items
+    not_checked += open_skip
 
     table = platform_table(info, platforms)
     findings += platform_findings(table)
@@ -688,6 +709,22 @@ def sheet_url(clip_plan_id: int, render_clip_id: Any = None) -> str:
     return f"/api/clip-plans/{int(clip_plan_id)}/qc/sheet.jpg" + (f"?r={render_clip_id}" if render_clip_id else "")
 
 
+def ignore_regions(clip_plan_id: int, new: Any = None) -> list[list[float]]:
+    """Нарочно неподвижные части кадра клипа для «движение встало»: ``new`` — заменить (``[]`` — очистить), None —
+    прочитать сохранённые (``runtime/clip_qc/clip_<id>_ignore.json``)."""
+    from app.clip_qc_opening import normalize_regions
+
+    path = qc_dir() / f"clip_{int(clip_plan_id)}_ignore.json"
+    if new is not None:
+        regions = normalize_regions(new)
+        path.write_text(json.dumps(regions), encoding="utf-8")
+        return regions
+    try:
+        return normalize_regions(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return []
+
+
 def load_result(clip_plan_id: int) -> dict | None:
     try:
         data = json.loads(result_path(clip_plan_id).read_text(encoding="utf-8"))
@@ -726,8 +763,9 @@ def _clip_context(store: Any, clip_plan_id: int) -> tuple[Any, Any, Callable[[fl
 
 
 def check_clip(store: Any, clip_plan_id: int, *, holds: Any = None, platforms: Any = None, tiles: int | None = None,
-               tiles_per_sec: float | None = None, faces: bool = True) -> dict:
-    """``check_file`` по последнему готовому рендеру клипа; результат и лист — в ``runtime/clip_qc``."""
+               tiles_per_sec: float | None = None, faces: bool = True, ignore: Any = None) -> dict:
+    """``check_file`` по последнему готовому рендеру клипа; результат и лист — в ``runtime/clip_qc``. ``ignore`` —
+    новый список нарочно неподвижных частей кадра (запоминается у клипа; None — сохранённый)."""
     from app.quality_lint import _latest_render_file, _project_platforms, render_is_stale
 
     clip, path = _latest_render_file(store, int(clip_plan_id))
@@ -739,7 +777,8 @@ def check_clip(store: Any, clip_plan_id: int, *, holds: Any = None, platforms: A
     used = platforms if platforms not in (None, "", []) else (_project_platforms(store, int(clip_plan_id)) or None)
     sheet = sheet_file(clip_plan_id)
     result = check_file(path, holds=holds, skip_at=skip_at, mask_at=mask_at, platforms=used, sheet_path=sheet,
-                        tiles=tiles, tiles_per_sec=tiles_per_sec, faces=faces)
+                        tiles=tiles, tiles_per_sec=tiles_per_sec, faces=faces,
+                        ignore_regions=ignore_regions(clip_plan_id, ignore))
     for f in result["findings"]:
         if isinstance(f.get("t"), (int, float)):
             f["clip_t"] = to_clip(f["t"])
@@ -756,4 +795,5 @@ def check_clip(store: Any, clip_plan_id: int, *, holds: Any = None, platforms: A
 
 
 __all__ = ["CHECK_LABELS", "FAIL", "WARN", "OK", "MARK", "check_file", "check_clip", "load_result", "probe",
-           "parse_loudness", "loud_jumps", "normalize_holds", "finding", "finding_line", "sheet_file", "sheet_url"]
+           "parse_loudness", "loud_jumps", "normalize_holds", "finding", "finding_line", "sheet_file", "sheet_url",
+           "ignore_regions"]

@@ -712,6 +712,8 @@ def registry() -> dict[str, Tool]:
         from app.amv_tools import tools as amv_tools
         # Проверка готового файла ✗/!/✓ и круги независимого проверяющего — app/clip_qc_tools.py.
         from app.clip_qc_tools import tools as clip_qc_tools
+        # Клип против референса цифрами, лист «референс и наш», кадры «до | после» правки — app/reference_compare_tools.py.
+        from app.reference_compare_tools import tools as reference_compare_tools
         # Архивные фото CC0/PD (Commons, NASA) и бриф стиля перед новым клипом — app/archive_photos.py, app/style_brief.py.
         from app.archive_photos import tools as archive_photo_tools
         from app.style_brief import tools as style_brief_tools
@@ -722,7 +724,8 @@ def registry() -> dict[str, Tool]:
                                                   *render_tools(), *webpage_tools(), *voice_tools(),
                                                   *video_meme_tools(), *meme_edit_tools(), *tiktok_parts_tools(),
                                                   *game_events_tools(), *lyrics_tools(), *world_track_tools(),
-                                                  *amv_tools(), *clip_qc_tools(), *archive_photo_tools(),
+                                                  *amv_tools(), *clip_qc_tools(), *reference_compare_tools(),
+                                                  *archive_photo_tools(),
                                                   *style_brief_tools(), *paper_tools()]}
     return _REGISTRY
 
@@ -851,6 +854,9 @@ def run_tool(ctx: ToolContext, name: str, args: dict | None, *, validate: bool =
     from app import tool_honesty
 
     result = tool_honesty.apply(name, args, result, ok)  # чего инструмент не проверял (поле not_checked)
+    from app import render_views
+
+    render_views.note_call(ctx, name, args, result, ok)  # «посмотрел рендер» — для сдачи в ленту (feed_add_version)
     if framing:
         _track_framing(ctx, framing, result, ok)
     return result, ok
