@@ -13,7 +13,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
-from app import download_account, proxy_config
+from app import download_account, proxy_config, ui_prefs
 from app.agent_settings_api import owner_only
 from app.ai.schema import ANALYSIS_RESPONSE_SCHEMA
 from app.api_common import _safe_next, _setting_int
@@ -30,6 +30,14 @@ PUBLISHING_METADATA_SCHEMA = {
         "description": {"type": "string", "maxLength": 500},
     },
 }
+
+
+class UiPrefsRequest(BaseModel):
+    prefs: dict[str, Any] = Field(default_factory=dict)
+
+
+class UiFlagRequest(BaseModel):
+    ui_v2: bool
 
 
 def _settings_panel_data(store: Any) -> dict:
@@ -98,6 +106,21 @@ class AutoMetaPayload(BaseModel):
 
 def build_settings_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRouter:
     router = APIRouter()
+
+    @router.get("/api/ui/prefs", tags=["Settings"], summary="Новый интерфейс: флаг ui_v2 и настройки рабочего пространства")
+    def api_get_ui_prefs(_auth: auth_dep) -> dict:
+        return ui_prefs.status(get_store())
+
+    @router.put("/api/ui/prefs", tags=["Settings"], summary="Сохранить настройки рабочего пространства (JSON-объект, до 64 КБ)")
+    def api_put_ui_prefs(payload: UiPrefsRequest, _auth: auth_dep) -> dict:
+        try:
+            return ui_prefs.save_prefs(get_store(), payload.prefs)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.put("/api/ui/flag", tags=["Settings"], summary="Включить/выключить новый интерфейс (ui_v2)")
+    def api_put_ui_flag(payload: UiFlagRequest, _auth: auth_dep) -> dict:
+        return ui_prefs.set_flag(get_store(), payload.ui_v2)
 
     @router.get("/api/settings/proxy", tags=["Settings"], summary="Прокси сервиса (без секретов)")
     def api_get_proxy(_auth: auth_dep) -> dict:
