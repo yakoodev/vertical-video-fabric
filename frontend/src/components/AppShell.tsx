@@ -9,14 +9,19 @@ import { chatPlace, levelTitle } from "@/components/shell/chatPlace";
 import { Ladder, useWhere } from "@/components/shell/Ladder";
 import { NewProjectDialog } from "@/components/shell/NewProjectDialog";
 import { BrandMark, Sidebar } from "@/components/shell/Sidebar";
+import { WorkspaceViewModal } from "@/components/shell/WorkspaceViewModal";
 import { Loading } from "@/components/ui";
 import { useModules } from "@/hooks/useModules";
 import { lazyPage } from "@/lazyPage";
 import { newVideoPath, rememberProject, videoPath } from "@/lib/paths";
 import { SECTIONS, VIDEO_TABS, tabShortcuts, visibleTabs } from "@/lib/tabs";
+import { WorkspacePrefsProvider, useWorkspacePrefs } from "@/lib/workspacePrefs";
 
 // Панель чата и её зависимости не нужны, пока её не открыли.
-const ChatDrawer = lazyPage<ComponentProps<typeof import("@/components/shell/ChatDrawer").ChatDrawer>>(() => import("@/components/shell/ChatDrawer"), "ChatDrawer");
+const ChatDrawer = lazyPage<ComponentProps<typeof import("@/components/shell/ChatDrawer").ChatDrawer>>(
+  () => import("@/components/shell/ChatDrawer"),
+  "ChatDrawer",
+);
 
 const SHORTCUTS_BEFORE: [string, string][] = [
   ["Ctrl / ⌘ + K", "поиск и команды"],
@@ -46,19 +51,25 @@ const typing = (el: EventTarget | null) => {
   return !!t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
 };
 
-export type ShellContext = { openNewVideo: () => void; openNewProject: () => void };
+export type ShellContext = {
+  openNewVideo: () => void;
+  openNewProject: () => void;
+  openViewSettings: () => void;
+};
 
 /** Кнопка «Новое видео» на странице проекта открывает диалог каркаса. */
 export const useShell = () => useOutletContext<ShellContext>();
 
-export function AppShell() {
+function AppShellInner() {
   const navigate = useNavigate();
   const location = useLocation();
   const [palette, setPalette] = useState(false);
   const [newProject, setNewProject] = useState(false);
+  const [viewModal, setViewModal] = useState(false);
   const [keys, setKeys] = useState(false);
   const [chat, setChat] = useState<"here" | "general" | null>(null);
   const { on } = useModules();
+  const { uiV2, prefs, presetLabel, setStepReturn } = useWorkspacePrefs();
   const nav = useQuery({ queryKey: navKeys.all, queryFn: navApi.get, refetchInterval: 30000, staleTime: 15_000 });
   const where = useWhere(nav.data);
   const { projectId } = where;
@@ -67,6 +78,7 @@ export function AppShell() {
   // Один путь: «Новое видео» → тип → страница шагов (решение 16). В проекте — сразу в него.
   const openCreate = useCallback(() => navigate(newVideoPath(projectId)), [navigate, projectId]);
   const openNewProject = useCallback(() => setNewProject(true), []);
+  const openViewSettings = useCallback(() => setViewModal(true), []);
   const openKeys = useCallback(() => setKeys(true), []);
   const openGeneralChat = useCallback(() => setChat("general"), []);
   const closeChat = useCallback(() => setChat(null), []);
@@ -85,6 +97,7 @@ export function AppShell() {
       if (e.key === "Escape") {
         setKeys(false);
         setNewProject(false);
+        setViewModal(false);
       }
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
       if (document.querySelector(".modal-backdrop, .drawer-backdrop")) return; // a dialog owns the keyboard
@@ -112,6 +125,8 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [location.pathname, location.search, navigate, on, openCreate]);
 
+  const showStepReturn = uiV2 && Boolean(prefs.stepReturn) && location.pathname !== "/";
+
   return (
     <div className="shell">
       <Sidebar nav={nav.data} projectId={projectId} onCreateProject={openNewProject} onKeys={openKeys} />
@@ -123,6 +138,17 @@ export function AppShell() {
           </Link>
           <Ladder nav={nav.data} onCreateVideo={openCreate} />
           <div className="tools">
+            {uiV2 ? (
+              <button
+                type="button"
+                className="tool tool-view"
+                onClick={openViewSettings}
+                title="Настроить вид рабочего пространства, цель и акцент"
+              >
+                <span className="tool-view-dot" aria-hidden />
+                <span>Вид: {presetLabel} ▾</span>
+              </button>
+            ) : null}
             <button type="button" className="tool tool-search" onClick={() => setPalette(true)} title="Поиск и команды (Ctrl K)">
               <Icon name="search" size={16} />
               <span>
@@ -151,9 +177,38 @@ export function AppShell() {
             <ActivityCenter />
           </div>
         </header>
+
+        {showStepReturn && prefs.stepReturn ? (
+          <div className="step-return-bar" role="region" aria-label="Возврат к шагам">
+            <div className="step-return-main">
+              <button
+                type="button"
+                className="step-return-back"
+                onClick={() => {
+                  const target = prefs.stepReturn?.to || "/";
+                  setStepReturn(null);
+                  navigate(target);
+                }}
+              >
+                ← Вернуться к шагам
+              </button>
+              <span className="step-return-label">{prefs.stepReturn.label}</span>
+            </div>
+            <button
+              type="button"
+              className="step-return-close"
+              title="Скрыть полосу"
+              aria-label="Скрыть полосу возврата"
+              onClick={() => setStepReturn(null)}
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
+
         <div className="content-inner">
           <Suspense fallback={<Loading />}>
-            <Outlet context={{ openNewVideo: openCreate, openNewProject } satisfies ShellContext} />
+            <Outlet context={{ openNewVideo: openCreate, openNewProject, openViewSettings } satisfies ShellContext} />
           </Suspense>
         </div>
       </main>
@@ -174,6 +229,8 @@ export function AppShell() {
       ) : null}
 
       {newProject ? <NewProjectDialog onClose={() => setNewProject(false)} /> : null}
+
+      <WorkspaceViewModal open={viewModal} onClose={() => setViewModal(false)} />
 
       {keys ? (
         <div className="modal-backdrop" onClick={() => setKeys(false)}>
@@ -200,5 +257,13 @@ export function AppShell() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export function AppShell() {
+  return (
+    <WorkspacePrefsProvider>
+      <AppShellInner />
+    </WorkspacePrefsProvider>
   );
 }
