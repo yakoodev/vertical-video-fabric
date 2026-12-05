@@ -2308,3 +2308,130 @@ a.err-note-act:hover { color: var(--text); }
     flex: none;
   }
 }
+
+/* ==========================================================================
+   FABRIC 2.0 — Фаза 4b (data-ui="v2"): Клип, Аккаунты, глобальная ЧБ-полировка
+   ========================================================================== */
+
+/* ---------- Экран клипа v2: сворачиваемые второстепенные карточки + ЧБ ---------- */
+.ccard-fold {
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  background: var(--surface);
+  overflow: hidden;
+}
+.ccard-fold-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-weight: 620;
+  font-size: 14.5px;
+  list-style: none;
+}
+.ccard-fold-sum::-webkit-details-marker {
+  display: none;
+}
+.ccard-fold-sum:hover {
+  background: var(--surface-2);
+}
+.ccard-fold > .ccard {
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+
+:root[data-ui="v2"] .ctile-th {
+  background: #080808;
+}
+:root[data-ui="v2"] .ctile-fmt,
+:root[data-ui="v2"] .ctile-ver,
+:root[data-ui="v2"] .ctile-dur {
+  background: rgba(12, 12, 12, 0.84);
+}
+:root[data-ui="v2"] .cseg-bar i:nth-child(even) {
+  background: color-mix(in srgb, var(--ac) 68%, #000);
+}
+:root[data-ui="v2"] .ws-meta,
+:root[data-ui="v2"] .vtabs-btn {
+  color: var(--text-dim);
+}
+:root[data-ui="v2"] .vtabs-btn:hover,
+:root[data-ui="v2"] .vtabs-btn.on {
+  color: var(--text);
+}
+:root[data-ui="v2"] .cchip.run {
+  border-color: color-mix(in srgb, var(--ac) 48%, transparent);
+}
+
+/* ---------- Аккаунты v2: сначала живые карточки, детали под раскрытием ---------- */
+.acc-v2 {
+  display: grid;
+  gap: 16px;
+}
+.acc-v2-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.acc-v2-card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.acc-v2-card.has-issue {
+  border-color: color-mix(in srgb, var(--warn) 48%, var(--border-strong));
+}
+.acc-v2-more {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+.acc-v2-more > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--text-dim);
+}
+.acc-v2-more > summary:hover {
+  color: var(--text);
+}
+.acc-v2-more-body {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.acc-v2-api > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.acc-v2-api-body {
+  margin-top: 12px;
+}
+
+/* ---------- Глобальная монохромная полировка панелей, чипов и таблиц v2 ---------- */
+:root[data-ui="v2"] .panel,
+:root[data-ui="v2"] .card,
+:root[data-ui="v2"] .modal {
+  background: var(--surface);
+  border-color: var(--border);
+}
+:root[data-ui="v2"] .modal {
+  border-color: var(--border-strong);
+}
+:root[data-ui="v2"] .schip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+:root[data-ui="v2"] .table th {
+  color: var(--text-faint);
+  border-bottom-color: var(--border);
+}
+:root[data-ui="v2"] .table td {
+  border-bottom-color: var(--border);
+}

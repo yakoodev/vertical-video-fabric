@@ -21,6 +21,7 @@ import { useModules } from "@/hooks/useModules";
 import { lazyPage } from "@/lazyPage";
 import { clipEditorPath, clipPath, projectPath, videoPath } from "@/lib/paths";
 import { localInputToUtc } from "@/lib/time";
+import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import { ClipNoteCard, ClipPublicationsCard } from "@/pages/ClipPublications";
 import { ClipQuestions } from "@/pages/workspace/ClipQuestions";
 import { AgentPanel } from "@/pages/workspace/motion/AgentPanel";
@@ -757,6 +758,7 @@ export function ClipPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const { on } = useModules();
+  const { uiV2, prefs } = useWorkspacePrefs();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [watching, setWatching] = useState(false);
   const [rendering, setRendering] = useState(false);
@@ -847,6 +849,11 @@ export function ClipPage() {
           ) : (
             <span className="btn" aria-disabled="true"><Icon name="arrow" size={16} /> Следующий клип</span>
           )}
+          {uiV2 && selected?.url ? (
+            <a className="btn" href={selected.url} download>
+              <Icon name="down" size={16} /> Скачать
+            </a>
+          ) : null}
           {uploaded ? (
             <span className="btn" aria-disabled="true" title="У загруженного файла нет монтажа"><Icon name="scissors" size={16} /> Открыть монтаж</span>
           ) : (
@@ -900,7 +907,19 @@ export function ClipPage() {
               </button>
             ) : null}
           </div>
-          {uploaded ? null : <SegmentsCard view={view} onChanged={refresh} />}
+          {uploaded ? null : uiV2 ? (
+            <details className="ccard-fold" open={prefs.menuMode === "all"}>
+              <summary className="ccard-fold-sum">
+                <span>Сегменты</span>
+                <span className="muted">
+                  {plural(view.segments.length, "кусок", "куска", "кусков")} · {formatDuration(view.duration_sec)}
+                </span>
+              </summary>
+              <SegmentsCard view={view} onChanged={refresh} />
+            </details>
+          ) : (
+            <SegmentsCard view={view} onChanged={refresh} />
+          )}
         </div>
         <div className="cpage-col">
           <VersionsCard
@@ -922,7 +941,19 @@ export function ClipPage() {
         <div className="cpage-col">
           <ClipNoteCard view={view} />
           <MetaCard view={view} onChanged={refresh} />
-          {on("covers") ? <CoverCard view={view} /> : null}
+          {on("covers") ? (
+            uiV2 ? (
+              <details className="ccard-fold" open={prefs.menuMode === "all"}>
+                <summary className="ccard-fold-sum">
+                  <span>Обложка клипа</span>
+                  <span className="muted">раскрыть</span>
+                </summary>
+                <CoverCard view={view} />
+              </details>
+            ) : (
+              <CoverCard view={view} />
+            )
+          ) : null}
           <PublishCard view={view} render={selected?.render_id ? { id: selected.render_id, label: selected.label } : null} />
           <ClipPublicationsCard view={view} />
         </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accountsApi, type AccountCreate } from "@/api/accounts";
 import { qk } from "@/api/keys";
@@ -7,13 +7,33 @@ import { ApiError } from "@/api/client";
 import { useDeleteMutation } from "@/hooks/useDeleteMutation";
 import { useToast } from "@/components/Toast";
 import { Badge, ErrorState, Loading } from "@/components/ui";
+import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import { AccountSessionPanel, BrowserLoginDialog } from "@/pages/settings/AccountSession";
 import { AccountOfficialRow, OfficialApiSettings } from "@/pages/settings/OfficialApiSettings";
 import { YouTubeCookieGuide } from "@/pages/settings/OfficialApiPersonal";
 
+/** Свёртка расширенных полей карточки аккаунта в FABRIC 2.0 (авто-раскрывается при проблемах входа/прокси). */
+function AccountAdvancedFold({ uiV2, account, children }: { uiV2: boolean; account: Account; children: ReactNode }) {
+  if (!uiV2) return <>{children}</>;
+  const hasIssue =
+    (!account.oauth_connected && !account.has_required_cookies) ||
+    Boolean(account.missing_cookies) ||
+    account.session_state === "needs_reauth" ||
+    account.session_state === "captcha" ||
+    account.gsession_state === "dead" ||
+    account.gsession_state === "no_proxy";
+  return (
+    <details className="acc-v2-more" open={hasIssue}>
+      <summary>{hasIssue ? "Настройки входа, канала и прокси (требует внимания)" : "Настройки входа, канала и прокси"}</summary>
+      <div className="acc-v2-more-body">{children}</div>
+    </details>
+  );
+}
+
 export function AccountsSettings() {
   const qc = useQueryClient();
   const toast = useToast();
+  const { uiV2 } = useWorkspacePrefs();
   const query = useQuery({ queryKey: qk.accounts, queryFn: accountsApi.list });
   // Здоровье входа (способ, адрес выхода, предупреждения): только владельцу; нет ответа — карточки как раньше.
   const health = useQuery({ queryKey: qk.accountHealth, queryFn: accountsApi.health, retry: false });
@@ -179,15 +199,17 @@ export function AccountsSettings() {
                   onLogin={() => startLogin.mutate({ id: acc.id, label: acc.label })}
                 />
               ) : null}
-              {acc.platform === "youtube" || acc.platform === "tiktok" ? <AccountSessionRow account={acc} /> : null}
-              {acc.platform === "youtube" ? <AccountChannelForm account={acc} /> : null}
-              {acc.platform === "youtube" || acc.platform === "tiktok" ? <AccountOfficialRow account={acc} /> : null}
-              <AccountProxyForm account={acc} />
-              <div>
-                <button className="btn ghost sm" onClick={() => del.mutate(acc.id)}>
-                  Удалить
-                </button>
-              </div>
+              <AccountAdvancedFold uiV2={uiV2} account={acc}>
+                {acc.platform === "youtube" || acc.platform === "tiktok" ? <AccountSessionRow account={acc} /> : null}
+                {acc.platform === "youtube" ? <AccountChannelForm account={acc} /> : null}
+                {acc.platform === "youtube" || acc.platform === "tiktok" ? <AccountOfficialRow account={acc} /> : null}
+                <AccountProxyForm account={acc} />
+                <div>
+                  <button className="btn ghost sm" onClick={() => del.mutate(acc.id)}>
+                    Удалить
+                  </button>
+                </div>
+              </AccountAdvancedFold>
             </div>
           ))}
         </div>
