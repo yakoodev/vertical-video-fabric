@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import { queryClient } from "@/lib/queryClient";
 import { App } from "@/App";
 import { watchMediaRelease } from "@/lib/releaseMedia";
+import { applyUiFlag } from "@/api/uiPrefs";
 import { ToastProvider } from "@/components/Toast";
 import "@/styles/fonts.css";
 import "@/styles/global.css";
@@ -12,6 +13,7 @@ import "@/styles/shell.css";
 import "@/styles/clip.css";
 
 watchMediaRelease();
+applyUiFlag();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
