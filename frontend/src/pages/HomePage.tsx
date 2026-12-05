@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { useMemo, useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "react-router-dom";
+import { ApiError } from "@/api/client";
 import { platformName, platformShort } from "@/api/feed";
 import {
   blockError,
@@ -14,17 +15,20 @@ import {
   type HomeWaiting,
 } from "@/api/home";
 import { qk } from "@/api/keys";
+import { modulesApi, modulesKey } from "@/api/modules";
 import { tasksApi } from "@/api/tasks";
 import type { ActiveTask } from "@/api/types";
 import { useShell } from "@/components/AppShell";
 import { ErrorNote } from "@/components/ErrorNote";
 import { Icon } from "@/components/Icon";
+import { useToast } from "@/components/Toast";
 import { ErrorState, Loading, plural } from "@/components/ui";
 import { isActive } from "@/hooks/useActiveTasks";
 import { useModules } from "@/hooks/useModules";
 import { newVideoPath, projectPath } from "@/lib/paths";
 import { ago, mskTime, utcDate } from "@/lib/time";
 import { requestsWord, rub } from "@/lib/usage";
+import { WORKSPACE_PRESETS, useWorkspacePrefs } from "@/lib/workspacePrefs";
 import "@/styles/feed.css";
 import "@/styles/home.css";
 
@@ -86,6 +90,7 @@ function Empty({ children }: { children: ReactNode }) {
 
 function QuickActions() {
   const { on } = useModules();
+  const { uiV2, prefs, updatePrefs } = useWorkspacePrefs();
   const { openNewProject } = useShell();
   const links: { label: string; to: string; icon: string; module?: string }[] = [
     { label: "Лента", to: "/feed", icon: "feed" },
@@ -114,11 +119,172 @@ function QuickActions() {
             {l.label}
           </Link>
         ))}
+      {uiV2 && prefs.guideDismissed ? (
+        <button type="button" className="home-act" onClick={() => updatePrefs({ guideDismissed: false })}>
+          <Icon name="check" size={15} />
+          Шаг за шагом
+        </button>
+      ) : null}
     </div>
   );
 }
 
-/* ---------- ждёт тебя ---------- */
+/* ---------- FABRIC 2.0: Шаг за шагом (по реальному состоянию) ---------- */
+
+type GuideStep = {
+  id: string;
+  title: string;
+  desc: string;
+  done: boolean;
+  ctaLabel: string;
+  onAction: () => void;
+};
+
+function StepByStepGuide({ summary }: { summary: HomeSummary }) {
+  const navigate = useNavigate();
+  const { openNewProject, openViewSettings } = useShell();
+  const { prefs, updatePrefs, applyPreset, setStepReturn } = useWorkspacePrefs();
+  const projects = blockOk(summary.projects)?.items ?? [];
+  const works = blockOk(summary.recent_works)?.items ?? [];
+  const topWeek = blockOk(summary.top_week);
+
+  const activeGoal = WORKSPACE_PRESETS.find((p) => p.id === prefs.guideGoal) ?? WORKSPACE_PRESETS[0];
+  const hasProjects = projects.length > 0;
+  const hasVideos = projects.some((p) => p.videos > 0) || works.length > 0;
+  const hasPublished = (topWeek?.published ?? 0) > 0 || works.some((w) => w.posted_platforms.length > 0);
+  const firstProject = projects[0];
+
+  const steps: GuideStep[] = useMemo(
+    () => [
+      {
+        id: "goal",
+        title: "Подстройте рабочее пространство под задачу",
+        desc: `Выбрана цель «${activeGoal.label}». Можно скрыть лишние разделы в «Вид» — все функции всегда останутся в «Возможностях».`,
+        done: prefs.preset === activeGoal.id,
+        ctaLabel: prefs.preset === activeGoal.id ? "Изменить вид" : `Применить вид «${activeGoal.label}»`,
+        onAction: () => {
+          if (prefs.preset === activeGoal.id) openViewSettings();
+          else applyPreset(activeGoal.id);
+        },
+      },
+      {
+        id: "project",
+        title: hasProjects ? `Проект готов (${projects.length})` : "Создайте первый проект",
+        desc: hasProjects
+          ? "В проекте хранятся видео, клипы, лор, правила и автопилот. Откройте проект или создайте новый."
+          : "Проект — это канал, сериал или тема: у него свои видео, правила, референсы и настройки.",
+        done: hasProjects,
+        ctaLabel: hasProjects && firstProject ? `Открыть «${firstProject.name.replace(/\s*\(.*\)$/, "")}»` : "Создать проект",
+        onAction: () => {
+          if (hasProjects && firstProject) {
+            setStepReturn({ label: `Шаг 2 · Проект «${firstProject.name}»`, to: "/" });
+            navigate(projectPath(firstProject.id));
+          } else {
+            openNewProject();
+          }
+        },
+      },
+      {
+        id: "video",
+        title: hasVideos ? "Есть видео в работе" : "Добавьте или соберите первое видео",
+        desc: "Загрузите запись, вставьте ссылку на стрим или соберите ИИ-ролик, историю или объяснялку.",
+        done: hasVideos,
+        ctaLabel: "Новое видео",
+        onAction: () => {
+          setStepReturn({ label: "Шаг 3 · Новое видео", to: "/" });
+          navigate(newVideoPath(firstProject?.id ?? null));
+        },
+      },
+      {
+        id: "feed",
+        title: hasPublished ? "Первые ролики вышли" : "Проверьте готовую работу в Ленте",
+        desc: "В Ленте собраны все готовые версии: можно посмотреть превью, скачать полный файл или отметить публикацию.",
+        done: hasPublished,
+        ctaLabel: "Открыть Ленту",
+        onAction: () => {
+          setStepReturn({ label: "Шаг 4 · Лента и публикация", to: "/" });
+          navigate("/feed");
+        },
+      },
+    ],
+    [activeGoal, prefs.preset, hasProjects, projects.length, firstProject, hasVideos, hasPublished, openViewSettings, applyPreset, setStepReturn, navigate, openNewProject],
+  );
+
+  const firstOpenIdx = useMemo(() => {
+    const idx = steps.findIndex((s) => !s.done);
+    return idx === -1 ? steps.length - 1 : idx;
+  }, [steps]);
+  const [manualIdx, setManualIdx] = useState<number | null>(null);
+  const openIdx = manualIdx ?? firstOpenIdx;
+  const doneCount = steps.filter((s) => s.done).length;
+
+  return (
+    <section className="home-sec home-span home-guide" aria-label="Шаг за шагом">
+      <header className="home-guide-head">
+        <div className="home-guide-title">
+          <h2>Шаг за шагом</h2>
+          <span className="home-guide-prog mono">
+            {doneCount}/{steps.length}
+          </span>
+        </div>
+        <div className="home-guide-goals" role="tablist" aria-label="Цель работы">
+          {WORKSPACE_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={prefs.guideGoal === p.id}
+              className={`home-guide-goal${prefs.guideGoal === p.id ? " on" : ""}`}
+              onClick={() => updatePrefs({ guideGoal: p.id })}
+            >
+              {p.shortLabel}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="home-guide-hide"
+          onClick={() => updatePrefs({ guideDismissed: true })}
+          title="Скрыть гид (можно вернуть кнопкой в шапке)"
+        >
+          Скрыть
+        </button>
+      </header>
+
+      <ol className="home-steps">
+        {steps.map((s, idx) => {
+          const expanded = openIdx === idx;
+          return (
+            <li key={s.id} className={`home-step${s.done ? " is-done" : ""}${expanded ? " is-open" : ""}`}>
+              <button
+                type="button"
+                className="home-step-head"
+                aria-expanded={expanded}
+                onClick={() => setManualIdx(expanded ? -1 : idx)}
+              >
+                <span className="home-step-num" aria-hidden>
+                  {s.done ? <Icon name="check" size={13} /> : idx + 1}
+                </span>
+                <span className="home-step-title">{s.title}</span>
+                <span className="home-step-state">{s.done ? "готово" : expanded ? "сейчас" : "далее"}</span>
+              </button>
+              {expanded ? (
+                <div className="home-step-body">
+                  <p>{s.desc}</p>
+                  <button type="button" className="btn primary sm" onClick={s.onAction}>
+                    {s.ctaLabel}
+                  </button>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+/* ---------- ждёт тебя / требует внимания ---------- */
 
 type Tile = { key: string; label: string; count: number; to: string; tone: string; hint?: string };
 
@@ -160,15 +326,64 @@ function waitingTiles(w: HomeWaiting): Tile[] {
   return tiles;
 }
 
+function DisabledGoalCapsNotice() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { data } = useModules();
+  const { prefs } = useWorkspacePrefs();
+
+  const presetDef = WORKSPACE_PRESETS.find((p) => p.id === prefs.preset);
+  const missing = useMemo(() => {
+    if (!presetDef || !presetDef.recommendedModules.length || !data?.modules) return [];
+    return presetDef.recommendedModules
+      .map((id) => data.modules.find((m) => m.id === id))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m && !m.enabled && m.locked !== "env"));
+  }, [presetDef, data?.modules]);
+
+  const enableAll = useMutation({
+    mutationFn: () => {
+      const changes: Record<string, boolean> = {};
+      for (const m of missing) changes[m.id] = true;
+      return modulesApi.set(changes, true);
+    },
+    onSuccess: (view) => {
+      qc.setQueryData(modulesKey, view);
+      void qc.invalidateQueries();
+      toast.success("Недостающие возможности включены");
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось включить"),
+  });
+
+  if (!presetDef || !missing.length) return null;
+
+  return (
+    <div className="home-caps-warn">
+      <span>
+        Для цели «{presetDef.label}» сейчас выключено: <b>{missing.map((m) => m.name).join(", ")}</b>
+      </span>
+      <div className="home-caps-warn-acts">
+        <button type="button" className="btn sm primary" disabled={enableAll.isPending} onClick={() => enableAll.mutate()}>
+          {enableAll.isPending ? "Включаю…" : `Включить (${missing.length})`}
+        </button>
+        <Link to="/settings/modules" className="btn sm ghost">
+          Возможности
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function Waiting({ block }: { block: Block<HomeWaiting> }) {
+  const { uiV2 } = useWorkspacePrefs();
   const err = blockError(block);
   const w = blockOk(block);
   return (
-    <Section title="Ждёт тебя" to="/inbox" more="Входящие" className="home-span">
+    <Section title={uiV2 ? "Требует внимания" : "Ждёт тебя"} to="/inbox" more="Входящие" className="home-span">
       {err || !w ? (
         <Failed error={err ?? "нет данных"} />
       ) : (
         <>
+          {uiV2 ? <DisabledGoalCapsNotice /> : null}
           {w.total === 0 ? <Empty>Всё разобрано: нечего проверять, одобрять и чинить.</Empty> : null}
           <div className="home-tiles">
             {waitingTiles(w).map((t) => {
@@ -196,7 +411,9 @@ function Waiting({ block }: { block: Block<HomeWaiting> }) {
               {w.failed.items.map((f) => (
                 <li key={`${f.kind}:${f.id}`}>
                   <Link to={f.to} className="home-row">
-                    <span className="home-row-tag home-row-tag--danger">{f.kind === "job" ? (f.status === "needs_reauth" ? "Нужен вход" : "Публикация") : "Рендер"}</span>
+                    <span className="home-row-tag home-row-tag--danger">
+                      {f.kind === "job" ? (f.status === "needs_reauth" ? "Нужен вход" : "Публикация") : "Рендер"}
+                    </span>
                     <span className="home-row-main">
                       <span className="home-row-t">{f.label || `#${f.id}`}</span>
                       {f.error_view ? (
@@ -479,7 +696,13 @@ function Spend({ block }: { block: HomeSummary["spend"] }) {
             </div>
             {polza ? (
               <>
-                <span className={`home-bar${share >= 0.9 ? " is-hot" : ""}`} role="meter" aria-valuenow={polza.spent_rub} aria-valuemin={0} aria-valuemax={polza.cap_rub}>
+                <span
+                  className={`home-bar${share >= 0.9 ? " is-hot" : ""}`}
+                  role="meter"
+                  aria-valuenow={polza.spent_rub}
+                  aria-valuemin={0}
+                  aria-valuemax={polza.cap_rub}
+                >
                   <span style={{ width: `${share * 100}%` }} />
                   {reservedShare ? <i style={{ width: `${reservedShare * 100}%` }} /> : null}
                 </span>
@@ -610,6 +833,7 @@ function Examples({ block }: { block: HomeSummary["examples"] }) {
 /* ---------- страница ---------- */
 
 export function HomePage() {
+  const { uiV2, prefs } = useWorkspacePrefs();
   const q = useQuery({ queryKey: homeKeys.all, queryFn: homeApi.get, refetchInterval: 60_000, staleTime: 15_000 });
   const now = new Date();
   const date = now.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
@@ -632,6 +856,7 @@ export function HomePage() {
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : (
         <div className="home-grid">
+          {uiV2 && !prefs.guideDismissed ? <StepByStepGuide summary={q.data} /> : null}
           <Waiting block={q.data.waiting} />
           <RecentWorks block={q.data.recent_works} />
           <Upcoming block={q.data.upcoming} />

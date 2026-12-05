@@ -24,6 +24,7 @@ import { Icon } from "@/components/Icon";
 import { useToast } from "@/components/Toast";
 import { EmptyState, ErrorState, Loading, PageHead, formatBytes, formatDuration, plural } from "@/components/ui";
 import { clipPath, projectPath } from "@/lib/paths";
+import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import { AbPendingBanner, AbView, AbWorkSection } from "@/pages/feed/FeedAb";
 import "@/styles/feed.css";
 
@@ -61,7 +62,7 @@ function PlatformBadges({ platforms }: { platforms: string[] }) {
   );
 }
 
-/** Карточка работы в ленте. */
+/** Карточка работы в ленте (сетка). */
 function FeedCard({ work, onOpen }: { work: FeedWork; onOpen: () => void }) {
   const latest = work.latest;
   return (
@@ -94,6 +95,51 @@ function FeedCard({ work, onOpen }: { work: FeedWork; onOpen: () => void }) {
   );
 }
 
+/** Компактная строка работы в ленте (FABRIC 2.0: быстрый просмотр + инспектор справа). */
+function FeedCompactRow({
+  work,
+  selected,
+  onSelect,
+  onOpenFull,
+}: {
+  work: FeedWork;
+  selected: boolean;
+  onSelect: () => void;
+  onOpenFull: () => void;
+}) {
+  const latest = work.latest;
+  return (
+    <div className={`feed-v2-row${selected ? " on" : ""}`}>
+      <button type="button" className="feed-v2-row-main" onClick={onSelect}>
+        <span className="feed-v2-thumb">
+          {work.cover_url ? <img src={work.cover_url} alt="" loading="lazy" /> : <Icon name="film" size={18} />}
+        </span>
+        <span className="feed-v2-info">
+          <span className="feed-v2-title">{work.title}</span>
+          <span className="feed-v2-meta">
+            {[work.project_name, work.kind_label, latest?.name].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        <span className="feed-v2-tags">
+          {latest ? <StatusPill status={latest.status} label={latest.status_label} /> : null}
+          {work.ready_unposted ? <span className="feed-flag">не выложено</span> : null}
+          <PlatformBadges platforms={work.posted_platforms} />
+        </span>
+        <span className="feed-v2-time">{when(work.activity_at)}</span>
+      </button>
+      <button
+        type="button"
+        className="btn ghost sm feed-v2-open"
+        title="Открыть на весь экран"
+        aria-label={`Открыть ${work.title}`}
+        onClick={onOpenFull}
+      >
+        <Icon name="arrow" size={14} />
+      </button>
+    </div>
+  );
+}
+
 function PostingChip({ posting, onRemove, busy }: { posting: FeedPosting; onRemove: () => void; busy: boolean }) {
   const by = posting.origin === "service" ? "сервис" : posting.posted_by === "agent" ? "агент" : posting.origin === "clip" ? "экран клипа" : "";
   const label = `${platformName(posting.platform)}${posting.posted_at ? ` · ${posting.posted_at.slice(0, 10)}` : ""}`;
@@ -119,6 +165,7 @@ function PostingChip({ posting, onRemove, busy }: { posting: FeedPosting; onRemo
 function VariantRow({ variant, workId }: { variant: FeedVariant; workId: number }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const { uiV2 } = useWorkspacePrefs();
   const [posting, setPosting] = useState<string | null>(null);
   const [url, setUrl] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: feedKeys.all });
@@ -187,25 +234,34 @@ function VariantRow({ variant, workId }: { variant: FeedVariant; workId: number 
           <strong>{variant.label}</strong>
           {meta.length ? <span className="muted">{meta.join(" · ")}</span> : null}
         </div>
-        {variant.clip_plan_id ? (
-          <Link className="btn ghost sm feed-open-clip" to={clipPath(variant.clip_plan_id)}>
-            Открыть клип в сервисе
-          </Link>
-        ) : null}
-        {variant.download_url ? (
-          <a className="btn sm feed-dl" href={variant.download_url} download>
-            <Icon name="down" size={15} />
-            Скачать (полное качество{variant.size_bytes ? `, ${formatBytes(variant.size_bytes)}` : ""})
-          </a>
-        ) : (
-          <span className="muted">Файла больше нет на диске</span>
-        )}
-        {variant.file_present ? (
-          <button type="button" className="btn sm feed-photo" disabled={photo.isPending} onClick={() => photo.mutate()}
-                  title="Картинка 1280×720 из кадров этой версии: ЧБ с акцентом, надписи как в ролике">
-            {photo.isPending ? "Открываю…" : "Превью для YouTube"}
-          </button>
-        ) : null}
+        <div className={uiV2 ? "feed-v2-var-acts" : undefined} style={uiV2 ? undefined : { display: "contents" }}>
+          {variant.download_url ? (
+            <a className={`btn sm feed-dl${uiV2 ? " primary" : ""}`} href={variant.download_url} download>
+              <Icon name="down" size={15} />
+              {uiV2
+                ? `Скачать${variant.size_bytes ? ` · ${formatBytes(variant.size_bytes)}` : ""}`
+                : `Скачать (полное качество${variant.size_bytes ? `, ${formatBytes(variant.size_bytes)}` : ""})`}
+            </a>
+          ) : (
+            <span className="muted">Файла больше нет на диске</span>
+          )}
+          {variant.clip_plan_id ? (
+            <Link className={`btn sm feed-open-clip${uiV2 ? "" : " ghost"}`} to={clipPath(variant.clip_plan_id)}>
+              {uiV2 ? "Открыть клип / публикация" : "Открыть клип в сервисе"}
+            </Link>
+          ) : null}
+          {variant.file_present ? (
+            <button
+              type="button"
+              className="btn sm feed-photo"
+              disabled={photo.isPending}
+              onClick={() => photo.mutate()}
+              title="Картинка 1280×720 из кадров этой версии: ЧБ с акцентом, надписи как в ролике"
+            >
+              {photo.isPending ? "Открываю…" : "Превью для YouTube"}
+            </button>
+          ) : null}
+        </div>
         {variant.postings.length ? (
           <div className="feed-posts">
             {variant.postings.map((p) => (
@@ -334,7 +390,19 @@ function VersionBlock({ version, latest }: { version: FeedVersion; latest: boole
   );
 }
 
-function WorkView({ workId, onBack, onOpenAb }: { workId: number; onBack: () => void; onOpenAb: (abId: number) => void }) {
+function WorkView({
+  workId,
+  onBack,
+  onOpenAb,
+  inline,
+  onOpenFull,
+}: {
+  workId: number;
+  onBack: () => void;
+  onOpenAb: (abId: number) => void;
+  inline?: boolean;
+  onOpenFull?: () => void;
+}) {
   const work = useQuery({
     queryKey: feedKeys.work(workId),
     queryFn: () => feedApi.work(workId),
@@ -349,12 +417,23 @@ function WorkView({ workId, onBack, onOpenAb }: { workId: number; onBack: () => 
   const w = work.data;
   const versions = w.versions ?? [];
   return (
-    <div className="feed-work">
-      <button type="button" className="btn ghost sm feed-back" onClick={onBack}>
-        ← Вся лента
-      </button>
+    <div className={`feed-work${inline ? " feed-work--inline" : ""}`}>
+      {inline ? (
+        <div className="feed-v2-insp-bar">
+          <button type="button" className="btn ghost sm" onClick={onOpenFull}>
+            На весь экран
+          </button>
+          <button type="button" className="btn ghost sm" onClick={onBack} title="Закрыть инспектор">
+            ×
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="btn ghost sm feed-back" onClick={onBack}>
+          ← Вся лента
+        </button>
+      )}
       <header className="feed-work-head">
-        <h1>{w.title}</h1>
+        {inline ? <h2>{w.title}</h2> : <h1>{w.title}</h1>}
         <p className="muted">
           {w.project_id && w.project_name ? (
             <>
@@ -381,7 +460,10 @@ function WorkView({ workId, onBack, onOpenAb }: { workId: number; onBack: () => 
 
 /** «Лента»: каждая готовая работа одним местом — версии, файлы, вердикт и где уже выложено. */
 export function FeedPage() {
+  const { uiV2 } = useWorkspacePrefs();
   const [params, setParams] = useSearchParams();
+  const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const workId = Number(params.get("work") || 0);
   const abId = Number(params.get("ab") || 0);
   const filter = (params.get("f") ?? "") as FeedFilter;
@@ -417,59 +499,121 @@ export function FeedPage() {
     if (workId || abId) window.scrollTo({ top: 0 });
   }, [workId, abId]);
 
+  // Автовыбор первой строки в компактном списке v2, если выбранная пропала из фильтра.
+  const items = list.data?.items ?? [];
+  useEffect(() => {
+    if (!uiV2 || viewMode !== "list") return;
+    if (selectedId != null && !items.some((w) => w.id === selectedId)) {
+      setSelectedId(items[0]?.id ?? null);
+    }
+  }, [uiV2, viewMode, items, selectedId]);
+
   if (abId) return <AbView abId={abId} onBack={() => openOnly("ab", "")} onOpenWork={(id) => openOnly("work", String(id))} />;
   if (workId) return <WorkView workId={workId} onBack={() => set("work", "")} onOpenAb={(id) => openOnly("ab", String(id))} />;
 
   const counts = list.data?.counts ?? {};
+  const hasAnyAtAll = (all.data?.items.length ?? 0) > 0 || Boolean(filter || kind || project);
+  const useCompactList = uiV2 && viewMode === "list";
+
+  const handleSelectRow = (id: number) => {
+    if (typeof window !== "undefined" && window.innerWidth < 1180) {
+      set("work", String(id));
+    } else {
+      setSelectedId((cur) => (cur === id ? null : id));
+    }
+  };
+
   return (
-    <div className="feed-page">
-      <PageHead title="Лента" sub={SECTION_SUBS.feed} />
+    <div className={`feed-page${useCompactList && selectedId ? " feed-page--split" : ""}`}>
+      <PageHead
+        title="Лента"
+        sub={SECTION_SUBS.feed}
+        actions={
+          uiV2 && hasAnyAtAll ? (
+            <div className="feed-v2-view-seg" role="group" aria-label="Вид списка ленты">
+              <button type="button" className={viewMode === "list" ? "on" : ""} onClick={() => setViewMode("list")}>
+                Список
+              </button>
+              <button type="button" className={viewMode === "grid" ? "on" : ""} onClick={() => setViewMode("grid")}>
+                Сетка
+              </button>
+            </div>
+          ) : undefined
+        }
+      />
       <AbPendingBanner onOpen={(id) => openOnly("ab", String(id))} />
-      <div className="feed-filters">
-        <div className="feed-chips">
-          {FILTERS.map((f) => (
-            <button
-              key={f.key || "all"}
-              type="button"
-              className={`schip schip--${f.key === "ready_unposted" ? "done" : f.key === "review" ? "processing" : "all"}${filter === f.key ? " active" : ""}`}
-              onClick={() => set("f", f.key)}
-            >
-              {f.label} <span className="schip-n">{counts[f.countKey] ?? 0}</span>
-            </button>
-          ))}
-        </div>
-        <div className="feed-selects">
-          <select className="input" value={project} onChange={(e) => set("project", e.target.value)} aria-label="Проект">
-            <option value="">Все проекты</option>
-            {projects.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
+      {!uiV2 || hasAnyAtAll ? (
+        <div className="feed-filters">
+          <div className="feed-chips">
+            {FILTERS.map((f) => (
+              <button
+                key={f.key || "all"}
+                type="button"
+                className={`schip schip--${f.key === "ready_unposted" ? "done" : f.key === "review" ? "processing" : "all"}${filter === f.key ? " active" : ""}`}
+                onClick={() => set("f", f.key)}
+              >
+                {f.label} <span className="schip-n">{counts[f.countKey] ?? 0}</span>
+              </button>
             ))}
-          </select>
-          <select className="input" value={kind} onChange={(e) => set("kind", e.target.value)} aria-label="Вид работы">
-            <option value="">Все виды</option>
-            {FEED_KINDS.map((k) => (
-              <option key={k.value} value={k.value}>
-                {k.label}
-              </option>
-            ))}
-          </select>
+          </div>
+          <div className="feed-selects">
+            <select className="input" value={project} onChange={(e) => set("project", e.target.value)} aria-label="Проект">
+              <option value="">Все проекты</option>
+              {projects.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <select className="input" value={kind} onChange={(e) => set("kind", e.target.value)} aria-label="Вид работы">
+              <option value="">Все виды</option>
+              {FEED_KINDS.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-      </div>
+      ) : null}
       {list.isLoading ? (
         <Loading />
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
-      ) : !list.data?.items.length ? (
+      ) : !items.length ? (
         <EmptyState
           icon="📰"
           title={filter || kind || project ? "Под этот фильтр ничего нет" : "Лента пока пустая"}
           hint={filter || kind || project ? "Снимите фильтр, чтобы увидеть все работы" : "Готовые работы появятся здесь, когда агент сдаст первую версию"}
         />
+      ) : useCompactList ? (
+        <div className={`feed-v2-split${selectedId ? " has-insp" : ""}`}>
+          <div className="feed-v2-rows">
+            {items.map((w) => (
+              <FeedCompactRow
+                key={w.id}
+                work={w}
+                selected={selectedId === w.id}
+                onSelect={() => handleSelectRow(w.id)}
+                onOpenFull={() => set("work", String(w.id))}
+              />
+            ))}
+          </div>
+          {selectedId ? (
+            <aside className="feed-v2-inspector" aria-label="Быстрый просмотр работы">
+              <WorkView
+                workId={selectedId}
+                inline
+                onBack={() => setSelectedId(null)}
+                onOpenFull={() => set("work", String(selectedId))}
+                onOpenAb={(id) => openOnly("ab", String(id))}
+              />
+            </aside>
+          ) : null}
+        </div>
       ) : (
         <div className="feed-grid">
-          {list.data.items.map((w) => (
+          {items.map((w) => (
             <FeedCard key={w.id} work={w} onOpen={() => set("work", String(w.id))} />
           ))}
         </div>
