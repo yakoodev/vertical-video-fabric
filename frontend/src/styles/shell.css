@@ -2106,3 +2106,205 @@ a.err-note-act:hover { color: var(--text); }
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+
+/* ==========================================================================
+   FABRIC 2.0 — Фаза 4a (data-ui="v2"): Настройки (3 группы + поиск) и Монтаж (Базовый/Про)
+   ========================================================================== */
+
+/* ---------- Настройки v2: 3 группы + поиск + «Показать все» ---------- */
+.settings-rail-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.settings-v2-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  color: var(--text-dim);
+}
+.settings-v2-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+.settings-v2-group {
+  display: grid;
+  gap: 2px;
+}
+.settings-v2-cap {
+  font-size: 10.5px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+  padding: 4px 10px 2px;
+}
+:root[data-ui="v2"] .settings-tab {
+  border-radius: 8px;
+  color: var(--text-dim);
+  font-size: 13.5px;
+  border: 1px solid transparent;
+}
+:root[data-ui="v2"] .settings-tab:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+:root[data-ui="v2"] .settings-tab.active {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.settings-v2-empty {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.settings-v2-all {
+  width: 100%;
+  justify-content: center;
+}
+
+/* ---------- Монтаж v2: Базовый/Про, авто-раскрытие «Ещё настройки», монохром ---------- */
+.ed-mode-seg {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  flex: none;
+}
+.ed-mode-seg button {
+  border: 0;
+  border-radius: 6px;
+  padding: 4px 10px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.ed-mode-seg button:hover {
+  color: var(--text);
+}
+.ed-mode-seg button.on {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-weight: 650;
+}
+
+.ed-adv-bar {
+  margin: 6px 10px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  overflow: hidden;
+  flex: none;
+}
+.ed-adv-bar[open] {
+  border-color: color-mix(in srgb, var(--ac) 45%, var(--border-strong));
+  background: color-mix(in srgb, var(--ac) 7%, var(--surface));
+}
+.ed-adv-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  cursor: pointer;
+  list-style: none;
+}
+.ed-adv-summary::-webkit-details-marker {
+  display: none;
+}
+.ed-adv-body {
+  padding: 0 10px 8px;
+  display: grid;
+  gap: 6px;
+}
+.ed-adv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ed-adv-chip {
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  padding: 2px 9px;
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.ed-adv-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.ed-adv-chip.is-active {
+  border-color: color-mix(in srgb, var(--ac) 55%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+.ed-foot-more {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 8px;
+  background: var(--bg-elev);
+}
+.ed-foot-more summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-weight: 550;
+}
+.ed-foot-more[open] summary {
+  margin-bottom: 6px;
+}
+.ed-tl-pro-btn {
+  margin-left: auto;
+}
+
+:root[data-ui="v2"] .ed-inspector,
+:root[data-ui="v2"] .ed-bottom,
+:root[data-ui="v2"] .ed-viewbar {
+  border-color: var(--border);
+}
+@media (max-width: 760px) {
+  .settings-rail-v2 {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    align-items: center;
+  }
+  .settings-v2-search,
+  .settings-v2-cap,
+  .settings-v2-all {
+    display: none;
+  }
+  .settings-v2-group {
+    display: flex;
+    gap: 4px;
+    flex: none;
+  }
+}

@@ -1,5 +1,6 @@
 import { clipPlansApi } from "@/api/clipPlans";
 import { clipAccent, frameSize } from "@/motion";
+import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import { ClipTimeline } from "@/pages/workspace/ClipTimeline";
 import { formatDuration } from "@/components/ui";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
@@ -11,6 +12,7 @@ import { useAgentGuard } from "@/pages/workspace/editor/useAgentGuard";
 
 /** Низ редактора: заголовок клипа и таймлайн. */
 export function EditorTimeline({ session, voice, pointers }: { session: DraftsEditorSession; voice?: VoiceEdit; pointers?: AgentPointers }) {
+  const { uiV2, prefs, updatePrefs } = useWorkspacePrefs();
   const {
     toast, videoRef, subLinesRef, sourceMissing, assetsQuery, planWave, snapBeats, commit,
     setPlanFlag, activePlan, tlSelected, setTlSelected, subLines, setSubLines, setSelectedSeg, inserts, setInserts,
@@ -20,6 +22,8 @@ export function EditorTimeline({ session, voice, pointers }: { session: DraftsEd
   } = session;
   // 🔒 Замки дорожек для агентов (app/human_edits.py); здесь же следим за ревизией клипа — инспектор берёт тот же кэш.
   const agentGuard = useAgentGuard(activePlan?.id, { watch: true });
+  const isBasic = uiV2 && prefs.editorMode === "basic";
+
   return (
     <div className="panel editor-timeline ed-bottom">
         <div className="ed-tl-head">
@@ -37,7 +41,7 @@ export function EditorTimeline({ session, voice, pointers }: { session: DraftsEd
               {activePlan.favorite ? "★" : "☆"}
             </button>
           ) : null}
-          {activePlan ? (
+          {activePlan && !isBasic ? (
             <span className="ed-snap">
               <select
                 className="input"
@@ -59,6 +63,15 @@ export function EditorTimeline({ session, voice, pointers }: { session: DraftsEd
                 {snapBeats.isPending ? "…" : "♪ К долям"}
               </button>
             </span>
+          ) : activePlan && isBasic ? (
+            <button
+              type="button"
+              className="btn ghost sm ed-tl-pro-btn"
+              onClick={() => updatePrefs({ editorMode: "pro" })}
+              title="Показать привязку к долям и расширенные дорожки"
+            >
+              ♪ К долям (Про)
+            </button>
           ) : null}
         </div>
         <ClipTimeline
