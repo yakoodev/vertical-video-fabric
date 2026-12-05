@@ -1,13 +1,14 @@
-import { Suspense } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { navApi, navKeys } from "@/api/nav";
 import { Icon } from "@/components/Icon";
-import { PageTabs } from "@/components/PageTabs";
+import { PageTabs, type PageTab } from "@/components/PageTabs";
 import { useShell } from "@/components/AppShell";
 import { lazyPage } from "@/lazyPage";
 import { projectPath } from "@/lib/paths";
 import { LORE_TABS, movedProjectTab, projectTabs } from "@/lib/tabs";
+import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import { projectsApi } from "@/api/projects";
 import { referenceKeys, referencesApi } from "@/api/references";
 import { qk } from "@/api/keys";
@@ -57,6 +58,135 @@ const ProjectReferences = lazyPage<{ projectId: number }>(
   "ProjectReferencesTab",
 );
 
+/** FABRIC 2.0: 5 закреплённых вкладок + «Ещё ▾» с закрепить/убрать, с сохранением .ptabs [data-tab] для цифр 1–9. */
+function ProjectTabsV2({
+  allTabs,
+  active,
+  onOpenView,
+}: {
+  allTabs: PageTab[];
+  active: string;
+  onOpenView: () => void;
+}) {
+  const { prefs, updatePrefs } = useWorkspacePrefs();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setMoreOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMoreOpen(false);
+    };
+    window.addEventListener("click", onClick);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("click", onClick);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [moreOpen]);
+
+  const { pinned, overflow } = useMemo(() => {
+    if (prefs.menuMode === "all" || allTabs.length <= 6) {
+      return { pinned: allTabs, overflow: [] as PageTab[] };
+    }
+    const pinSet = new Set(["videos", ...prefs.pinnedProjectTabs]);
+    const main = allTabs.filter((t) => pinSet.has(t.key) || t.key === active);
+    const rest = allTabs.filter((t) => !main.some((m) => m.key === t.key));
+    return { pinned: main, overflow: rest };
+  }, [allTabs, prefs.menuMode, prefs.pinnedProjectTabs, active]);
+
+  const togglePin = (key: string) => {
+    if (key === "videos") return;
+    updatePrefs((prev) => {
+      const exists = prev.pinnedProjectTabs.includes(key);
+      const next = exists
+        ? prev.pinnedProjectTabs.filter((k) => k !== key)
+        : [...prev.pinnedProjectTabs, key];
+      return { ...prev, preset: "custom", pinnedProjectTabs: next };
+    });
+  };
+
+  return (
+    <div className="ptabs-v2-wrap" ref={wrapRef}>
+      <nav className="ptabs ptabs-v2" aria-label="Вкладки проекта">
+        {pinned.map((t) => (
+          <Link
+            key={t.key}
+            to={t.to}
+            replace
+            data-tab={t.key}
+            className={t.key === active ? "on" : ""}
+            aria-current={t.key === active ? "page" : undefined}
+          >
+            {t.label}
+            {t.count != null ? <span className="ptabs-n">{t.count}</span> : null}
+          </Link>
+        ))}
+        {overflow.length > 0 ? (
+          <button
+            type="button"
+            className={`ptabs-more-btn${moreOpen ? " on" : ""}`}
+            aria-expanded={moreOpen}
+            aria-haspopup="menu"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMoreOpen((v) => !v);
+            }}
+          >
+            <span>Ещё ({overflow.length})</span>
+            <Icon name="down" size={14} />
+          </button>
+        ) : null}
+      </nav>
+      {moreOpen && overflow.length > 0 ? (
+        <div className="ptabs-more-pop" role="menu" onClick={(e) => e.stopPropagation()}>
+          <div className="ptabs-more-head">
+            <span>Остальные вкладки</span>
+            <button
+              type="button"
+              className="view-link-btn"
+              onClick={() => {
+                setMoreOpen(false);
+                onOpenView();
+              }}
+            >
+              Настроить
+            </button>
+          </div>
+          {overflow.map((t) => {
+            const isPinned = prefs.pinnedProjectTabs.includes(t.key);
+            return (
+              <div key={t.key} className="ptabs-more-item">
+                <Link
+                  to={t.to}
+                  replace
+                  role="menuitem"
+                  className={`ptabs-more-link${t.key === active ? " on" : ""}`}
+                  onClick={() => setMoreOpen(false)}
+                >
+                  <span>{t.label}</span>
+                  {t.count != null ? <span className="ptabs-n">{t.count}</span> : null}
+                </Link>
+                <button
+                  type="button"
+                  className={`ptabs-pin-btn${isPinned ? " on" : ""}`}
+                  title={isPinned ? "Открепить" : "Закрепить в панели вкладок"}
+                  onClick={() => togglePin(t.key)}
+                >
+                  {isPinned ? "Убрать" : "Закрепить"}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ProjectPage() {
   const { projectId } = useParams();
   const id = Number(projectId);
@@ -85,8 +215,9 @@ export function ProjectPage() {
     enabled: id > 0,
     staleTime: 30_000,
   });
-  const { openNewVideo } = useShell();
+  const { openNewVideo, openViewSettings } = useShell();
   const { on } = useModules();
+  const { uiV2 } = useWorkspacePrefs();
   const tabs = projectTabs(on);
   const lore = tab === "brief" || tab === "rules" || tab === "hyp";
   const shown: Tab = lore || (tab && tabs.some((t) => t.key === tab)) ? (tab as Tab) : "videos";
@@ -107,6 +238,13 @@ export function ProjectPage() {
   const videosCount = navProject?.videos ?? p.sources?.length ?? 0;
   const readyCount = (p.sources ?? []).reduce((sum, s) => sum + (s.clips_count ?? 0), 0);
   const inLore = shown === "know" || shown === "brief" || shown === "rules" || shown === "hyp";
+  const tabItems: PageTab[] = tabs.map(({ key, label }) => ({
+    key,
+    label,
+    to: projectPath(id, key),
+    count: key === "questions" && navProject?.open_questions ? navProject.open_questions : null,
+  }));
+
   return (
     <>
       <div className="page-title page-title-row">
@@ -143,16 +281,11 @@ export function ProjectPage() {
           </button>
         </div>
       </div>
-      <PageTabs
-        label="Вкладки проекта"
-        active={inLore ? "know" : shown}
-        tabs={tabs.map(({ key, label }) => ({
-          key,
-          label,
-          to: projectPath(id, key),
-          count: key === "questions" && navProject?.open_questions ? navProject.open_questions : null,
-        }))}
-      />
+      {uiV2 ? (
+        <ProjectTabsV2 allTabs={tabItems} active={inLore ? "know" : shown} onOpenView={openViewSettings} />
+      ) : (
+        <PageTabs label="Вкладки проекта" active={inLore ? "know" : shown} tabs={tabItems} />
+      )}
       <div className="series-body">
         {inLore ? (
           <nav className="pills" aria-label="Лор и правила">

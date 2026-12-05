@@ -1963,3 +1963,146 @@ a.err-note-act:hover { color: var(--text); }
     justify-content: flex-start;
   }
 }
+
+/* ==========================================================================
+   FABRIC 2.0 — Фаза 3 (data-ui="v2"): Вкладки проекта «Ещё ▾», Новое видео
+   ========================================================================== */
+
+/* ---------- Вкладки проекта v2: 5 закреплённых + «Ещё ▾» ---------- */
+.ptabs-v2-wrap {
+  position: relative;
+  margin-bottom: 16px;
+}
+.ptabs-v2 {
+  margin-bottom: 0;
+  align-items: center;
+}
+.ptabs-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px 9px;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ptabs-more-btn:hover,
+.ptabs-more-btn.on {
+  color: var(--text);
+}
+.ptabs-more-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 42;
+  width: min(320px, calc(100vw - 28px));
+  padding: 8px;
+  border-radius: var(--r);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  display: grid;
+  gap: 4px;
+}
+.ptabs-more-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+.ptabs-more-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 7px;
+}
+.ptabs-more-item:hover {
+  background: var(--surface-2);
+}
+.ptabs-more-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 6px;
+  color: var(--text);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+.ptabs-more-link.on {
+  color: var(--accent-2);
+  font-weight: 650;
+}
+.ptabs-pin-btn {
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.ptabs-pin-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.ptabs-pin-btn.on {
+  border-color: var(--accent);
+  color: var(--accent-2);
+}
+
+/* ---------- Новое видео v2: 4 главных формата + «Показать все» ---------- */
+.nv-v2-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.nv-v2-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+:root[data-ui="v2"] .nv-card {
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: var(--r);
+}
+:root[data-ui="v2"] .nv-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+:root[data-ui="v2"] .nv-card.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--ac) 12%, var(--surface-2));
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+:root[data-ui="v2"] .nv-form {
+  background: var(--surface);
+  border-color: var(--border);
+  border-radius: var(--r-lg);
+}
+:root[data-ui="v2"] .vsec-h {
+  color: var(--text-dim);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}

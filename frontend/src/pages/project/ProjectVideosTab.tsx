@@ -12,6 +12,7 @@ import { StoryboardPreview } from "@/components/StoryboardPreview";
 import { useToast } from "@/components/Toast";
 import { Badge, EmptyState, ErrorState, Loading, formatDuration, plural } from "@/components/ui";
 import { projectPath, videoPath } from "@/lib/paths";
+import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import "@/styles/releases.css";
 
 type StatusGroup = "done" | "processing" | "error";
@@ -192,6 +193,7 @@ const KIND_TITLES: Record<string, string> = {
 export function ProjectVideosTab({ projectId, onNewVideo }: { projectId: number; onNewVideo: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const { uiV2 } = useWorkspacePrefs();
   const [params, setParams] = useSearchParams();
   const kind = params.get("kind") ?? "";
   const setKind = (next: string) =>
@@ -262,13 +264,15 @@ export function ProjectVideosTab({ projectId, onNewVideo }: { projectId: number;
   const hasMaterials = ["expl", "story", "3d", "aiv"].includes(kind);
   return (
     <>
-      {videos.length > 8 || counts.processing || counts.error ? (
+      {videos.length > 8 || (uiV2 && videos.length + generated.length > 8) || counts.processing || counts.error ? (
         <div className="proj-toolbar vrow-tools">
-          {FILTERS.map(([key, label]) => (
-            <button key={key} className={`schip schip--${key}${filter === key ? " active" : ""}`} onClick={() => setFilter(key)}>
-              {label} <span className="schip-n">{counts[key]}</span>
-            </button>
-          ))}
+          {videos.length > 0 && (videos.length > 8 || counts.processing || counts.error)
+            ? FILTERS.map(([key, label]) => (
+                <button key={key} className={`schip schip--${key}${filter === key ? " active" : ""}`} onClick={() => setFilter(key)}>
+                  {label} <span className="schip-n">{counts[key]}</span>
+                </button>
+              ))
+            : null}
           <div className="mo-search proj-search">
             <span aria-hidden>⌕</span>
             <input className="input" placeholder="Поиск видео по названию…" value={search} onChange={(e) => setSearch(e.target.value)} />

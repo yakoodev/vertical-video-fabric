@@ -234,34 +234,61 @@ function VariantRow({ variant, workId }: { variant: FeedVariant; workId: number 
           <strong>{variant.label}</strong>
           {meta.length ? <span className="muted">{meta.join(" · ")}</span> : null}
         </div>
-        <div className={uiV2 ? "feed-v2-var-acts" : undefined} style={uiV2 ? undefined : { display: "contents" }}>
-          {variant.download_url ? (
-            <a className={`btn sm feed-dl${uiV2 ? " primary" : ""}`} href={variant.download_url} download>
-              <Icon name="down" size={15} />
-              {uiV2
-                ? `Скачать${variant.size_bytes ? ` · ${formatBytes(variant.size_bytes)}` : ""}`
-                : `Скачать (полное качество${variant.size_bytes ? `, ${formatBytes(variant.size_bytes)}` : ""})`}
-            </a>
-          ) : (
-            <span className="muted">Файла больше нет на диске</span>
-          )}
-          {variant.clip_plan_id ? (
-            <Link className={`btn sm feed-open-clip${uiV2 ? "" : " ghost"}`} to={clipPath(variant.clip_plan_id)}>
-              {uiV2 ? "Открыть клип / публикация" : "Открыть клип в сервисе"}
-            </Link>
-          ) : null}
-          {variant.file_present ? (
-            <button
-              type="button"
-              className="btn sm feed-photo"
-              disabled={photo.isPending}
-              onClick={() => photo.mutate()}
-              title="Картинка 1280×720 из кадров этой версии: ЧБ с акцентом, надписи как в ролике"
-            >
-              {photo.isPending ? "Открываю…" : "Превью для YouTube"}
-            </button>
-          ) : null}
-        </div>
+        {uiV2 ? (
+          <div className="feed-v2-var-acts">
+            {variant.download_url ? (
+              <a className="btn sm primary feed-dl" href={variant.download_url} download>
+                <Icon name="down" size={15} />
+                {`Скачать${variant.size_bytes ? ` · ${formatBytes(variant.size_bytes)}` : ""}`}
+              </a>
+            ) : (
+              <span className="muted">Файла больше нет на диске</span>
+            )}
+            {variant.clip_plan_id ? (
+              <Link className="btn sm feed-open-clip" to={clipPath(variant.clip_plan_id)}>
+                Открыть клип / публикация
+              </Link>
+            ) : null}
+            {variant.file_present ? (
+              <button
+                type="button"
+                className="btn sm feed-photo"
+                disabled={photo.isPending}
+                onClick={() => photo.mutate()}
+                title="Картинка 1280×720 из кадров этой версии: ЧБ с акцентом, надписи как в ролике"
+              >
+                {photo.isPending ? "Открываю…" : "Превью для YouTube"}
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            {variant.clip_plan_id ? (
+              <Link className="btn ghost sm feed-open-clip" to={clipPath(variant.clip_plan_id)}>
+                Открыть клип в сервисе
+              </Link>
+            ) : null}
+            {variant.download_url ? (
+              <a className="btn sm feed-dl" href={variant.download_url} download>
+                <Icon name="down" size={15} />
+                Скачать (полное качество{variant.size_bytes ? `, ${formatBytes(variant.size_bytes)}` : ""})
+              </a>
+            ) : (
+              <span className="muted">Файла больше нет на диске</span>
+            )}
+            {variant.file_present ? (
+              <button
+                type="button"
+                className="btn sm feed-photo"
+                disabled={photo.isPending}
+                onClick={() => photo.mutate()}
+                title="Картинка 1280×720 из кадров этой версии: ЧБ с акцентом, надписи как в ролике"
+              >
+                {photo.isPending ? "Открываю…" : "Превью для YouTube"}
+              </button>
+            ) : null}
+          </>
+        )}
         {variant.postings.length ? (
           <div className="feed-posts">
             {variant.postings.map((p) => (

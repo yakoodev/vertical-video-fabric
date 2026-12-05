@@ -12,6 +12,7 @@ import { useToast } from "@/components/Toast";
 import { EmptyState, Loading, formatDuration } from "@/components/ui";
 import { useModules } from "@/hooks/useModules";
 import { clipPath, projectPath, releasePath } from "@/lib/paths";
+import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import { AiVideoNew } from "@/pages/AiVideoTab";
 import { ExplainerNew } from "@/pages/ExplainerTab";
 import { AddSource } from "@/pages/VideoListPage";
@@ -45,6 +46,27 @@ const TYPES: TypeCard[] = [
   { key: "top", title: "ТОП-N", text: "Лучшие клипы одного видео подряд с номерами. Новый клип.", price: "0 ₽", icon: "star", module: "compilation", project: true },
 ];
 
+const PIN_ALIAS: Record<string, TypeKey> = {
+  stream: "link",
+  upload: "link",
+  vod_watch: "link",
+  link: "link",
+  story: "story",
+  ai_video: "aiv",
+  aiv: "aiv",
+  series3d: "3d",
+  "3d": "3d",
+  explainer: "expl",
+  expl: "expl",
+  promo: "promo",
+  frag: "frag",
+  amv: "amv",
+  music_video: "mv",
+  mv: "mv",
+  canvas: "canvas",
+  top: "top",
+};
+
 const errText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 
 export function NewVideoPage() {
@@ -52,15 +74,39 @@ export function NewVideoPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
   const { on, ready } = useModules();
+  const { uiV2, prefs } = useWorkspacePrefs();
   const nav = useQuery({ queryKey: navKeys.all, queryFn: navApi.get, staleTime: 15_000 });
   const routeProject = Number(params.projectId) || null;
   const [chosen, setChosen] = useState<number | null>(null);
+  const [showAllTypes, setShowAllTypes] = useState(false);
   const projectId = routeProject ?? chosen;
   const project = nav.data?.projects.find((p) => p.id === projectId);
   const asked = search.get("type") as TypeKey | null;
   const cards = TYPES.filter((t) => !t.module || on(t.module));
   const current = cards.find((t) => t.key === asked) ?? cards[0];
   const formRef = useRef<HTMLDivElement>(null);
+
+  const visibleCards = useMemo(() => {
+    if (!uiV2 || prefs.menuMode === "all" || showAllTypes || cards.length <= 4) return cards;
+    const pinnedKeys = new Set<TypeKey>();
+    for (const raw of prefs.pinnedVideoTypes) {
+      const mapped = PIN_ALIAS[raw];
+      if (mapped) pinnedKeys.add(mapped);
+    }
+    const picked: TypeCard[] = [];
+    for (const c of cards) {
+      if (pinnedKeys.has(c.key) && picked.length < 4) picked.push(c);
+    }
+    for (const c of cards) {
+      if (picked.length >= 4) break;
+      if (!picked.some((x) => x.key === c.key)) picked.push(c);
+    }
+    if (current && !picked.some((x) => x.key === current.key)) {
+      picked.push(current);
+    }
+    return picked;
+  }, [uiV2, prefs.menuMode, prefs.pinnedVideoTypes, showAllTypes, cards, current]);
+  const hiddenTypesCount = Math.max(0, cards.length - visibleCards.length);
 
   // На телефоне форма выше карточек: выбрали тип — показываем её.
   useEffect(() => {
@@ -134,7 +180,7 @@ export function NewVideoPage() {
         {form}
       </div>
       <div className="nv-grid" role="radiogroup" aria-label="Тип нового видео">
-        {cards.map((t) => (
+        {visibleCards.map((t) => (
           <button
             key={t.key}
             type="button"
@@ -154,6 +200,27 @@ export function NewVideoPage() {
           </button>
         ))}
       </div>
+      {uiV2 && (hiddenTypesCount > 0 || (showAllTypes && cards.length > 4) || cards.length < TYPES.length) ? (
+        <div className="nv-v2-toggle-row">
+          {prefs.menuMode !== "all" && cards.length > 4 ? (
+            <button
+              type="button"
+              className="btn ghost sm nv-v2-toggle"
+              onClick={() => setShowAllTypes((v) => !v)}
+            >
+              <span>{showAllTypes ? "Свернуть до главных форматов" : `Показать все ${cards.length} форматов`}</span>
+              <Icon name="down" size={14} />
+            </button>
+          ) : (
+            <span />
+          )}
+          {cards.length < TYPES.length ? (
+            <Link to="/settings/modules" className="view-link-btn">
+              Часть форматов выключена в «Возможностях» →
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
       {projectId ? (
         <p className="muted nv-foot">
           Маскоты, миры и персонажи: <Link to={`${projectPath(projectId, "materials")}`}>материалы проекта</Link>.
