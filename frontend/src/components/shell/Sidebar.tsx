@@ -67,7 +67,7 @@ export function Sidebar({
   onKeys: () => void;
 }) {
   const { on, data: modulesData } = useModules();
-  const { uiV2, prefs, updatePrefs } = useWorkspacePrefs();
+  const { uiV2, prefs, updatePrefs, toggleUiV2 } = useWorkspacePrefs();
   const { pathname } = useLocation();
   const inbox = nav?.inbox.total ?? 0;
   const isOn = (...heads: string[]) => heads.includes(pathname.split("/")[1] ?? "");
@@ -299,6 +299,16 @@ export function Sidebar({
           <Icon name="help" />
           <span className="side-t">Помощь</span>
         </NavLink>
+        <button
+          type="button"
+          className="side-link side-k-v2"
+          onClick={() => toggleUiV2(true)}
+          title="Включить новый интерфейс FABRIC 2.0 (вернуться можно в любой момент через «Вид»)"
+        >
+          <Icon name="layers" />
+          <span className="side-t side-t-long">Новый интерфейс</span>
+          <span className="side-t side-t-short">FABRIC 2</span>
+        </button>
         <div className="side-mini">
           <button type="button" onClick={onKeys} title="Горячие клавиши (?)">
             <Icon name="keyboard" size={15} />

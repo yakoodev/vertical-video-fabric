@@ -2522,3 +2522,16 @@ a.err-note-act:hover { color: var(--text); }
     white-space: nowrap;
   }
 }
+
+/* Кнопка переключения на FABRIC 2.0 из классического интерфейса (!uiV2) */
+.side-k-v2 {
+  color: var(--accent-2);
+}
+@media (max-width: 760px) {
+  .side-k-v2 {
+    order: 9;
+    width: auto;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}

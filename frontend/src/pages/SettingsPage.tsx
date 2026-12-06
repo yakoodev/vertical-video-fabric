@@ -28,7 +28,7 @@ const MAIN_SETTINGS_KEYS = new Set(["render", "subtitles", "brands", "modules", 
 
 export function SettingsPage() {
   const { on } = useModules();
-  const { uiV2, prefs } = useWorkspacePrefs();
+  const { uiV2, prefs, toggleUiV2 } = useWorkspacePrefs();
   const telegramOn = on("telegram");
   const { pathname } = useLocation();
   const railRef = useActiveInView<HTMLElement>(".settings-tab.active", pathname);
@@ -66,7 +66,22 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHead title="Настройки" sub="Пресеты рендера, баннеры, музыка, субтитры, бренды, промпты, модули, траты Gemini" />
+      <PageHead
+        title="Настройки"
+        sub="Пресеты рендера, баннеры, музыка, субтитры, бренды, промпты, модули, траты Gemini"
+        actions={
+          !uiV2 ? (
+            <button
+              type="button"
+              className="btn primary sm"
+              onClick={() => toggleUiV2(true)}
+              title="Переключиться на новый интерфейс FABRIC 2.0"
+            >
+              Новый интерфейс
+            </button>
+          ) : undefined
+        }
+      />
       <div className="settings-layout">
         {!uiV2 ? (
           <nav className="settings-rail" ref={railRef} aria-label="Разделы настроек">
