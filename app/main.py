@@ -326,6 +326,8 @@ app.include_router(build_publishing_router(AuthDep, lambda: store))
 from app.account_session_api import build_account_session_router  # noqa: E402
 
 app.include_router(build_account_session_router(AuthDep, lambda: store))
+from app.browser_profiles_api import build_browser_profiles_router  # noqa: E402
+app.include_router(build_browser_profiles_router(AuthDep, lambda: store))
 
 # Официальные API площадок рядом с cookie: YouTube Data API, TikTok «во входящие» (app/official_api.py);
 # публичные «Условия» и «Конфиденциальность» для проверки приложения TikTok — без входа (app/legal_pages.py).

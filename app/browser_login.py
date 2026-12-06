@@ -50,8 +50,10 @@ ALLOWED_HOSTS = {
     "youtube": ["youtube.com", "google.com"],
     "instagram": ["instagram.com"],
 }
-# Чьи cookie сохраняются у аккаунта: как у расширения — только домен площадки.
-COOKIE_DOMAINS = {"tiktok": ["tiktok.com"], "youtube": ["youtube.com"], "instagram": ["instagram.com"]}
+# Чьи cookie сохраняются у аккаунта: как у расширения — у YouTube также google.com, иначе RotateCookies
+# (app/google_rotation.py) не может продлевать __Secure-*PSIDTS и вход умирает за день-два.
+COOKIE_DOMAINS = {"tiktok": ["tiktok.com"], "youtube": ["youtube.com", "google.com"], "instagram": ["instagram.com"]}
+PRIMARY_DOMAIN = {"tiktok": "tiktok.com", "youtube": "youtube.com", "instagram": "instagram.com"}
 REQUIRED = {"tiktok": ("sessionid",), "youtube": ("SID", "SAPISID"), "instagram": ("sessionid",)}
 
 IDLE_SECONDS = 5 * 60
@@ -166,12 +168,15 @@ def _clean_event(event: Any) -> dict | None:
 
 
 def _records(platform: str, items: list) -> list:
-    from app.cookies import CookieRecord
+    from app.cookies import CookieRecord, dedupe_cookies
 
     domains = COOKIE_DOMAINS[platform]
     out = []
     for item in items or []:
         if not isinstance(item, dict) or not item.get("name") or not isinstance(item.get("value"), str):
+            continue
+        partition = item.get("partitionKey")
+        if isinstance(partition, dict) and partition:
             continue
         domain = str(item.get("domain") or "")
         host = domain.lstrip(".").lower()
@@ -182,11 +187,16 @@ def _records(platform: str, items: list) -> list:
             name=str(item["name"]), value=item["value"], domain=domain, path=str(item.get("path") or "/"),
             secure=bool(item.get("secure", True)), http_only=bool(item.get("httpOnly", False)),
             expires=int(expires) if isinstance(expires, (int, float)) and expires > 0 else None))
-    return out
+    return dedupe_cookies(out)
 
 
 def logged_in(platform: str, records: list) -> bool:
-    names = {c.name for c in records if c.value and c.value not in ("deleted", '""')}
+    primary = PRIMARY_DOMAIN[platform]
+    names = {
+        c.name for c in records
+        if c.value and c.value not in ("deleted", '""')
+        and (c.domain.lstrip(".").lower() == primary or c.domain.lstrip(".").lower().endswith(f".{primary}"))
+    }
     return all(name in names for name in REQUIRED[platform])
 
 

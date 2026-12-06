@@ -256,6 +256,14 @@ def run_session(store: Any, account_id: int, video_ids: list[str],
                 runner: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> dict:
     """Одна сессия браузера аккаунта: ``{"handle", "login_required", "videos": {id: {...}}}``.
     Cookie, прокси и user agent — окружением процесса, в аргументах только id роликов."""
+    from app import session_keepalive as K
+
+    with K.account_slot(int(account_id)):
+        return _run_session_locked(store, account_id, video_ids, runner=runner)
+
+
+def _run_session_locked(store: Any, account_id: int, video_ids: list[str],
+                        runner: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> dict:
     from app.proxy_config import mask_secrets
 
     from app.browser_lock import BROWSER_LOCK

@@ -218,6 +218,7 @@ function hostOk(host, allowed) {
         break;
       case "cookies": {
         const cookies = (await context.cookies())
+          .filter((c) => !(c.partitionKey && Object.keys(c.partitionKey).length))
           .filter((c) => hostOk(String(c.domain || "").replace(/^\./, "").toLowerCase(), cookieDomains))
           .map((c) => ({ name: c.name, value: c.value, domain: c.domain, path: c.path, secure: c.secure,
                          httpOnly: c.httpOnly, expires: c.expires }));

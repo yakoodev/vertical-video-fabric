@@ -87,44 +87,51 @@ class JobWorker:
                 # Официальный API (YouTube Data API / TikTok «во входящие», app/official_api.py) — cookie-сессию
                 # не трогаем; иначе прежний путь по cookie.
                 official = official_api.provider_for(self.store, account)
-                if official is None and target["platform"] in session_keepalive.PLATFORMS:
-                    session_keepalive.before_upload(self.store, target["account_id"])
-                cookies = self.store.get_account_cookies(target["account_id"])
-                proxy_url = self.store.get_account_proxy_url(target["account_id"])
-                provider = official or get_provider(target["platform"])
-                # Формат клипа (16:9 на YouTube — обычное видео, не Shorts; app/publish_format.py).
-                # У 9:16 и файла без клипа — пусто, вызов площадки прежний.
-                extras = upload_extras(self.store, fresh_job, target["platform"])
-                # TikTok — с UA браузера, выдавшего cookie аккаунта (иначе TIKTOK_USER_AGENT). Другим площадкам не нужен.
-                if target["platform"] == "tiktok" and account.get("user_agent"):
-                    extras = {**extras, "user_agent": account["user_agent"]}
-                # YouTube — на канал аккаунта (accounts.handle: UC… или @ник): у одного входа Google
-                # каналов бывает несколько, без выбора ролик уходит на канал по умолчанию.
-                if target["platform"] == "youtube" and (account.get("handle") or "").strip():
-                    extras = {**extras, "channel": account["handle"].strip()}
-                # Текст клипа без правок владельца + вариант площадки в метаданных клипа —
-                # уходит вариант (app/ai/publish_meta.platform_texts); иначе текст задания.
-                title, description = platform_texts(self.store, fresh_job, target["platform"])
-                result = provider.upload(
-                    cookies=cookies,
-                    file_path=master.path,
-                    title=title,
-                    description=description,
-                    privacy=fresh_job["privacy"],
-                    allow_comments=fresh_job["allow_comments"],
-                    account_label=account["label"],
-                    proxy_url=proxy_url,
-                    **extras,
-                )
-                # Persist any rotated cookies so the session self-heals next time — и при отказе:
-                # Google мог уже сменить __Secure-*PSIDTS, старые значения потом не пустят.
-                if result.refreshed_cookies:
-                    try:
-                        if self.store.update_account_cookie_values(target["account_id"], result.refreshed_cookies):
-                            log.info("cookies rotated: account=%s source=upload:%s names=%s", target["account_id"],
-                                     target["platform"], ",".join(sorted(result.refreshed_cookies)))
-                    except Exception:  # noqa: BLE001 - cookie refresh is best-effort
-                        pass
+                with session_keepalive.account_slot(target["account_id"]):
+                    if official is None and target["platform"] in session_keepalive.PLATFORMS:
+                        session_keepalive.before_upload(self.store, target["account_id"])
+                    cookies = self.store.get_account_cookies(target["account_id"])
+                    proxy_url = self.store.get_account_proxy_url(target["account_id"])
+                    provider = official or get_provider(target["platform"])
+                    # Формат клипа (16:9 на YouTube — обычное видео, не Shorts; app/publish_format.py).
+                    # У 9:16 и файла без клипа — пусто, вызов площадки прежний.
+                    extras = upload_extras(self.store, fresh_job, target["platform"])
+                    # TikTok — с UA браузера, выдавшего cookie аккаунта (иначе TIKTOK_USER_AGENT). Другим площадкам не нужен.
+                    if target["platform"] == "tiktok" and account.get("user_agent"):
+                        extras = {**extras, "user_agent": account["user_agent"]}
+                    # YouTube — на канал аккаунта (accounts.handle: UC… или @ник): у одного входа Google
+                    # каналов бывает несколько, без выбора ролик уходит на канал по умолчанию.
+                    if target["platform"] == "youtube" and (account.get("handle") or "").strip():
+                        extras = {**extras, "channel": account["handle"].strip()}
+                    # Текст клипа без правок владельца + вариант площадки в метаданных клипа —
+                    # уходит вариант (app/ai/publish_meta.platform_texts); иначе текст задания.
+                    title, description = platform_texts(self.store, fresh_job, target["platform"])
+                    result = provider.upload(
+                        cookies=cookies,
+                        file_path=master.path,
+                        title=title,
+                        description=description,
+                        privacy=fresh_job["privacy"],
+                        allow_comments=fresh_job["allow_comments"],
+                        account_label=account["label"],
+                        proxy_url=proxy_url,
+                        **extras,
+                    )
+                    # Persist any rotated cookies so the session self-heals next time — и при отказе:
+                    # Google мог уже сменить __Secure-*PSIDTS, старые значения потом не пустят.
+                    if result.refreshed_cookies:
+                        try:
+                            if self.store.update_account_cookie_values(target["account_id"], result.refreshed_cookies):
+                                log.info("cookies rotated: account=%s source=upload:%s names=%s", target["account_id"],
+                                         target["platform"], ",".join(sorted(result.refreshed_cookies)))
+                        except Exception:  # noqa: BLE001 - cookie refresh is best-effort
+                            pass
+                    # Удачная загрузка TikTok по куки тоже считается живым заходом: сдвигаем плановый keepalive.
+                    if official is None and target["platform"] == "tiktok" and result.status == "succeeded":
+                        try:
+                            session_keepalive.mark_visited(self.store, target["account_id"], "upload:tiktok")
+                        except Exception:  # noqa: BLE001
+                            pass
                 # Площадка выкинула из аккаунта — то же состояние входа и одно сообщение владельцу, что у браузера.
                 if result.status == "needs_reauth":
                     try:

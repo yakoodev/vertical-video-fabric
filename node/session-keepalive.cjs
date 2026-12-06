@@ -105,8 +105,21 @@ async function tiktokSignals(page) {
   const out = { status: "ok", url: "", signals: {}, cookies: [] };
   try {
     // Хранилище сервиса — главное: в профиль кладём его cookie (там и ротации загрузок). Свежие от владельца —
-    // старые cookie профиля сначала убираем целиком.
-    if (config.reseed) await context.clearCookies();
+    // старые cookie профиля сначала убираем целиком. Без reseed — гасим дубли тех же имён на другом поддомене
+    // (например www.tiktok.com против .tiktok.com), чтобы Chromium не слал два msToken сразу.
+    if (config.reseed) {
+      await context.clearCookies();
+    } else if (cookies.length) {
+      const incoming = new Map();
+      for (const c of cookies) {
+        if (!incoming.has(c.name)) incoming.set(c.name, new Set());
+        incoming.get(c.name).add(String(c.domain || "").toLowerCase());
+      }
+      const stale = (await context.cookies())
+        .filter((c) => domainOk(platform, c.domain) && incoming.has(c.name) && !incoming.get(c.name).has(String(c.domain || "").toLowerCase()))
+        .map((c) => ({ name: c.name, value: "", domain: c.domain, path: c.path || "/", secure: Boolean(c.secure), httpOnly: Boolean(c.httpOnly), expires: 1 }));
+      if (stale.length) await context.addCookies(stale);
+    }
     if (cookies.length) await context.addCookies(cookies);
     await context.route("**/*", (route) => {
       const request = route.request();

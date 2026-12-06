@@ -136,7 +136,8 @@ class AccountsStore:
                 SET encrypted_cookies = ?, encrypted_proxy_url = ?, user_agent = ?, cookie_count = ?,
                     has_required_cookies = ?, missing_cookies = ?, deleted_at = NULL, updated_at = CURRENT_TIMESTAMP,
                     cookies_set_at = CURRENT_TIMESTAMP, keepalive_next_at = NULL,
-                    session_state = '', session_reason = '', session_alerted = '',
+                    session_state = '', session_reason = '', session_alerted = '', session_suspect_at = NULL,
+                    gsession_state = '', gsession_reason = '', gsession_next_at = NULL, gsession_health_at = NULL,
                     session_method = 'cookies', ua_source = ?
                 WHERE id = ?
                 """,
@@ -181,7 +182,8 @@ class AccountsStore:
                     "UPDATE accounts SET encrypted_cookies = ?, cookie_count = 0, has_required_cookies = 0, "
                     "missing_cookies = '', user_agent = '', deleted_at = NULL, session_method = 'browser', "
                     "ua_source = '', session_state = '', session_reason = '', session_alerted = '', "
-                    "updated_at = CURRENT_TIMESTAMP WHERE id = ?", (empty, existing["id"]))
+                    "session_suspect_at = NULL, gsession_state = '', gsession_reason = '', gsession_next_at = NULL, "
+                    "gsession_health_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (empty, existing["id"]))
                 account_id = existing["id"]
             else:
                 account_id = self.db.execute(
@@ -204,7 +206,8 @@ class AccountsStore:
             SET encrypted_cookies = ?, user_agent = ?, cookie_count = ?, has_required_cookies = ?, missing_cookies = ?,
                 updated_at = CURRENT_TIMESTAMP, cookies_set_at = CURRENT_TIMESTAMP, browser_login_at = CURRENT_TIMESTAMP,
                 session_method = 'browser', ua_source = 'service_browser',
-                session_state = 'ok', session_reason = '', session_alerted = '',
+                session_state = 'ok', session_reason = '', session_alerted = '', session_suspect_at = NULL,
+                gsession_state = '', gsession_reason = '', gsession_next_at = NULL, gsession_health_at = NULL,
                 session_checked_at = CURRENT_TIMESTAMP, session_ok_at = CURRENT_TIMESTAMP,
                 keepalive_at = CURRENT_TIMESTAMP, keepalive_next_at = NULL
             WHERE id = ?

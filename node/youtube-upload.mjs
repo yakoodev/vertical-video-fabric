@@ -64,14 +64,30 @@ export function errorDetail(error) {
 export function collectSetCookies(headers, jar) {
   try {
     const lines = typeof headers.getSetCookie === 'function' ? headers.getSetCookie() : [];
+    const nowMs = Date.now();
     for (const line of lines) {
-      const first = String(line).split(';', 1)[0];
+      const parts = String(line).split(';');
+      const first = parts[0] || '';
       const eq = first.indexOf('=');
       if (eq <= 0) continue;
       const name = first.slice(0, eq).trim();
       const value = first.slice(eq + 1).trim();
-      // Skip deletions (empty value) so we never wipe a good cookie.
-      if (name && value) jar.set(name, value);
+      // Skip deletions (empty, "deleted", Max-Age<=0, expired Expires) so we never wipe a good cookie.
+      if (!name || !value || value === 'deleted' || value === '""') continue;
+      let dead = false;
+      for (const rawAttr of parts.slice(1)) {
+        const idx = rawAttr.indexOf('=');
+        const key = (idx >= 0 ? rawAttr.slice(0, idx) : rawAttr).trim().toLowerCase();
+        const val = idx >= 0 ? rawAttr.slice(idx + 1).trim() : '';
+        if (key === 'max-age') {
+          const secs = Number(val);
+          if (Number.isFinite(secs) && secs <= 0) { dead = true; break; }
+        } else if (key === 'expires') {
+          const ts = Date.parse(val);
+          if (Number.isFinite(ts) && ts <= nowMs) { dead = true; break; }
+        }
+      }
+      if (!dead) jar.set(name, value);
     }
   } catch {
     /* header API not available — ignore */

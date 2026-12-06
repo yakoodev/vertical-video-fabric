@@ -9,6 +9,7 @@ import { useToast } from "@/components/Toast";
 import { Badge, ErrorState, Loading } from "@/components/ui";
 import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import { AccountSessionPanel, BrowserLoginDialog } from "@/pages/settings/AccountSession";
+import { BrowserProfilesPanel } from "@/pages/settings/BrowserProfilesPanel";
 import { AccountOfficialRow, OfficialApiSettings } from "@/pages/settings/OfficialApiSettings";
 import { YouTubeCookieGuide } from "@/pages/settings/OfficialApiPersonal";
 
@@ -87,6 +88,7 @@ export function AccountsSettings() {
 
   return (
     <div style={{ display: "grid", gap: 18 }}>
+      <BrowserProfilesPanel accounts={query.data ?? []} />
       <OfficialApiSettings />
       <div className="panel" style={{ display: "grid", gap: 12, maxWidth: 640 }}>
         <strong>Добавить аккаунт</strong>

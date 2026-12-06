@@ -70,6 +70,10 @@ HTTP_TIMEOUT = httpx.Timeout(30.0, connect=15.0)
 TIME_FMT = "%Y-%m-%d %H:%M:%S"
 REASON_MAX = 300
 _DEAD_VALUES = {"", "deleted", '""'}
+# Бэкофф на accounts.youtube.com/RotateCookies при 429: не спамим каждые 10 мин (04.12 акк #7 ловил 429 подряд).
+YT_429_BASE_MINUTES = 60.0
+YT_429_MAX_MINUTES = 360.0
+_yt_backoff: dict[int, tuple[datetime, int]] = {}
 
 COLUMNS = (
     ("gsession_rotate", "INTEGER"),  # NULL — включено (YouTube по cookie), 0/1 — своё значение аккаунта
@@ -100,11 +104,70 @@ def ensure_schema(conn: Any) -> None:
 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc).replace(tzinfo=None)  # noqa: E731
 
 
-def _default_client(proxy_url: str) -> httpx.Client:
-    kwargs: dict[str, Any] = {"timeout": HTTP_TIMEOUT, "follow_redirects": False}
-    if proxy_url:
-        kwargs["proxy"] = proxy_url
-    return httpx.Client(**kwargs)
+class _CffiHeaders:
+    """Адаптер заголовков curl_cffi под интерфейс httpx.Headers (get + get_list('set-cookie'))."""
+
+    def __init__(self, raw_headers: Any) -> None:
+        self._headers = raw_headers
+
+    def get(self, name: str, default: str = "") -> str:
+        val = self._headers.get(name)
+        return default if val is None else str(val)
+
+    def get_list(self, name: str) -> list[str]:
+        if hasattr(self._headers, "get_list"):
+            return list(self._headers.get_list(name))
+        target = name.lower()
+        items = self._headers.multi_items() if hasattr(self._headers, "multi_items") else self._headers.items()
+        return [str(v) for k, v in items if str(k).lower() == target]
+
+
+class _CffiResponse:
+    def __init__(self, resp: Any) -> None:
+        self.status_code = int(resp.status_code)
+        self.headers = _CffiHeaders(resp.headers)
+
+
+class _CffiClient:
+    """curl_cffi с TLS-имперсонацией браузера под интерфейс httpx.Client (для RotateCookies без палевного OpenSSL TLS)."""
+
+    def __init__(self, proxy_url: str, impersonate: str = "chrome") -> None:
+        from curl_cffi import requests as cffi_requests
+
+        self._session = cffi_requests.Session(impersonate=impersonate)
+        self._proxy = proxy_url or None
+
+    def __enter__(self) -> "_CffiClient":
+        return self
+
+    def __exit__(self, *_exc: Any) -> None:
+        self._session.close()
+
+    def post(self, url: str, *, content: str, headers: dict[str, str]) -> _CffiResponse:
+        try:
+            resp = self._session.post(
+                url,
+                data=content,
+                headers=headers,
+                proxy=self._proxy,
+                allow_redirects=False,
+                timeout=30.0,
+            )
+        except Exception as exc:  # noqa: BLE001 - единый тип сетевых ошибок для вызывающего кода
+            raise httpx.TransportError(f"{type(exc).__name__}: {exc}") from exc
+        return _CffiResponse(resp)
+
+
+def _default_client(proxy_url: str) -> Any:
+    try:
+        import curl_cffi  # noqa: F401
+
+        return _CffiClient(proxy_url)
+    except ImportError:
+        kwargs: dict[str, Any] = {"timeout": HTTP_TIMEOUT, "follow_redirects": False}
+        if proxy_url:
+            kwargs["proxy"] = proxy_url
+        return httpx.Client(**kwargs)
 
 
 http_client: Callable[[str], httpx.Client] = _default_client
@@ -293,7 +356,17 @@ def _user_agent(store: Any, row: dict) -> str:
 
 
 def _post(http: httpx.Client, url: str, origin: str, cookie: str, user_agent: str) -> httpx.Response:
-    headers = {"Content-Type": "application/json", "Origin": origin, "Cookie": cookie, "Accept": "*/*"}
+    headers = {
+        "Content-Type": "application/json",
+        "Origin": origin,
+        "Referer": f"{origin}/",
+        "Cookie": cookie,
+        "Accept": "*/*",
+        "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
+        "Sec-Fetch-Site": "same-origin",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Dest": "empty",
+    }
     if user_agent:
         headers["User-Agent"] = user_agent
     return http.post(url, content=ROTATE_BODY, headers=headers)
@@ -331,7 +404,12 @@ def rotate_once(store: Any, account_id: int) -> dict:
 
 
 def _rotate_youtube(store: Any, account_id: int, http: httpx.Client, user_agent: str) -> list[str]:
-    """Тот же запрос для youtube.com (downtify PR #613). Не вышло — не беда: решает ответ google.com."""
+    """Тот же запрос для youtube.com (downtify PR #613). Не вышло — не беда: решает ответ google.com.
+    На 429 ставим паузу с ростом (60 → 120 → 240 → 360 мин), чтобы не долбить accounts.youtube.com каждые 10 мин."""
+    at = now()
+    paused = _yt_backoff.get(int(account_id))
+    if paused and at < paused[0]:
+        return []
     cookies = store.get_account_cookies(account_id)
     try:
         response = _post(http, ROTATE_URL_YOUTUBE, "https://accounts.youtube.com",
@@ -339,9 +417,16 @@ def _rotate_youtube(store: Any, account_id: int, http: httpx.Client, user_agent:
     except httpx.HTTPError as exc:
         log.info("google rotation: account=%s youtube.com skipped (%s)", account_id, type(exc).__name__)
         return []
+    if response.status_code == 429:
+        streak = (paused[1] if paused else 0) + 1
+        delay = min(YT_429_MAX_MINUTES, YT_429_BASE_MINUTES * (2 ** (streak - 1)))
+        _yt_backoff[int(account_id)] = (at + timedelta(minutes=delay), streak)
+        log.info("google rotation: account=%s youtube.com answered 429 (backoff %dm)", account_id, int(delay))
+        return []
     if response.status_code != 200:
         log.info("google rotation: account=%s youtube.com answered %s", account_id, response.status_code)
         return []
+    _yt_backoff.pop(int(account_id), None)
     return store.merge_account_cookies(account_id, parse_set_cookies(response.headers.get_list("set-cookie"),
                                                                      YOUTUBE_HOST), "youtube.com")
 

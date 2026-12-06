@@ -21,7 +21,23 @@ function proxyOption(raw) {
   const proxy = proxyOption(process.env.TIKTOK_SIGN_PROXY);
   const Signer = require(path.join(signatureDir, "index.js"));
   const signer = new Signer(url, userAgent);
+  signer.options = signer.options || {};
   if (proxy) signer.options.proxy = proxy;
+  // Снимаем флаг автоматизации и блокируем WebRTC мимо прокси, как в session-keepalive.cjs / browser-login.cjs.
+  const ignore = Array.isArray(signer.options.ignoreDefaultArgs) ? [...signer.options.ignoreDefaultArgs] : [];
+  if (!ignore.includes("--enable-automation")) ignore.push("--enable-automation");
+  signer.options.ignoreDefaultArgs = ignore;
+  const extraArgs = [
+    "--disable-blink-features=AutomationControlled",
+    "--disable-dev-shm-usage",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+  ];
+  const args = Array.isArray(signer.options.args) ? [...signer.options.args] : [];
+  for (const flag of extraArgs) {
+    if (!args.includes(flag)) args.push(flag);
+  }
+  signer.options.args = args;
   try {
     await signer.init();
     const sign = await signer.sign(url);

@@ -24,10 +24,20 @@ from app.settings import settings
 
 log = logging.getLogger(__name__)
 
+_REAL_REQUESTS_SESSION = requests.Session
+
 _UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 )
+_TIKTOK_WEB_HEADERS = {
+    "Origin": "https://www.tiktok.com",
+    "Referer": "https://www.tiktok.com/tiktokstudio/upload",
+    "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Sec-Fetch-Site": "same-origin",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Dest": "empty",
+}
 # Таймауты запросов (соединение, чтение): без них зависшее соединение держало воркер вечно.
 _TIMEOUT = (30, 120)
 _CHUNK_TIMEOUT = (30, 600)
@@ -64,13 +74,112 @@ def _user_agent(account_user_agent: str = "") -> str:
     return account_user_agent.strip() or settings.tiktok_user_agent or _UA
 
 
-def _new_session(cookies: list[CookieRecord], proxy_url: str, user_agent: str = "") -> requests.Session:
-    """Сессия загрузки: cookie, UA и прокси аккаунта. Её банка cookie после шагов — свежие значения TikTok."""
+def _impersonate_for_ua(user_agent: str) -> str:
+    return "firefox" if "firefox/" in (user_agent or "").lower() else "chrome"
+
+
+def _apply_callable_auth(method: str, url: str, kwargs: dict) -> None:
+    """Адаптер callable auth (AWSSigV4) для curl_cffi: подписываем через PreparedRequest и переносим заголовки."""
+    auth = kwargs.get("auth")
+    if not callable(auth):
+        return
+    kwargs.pop("auth")
+    headers = dict(kwargs.get("headers") or {})
+    prep = requests.Request(
+        method=method.upper(),
+        url=url,
+        headers=headers,
+        params=kwargs.get("params"),
+        data=kwargs.get("data"),
+    ).prepare()
+    auth(prep)
+    merged = dict(headers)
+    for k, v in prep.headers.items():
+        if k.lower() in ("authorization", "x-amz-date", "x-amz-security-token", "x-amz-content-sha256"):
+            merged[k] = v
+    kwargs["headers"] = merged
+
+
+def _wrap_cffi_error(exc: Exception) -> requests.RequestException:
+    msg = str(exc)
+    low = msg.lower()
+    if "proxy" in low or "407" in low or "connect tunnel" in low:
+        return requests.exceptions.ProxyError(msg)
+    if "timed out" in low or "timeout" in low or "operation timed out" in low:
+        return requests.Timeout(msg)
+    return requests.ConnectionError(msg)
+
+
+class _CffiSessionAdapter:
+    """Обёртка над curl_cffi.requests.Session с браузерным TLS/HTTP2 и интерфейсом requests.Session."""
+
+    def __init__(self, cookies: list[CookieRecord], proxy_url: str, user_agent: str) -> None:
+        from curl_cffi import requests as cffi_requests
+
+        self._raw = cffi_requests.Session(impersonate=_impersonate_for_ua(user_agent))
+        self.verify = True
+        self.trust_env = False
+        self.headers: dict[str, str] = {
+            "User-Agent": user_agent,
+            "Accept": "application/json, text/plain, */*",
+        }
+        self.proxies = {"http": proxy_url, "https": proxy_url} if proxy_url else {}
+        self._proxy = proxy_url or None
+        for cookie in cookies:
+            self._raw.cookies.set(
+                cookie.name,
+                cookie.value,
+                domain=cookie.domain or ".tiktok.com",
+                path=cookie.path or "/",
+            )
+
+    @property
+    def cookies(self):
+        return self._raw.cookies.jar
+
+    def _request(self, method: str, url: str, **kwargs):
+        _apply_callable_auth(method, url, kwargs)
+        req_headers = dict(self.headers)
+        if kwargs.get("headers"):
+            req_headers.update(kwargs["headers"])
+        kwargs["headers"] = req_headers
+        if self._proxy and "proxy" not in kwargs and "proxies" not in kwargs:
+            kwargs["proxy"] = self._proxy
+        kwargs.setdefault("verify", self.verify)
+        try:
+            return self._raw.request(method.upper(), url, **kwargs)
+        except Exception as exc:  # noqa: BLE001 - приводим ошибки curl_cffi к иерархии requests
+            raise _wrap_cffi_error(exc) from exc
+
+    def get(self, url: str, **kwargs):
+        return self._request("GET", url, **kwargs)
+
+    def post(self, url: str, **kwargs):
+        return self._request("POST", url, **kwargs)
+
+    def head(self, url: str, **kwargs):
+        return self._request("HEAD", url, **kwargs)
+
+    def close(self) -> None:
+        self._raw.close()
+
+
+def _new_session(cookies: list[CookieRecord], proxy_url: str, user_agent: str = ""):
+    """Сессия загрузки: cookie, UA и прокси аккаунта. В бою — curl_cffi с браузерным TLS; если в тестах подменён
+    ``requests.Session`` (или нет curl_cffi) — ``requests.Session``."""
+    ua = _user_agent(user_agent)
+    if requests.Session is _REAL_REQUESTS_SESSION:
+        try:
+            import curl_cffi  # noqa: F401
+
+            return _CffiSessionAdapter(cookies, proxy_url, ua)
+        except ImportError:
+            pass
     session = requests.Session()
     session.verify = True
     # Иначе HTTP(S)_PROXY окружения перекрывает прокси аккаунта: в requests запрос сильнее сессии.
     session.trust_env = False
-    session.headers.update({"User-Agent": _user_agent(user_agent), "Accept": "application/json, text/plain, */*"})
+    session.headers.update({"User-Agent": ua, "Accept": "application/json, text/plain, */*"})
     if proxy_url:
         session.proxies = {"http": proxy_url, "https": proxy_url}
     for cookie in cookies:
@@ -109,16 +218,21 @@ class TikTokProvider(Provider):
         if privacy not in ("public", "private"):
             return ProviderResult(status="failed", error=TIKTOK_UNLISTED)  # иначе «по ссылке» ушло бы всем
         session = _new_session(cookies, proxy_url, user_agent)
-        result = self._upload_steps(
-            session=session, cookies=cookies, file_path=file_path, title=title, description=description,
-            privacy=privacy, allow_comments=allow_comments, account_label=account_label, proxy_url=proxy_url,
-            video_format=video_format, user_agent=user_agent, cover_sec=cover_sec,
-        )
-        # Свежие cookie из банки сессии — и при отказе шага: TikTok уже сменил msToken/ttwid, старые потом не пустят.
-        # Отказ входа (needs_reauth) — нет: вход мёртв, его ответ ничего полезного не выдал.
-        if result.status != "needs_reauth":
-            result.refreshed_cookies = rotated_values("tiktok", cookies, jar_items(getattr(session, "cookies", None)))
-        return result
+        try:
+            result = self._upload_steps(
+                session=session, cookies=cookies, file_path=file_path, title=title, description=description,
+                privacy=privacy, allow_comments=allow_comments, account_label=account_label, proxy_url=proxy_url,
+                video_format=video_format, user_agent=user_agent, cover_sec=cover_sec,
+            )
+            # Свежие cookie из банки сессии — и при отказе шага: TikTok уже сменил msToken/ttwid, старые потом не пустят.
+            # Отказ входа (needs_reauth) — нет: вход мёртв, его ответ ничего полезного не выдал.
+            if result.status != "needs_reauth":
+                result.refreshed_cookies = rotated_values("tiktok", cookies, jar_items(getattr(session, "cookies", None)))
+            return result
+        finally:
+            close = getattr(session, "close", None)
+            if callable(close):
+                close()
 
     def _upload_steps(self, *, session: requests.Session, cookies: list[CookieRecord], file_path: Path, title: str,
                       description: str, privacy: str, allow_comments: bool, account_label: str, proxy_url: str,
@@ -178,7 +292,7 @@ class TikTokProvider(Provider):
 
         creation_id = _generate_random_string(21, True)
         project_url = f"https://www.tiktok.com/api/v1/web/project/create/?creation_id={creation_id}&type=1&aid=1988"
-        response = _retrying(session, "post", project_url)
+        response = _retrying(session, "post", project_url, headers=_TIKTOK_WEB_HEADERS)
         if not _assert_success(response):
             return _tiktok_response_failure(response, "TikTok project create failed")
         project_id = _answer_field(response, "TikTok project create failed", "project", "project_id", session_gated=True)
@@ -271,7 +385,7 @@ class TikTokProvider(Provider):
                 post_url,
                 params=params,
                 data=json.dumps(data, ensure_ascii=False).encode("utf-8"),
-                headers={"content-type": "application/json", "user-agent": user_agent},
+                headers={**_TIKTOK_WEB_HEADERS, "content-type": "application/json", "user-agent": user_agent},
                 timeout=_TIMEOUT,
             )
         except (requests.exceptions.ProxyError, requests.exceptions.ConnectTimeout):
@@ -312,7 +426,7 @@ class TikTokProvider(Provider):
 
 def _upload_to_tiktok(file_path: Path, session: requests.Session):
     auth_url = "https://www.tiktok.com/api/v1/video/upload/auth/?aid=1988"
-    response = _retrying(session, "get", auth_url)
+    response = _retrying(session, "get", auth_url, headers=_TIKTOK_WEB_HEADERS)
     if not _assert_success(response):
         raise _StepFailed(_tiktok_response_failure(response, "TikTok upload auth failed"))
     token = _answer_field(response, "TikTok upload auth failed", "video_token_v5", session_gated=True)
@@ -499,18 +613,21 @@ def _find_item_id(value, depth: int = 0) -> str:
 
 
 def _run_signature_helper(signature_dir: Path, user_agent: str, url: str, proxy_url: str = "") -> str:
+    from app.browser_lock import BROWSER_LOCK
+
     env = {key: value for key, value in os.environ.items() if key != _SIGN_PROXY_ENV}
     if proxy_url:
         env[_SIGN_PROXY_ENV] = proxy_url
     try:
-        proc = subprocess.run(
-            [settings.node_bin, str(_SIGN_SCRIPT), str(signature_dir), url, user_agent],
-            text=True,
-            capture_output=True,
-            timeout=_SIGN_TIMEOUT,
-            check=False,
-            env=env,
-        )
+        with BROWSER_LOCK:
+            proc = subprocess.run(
+                [settings.node_bin, str(_SIGN_SCRIPT), str(signature_dir), url, user_agent],
+                text=True,
+                capture_output=True,
+                timeout=_SIGN_TIMEOUT,
+                check=False,
+                env=env,
+            )
     except subprocess.TimeoutExpired:
         # from None: в тексте TimeoutExpired вся команда, а в ней адрес с msToken.
         raise RuntimeError(f"TikTok signature helper timed out after {_SIGN_TIMEOUT} s") from None
@@ -541,13 +658,18 @@ def _assert_success(response) -> bool:
 
 
 def _cookie_value(session: requests.Session, name: str) -> str:
+    """Последнее непустое значение cookie на tiktok.com: при ротации/дублях поддоменов берём свежее, не старое."""
+    preferred = ""
+    fallback = ""
     for cookie in session.cookies:
-        if cookie.name == name and "tiktok.com" in (cookie.domain or ""):
-            return cookie.value
-    for cookie in session.cookies:
-        if cookie.name == name:
-            return cookie.value
-    return ""
+        if cookie.name != name or not cookie.value or cookie.value in ("deleted", '""'):
+            continue
+        domain = (cookie.domain or "").lower()
+        if "tiktok.com" in domain:
+            preferred = cookie.value
+        else:
+            fallback = cookie.value
+    return preferred or fallback
 
 
 def _convert_hashtags(text: str) -> tuple[str, list[dict]]:

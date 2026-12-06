@@ -117,7 +117,20 @@ const firstLine = (err) => String((err && err.message) || err).split("\n")[0].sl
         ignoreDefaultArgs: ["--enable-automation"],
         args: [...args, "--disable-dev-shm-usage", "--mute-audio", "--disable-gpu", "--no-first-run"],
       });
-      if (profile.reseed) await context.clearCookies();
+      if (profile.reseed) {
+        await context.clearCookies();
+      } else if (cookies.length) {
+        const incoming = new Map();
+        for (const c of cookies) {
+          if (!incoming.has(c.name)) incoming.set(c.name, new Set());
+          incoming.get(c.name).add(String(c.domain || "").toLowerCase());
+        }
+        const stale = (await context.cookies())
+          .filter((c) => /(^|\.)tiktok\.com$/i.test(String(c.domain || "").replace(/^\./, ""))
+            && incoming.has(c.name) && !incoming.get(c.name).has(String(c.domain || "").toLowerCase()))
+          .map((c) => ({ name: c.name, value: "", domain: c.domain, path: c.path || "/", secure: Boolean(c.secure), httpOnly: Boolean(c.httpOnly), expires: 1 }));
+        if (stale.length) await context.addCookies(stale);
+      }
     } else {
       browser = await chromium.launch({
         proxy: proxyOption(process.env.TT_STUDIO_PROXY),

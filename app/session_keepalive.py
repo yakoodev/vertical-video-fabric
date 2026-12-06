@@ -102,7 +102,23 @@ _SECRET_ENV = ("KA_COOKIES", "KA_PROXY", "KA_UA")
 _PROFILE_LOCKS = ("SingletonLock", "SingletonSocket", "SingletonCookie")
 
 _visit_lock = threading.Lock()
+_account_locks_guard = threading.Lock()
+_account_locks: dict[int, threading.RLock] = {}
 _status: dict[str, Any] = {"running": None, "last": None}
+
+
+@contextmanager
+def account_slot(account_id: int) -> Iterator[None]:
+    """Замок на один аккаунт (реентерабельный): загрузка, заход браузера и TikTok Studio не работают
+    с одним sessionid параллельно и не перетирают друг другу msToken/ttwid."""
+    key = int(account_id)
+    with _account_locks_guard:
+        lock = _account_locks.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _account_locks[key] = lock
+    with lock:
+        yield
 
 # Часы (тесты подменяют): наивное UTC, как CURRENT_TIMESTAMP в SQLite.
 now: Callable[[], datetime] = lambda: datetime.utcnow()  # noqa: E731
@@ -465,6 +481,14 @@ def visit(store: Any, account_id: int, *, why: str = "schedule", quick: bool = F
           list_channels: bool = False) -> dict:
     """Зайти аккаунтом (TikTok — браузером, YouTube — youtubei.js), сохранить свежие cookie, записать состояние
     входа. Один заход за раз."""
+    with account_slot(int(account_id)):
+        return _visit_locked(store, account_id, why=why, quick=quick, runner=runner, rng=rng,
+                             list_channels=list_channels)
+
+
+def _visit_locked(store: Any, account_id: int, *, why: str = "schedule", quick: bool = False,
+                  runner: Callable[..., Any] | None = None, rng: random.Random | None = None,
+                  list_channels: bool = False) -> dict:
     from app.browser_lock import browser_slot
 
     rng = rng or random.Random()
