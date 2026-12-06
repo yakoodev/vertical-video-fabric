@@ -218,6 +218,15 @@ function writeCachedPrefs(prefs: WorkspacePrefs): void {
   }
 }
 
+function updateFavicon(uiV2: boolean, accentHex: string): void {
+  const link = document.getElementById("vvf-favicon") as HTMLLinkElement | null;
+  if (!link) return;
+  const svg = uiV2
+    ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="7" fill="#F5F5F5"/><path d="M10 8h12v3.6h-8v3.2h6.4v3.4H14V24h-4V8z" fill="#0A0A0A"/><circle cx="25" cy="25" r="5.2" fill="${accentHex}" stroke="#0F0F0F" stroke-width="2"/></svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#0F0C17"/><path d="M4 7c0-2 1.6-3.5 3.5-3.5H21l-3 5H9L4 13z" fill="#a78bfa"/><path d="M4 16c0-2 1.6-3.5 3.5-3.5H17l-3 4.5H9l-5 4z" fill="#8b5cf6"/></svg>`;
+  link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 function syncDocumentTheme(uiV2: boolean, accent: AccentKey): void {
   const root = document.documentElement;
   if (uiV2) {
@@ -227,12 +236,14 @@ function syncDocumentTheme(uiV2: boolean, accent: AccentKey): void {
     root.style.setProperty("--ac", def.ac);
     root.style.setProperty("--ac-2", def.ac2);
     root.style.setProperty("--ac-ink", def.ink);
+    updateFavicon(true, def.ac);
   } else {
     delete root.dataset.ui;
     delete root.dataset.accent;
     root.style.removeProperty("--ac");
     root.style.removeProperty("--ac-2");
     root.style.removeProperty("--ac-ink");
+    updateFavicon(false, "#8b5cf6");
   }
 }
 
