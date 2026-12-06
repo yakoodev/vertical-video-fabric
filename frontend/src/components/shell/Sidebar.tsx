@@ -455,7 +455,7 @@ export function Sidebar({
               {disabledExtraCount ? ` · ${disabledExtraCount} выкл` : ""})
             </span>
           </button>
-          {moreOpen ? <div className="side-more-group">{extraItems.map(renderExtraLink)}</div> : null}
+          <div className={`side-more-group${moreOpen ? "" : " is-closed"}`}>{extraItems.map(renderExtraLink)}</div>
         </>
       ) : null}
 

@@ -2535,3 +2535,48 @@ a.err-note-act:hover { color: var(--text); }
     padding-right: 6px;
   }
 }
+
+/* ==========================================================================
+   FABRIC 2.0 — Фиксы по результатам QA-аудита (мобилка Ещё, инспектор Ленты, гид)
+   ========================================================================== */
+:root[data-ui="v2"] .side-more-group.is-closed {
+  display: none;
+}
+
+.feed-v2-split.has-insp .feed-v2-row-main {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.feed-v2-split.has-insp .feed-v2-time {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  /* На планшете (64px) и мобилке разделы из «Ещё» (Публикации, Файлы, Авто, Помощь) всегда доступны. */
+  :root[data-ui="v2"] .side-more-group,
+  :root[data-ui="v2"] .side-more-group.is-closed {
+    display: contents;
+  }
+}
+
+@media (max-width: 760px) {
+  .home-guide-head {
+    gap: 8px;
+  }
+  .home-guide-title {
+    flex: 1 1 auto;
+  }
+  .home-guide-hide {
+    order: 2;
+  }
+  .home-guide-goals {
+    order: 3;
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+  .home-guide-goal {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 5px 6px;
+  }
+}

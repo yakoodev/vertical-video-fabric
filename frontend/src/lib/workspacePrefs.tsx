@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getUiPrefs, saveUiPrefs, setUiFlag, type UiPrefsState } from "@/api/uiPrefs";
 
@@ -245,6 +245,7 @@ export function WorkspacePrefsProvider({ children }: { children: ReactNode }) {
     }
   });
   const [prefs, setPrefs] = useState<WorkspacePrefs>(readCachedPrefs);
+  const saveSeqRef = useRef(0);
 
   const query = useQuery({
     queryKey: uiPrefsKeys.all,
@@ -274,9 +275,12 @@ export function WorkspacePrefsProvider({ children }: { children: ReactNode }) {
   }, [uiV2, prefs.accent]);
 
   const saveMut = useMutation({
-    mutationFn: (next: WorkspacePrefs) => saveUiPrefs(next as unknown as Record<string, unknown>),
-    onSuccess: (res: UiPrefsState) => {
-      qc.setQueryData(uiPrefsKeys.all, res);
+    mutationFn: ({ next, seq }: { next: WorkspacePrefs; seq: number }) =>
+      saveUiPrefs(next as unknown as Record<string, unknown>).then((res) => ({ res, seq })),
+    onSuccess: ({ res, seq }) => {
+      if (seq === saveSeqRef.current) {
+        qc.setQueryData(uiPrefsKeys.all, res);
+      }
     },
   });
 
@@ -292,7 +296,8 @@ export function WorkspacePrefsProvider({ children }: { children: ReactNode }) {
       setPrefs((prev) => {
         const next = typeof patch === "function" ? patch(prev) : { ...prev, ...patch };
         writeCachedPrefs(next);
-        saveMut.mutate(next);
+        const seq = ++saveSeqRef.current;
+        saveMut.mutate({ next, seq });
         return next;
       });
     },

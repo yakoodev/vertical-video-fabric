@@ -38,10 +38,11 @@ export function EditorInspector({ session }: { session: DraftsEditorSession }) {
     return inspTabs.filter((t) => BASIC_TABS.has(t.key) || (isCanvas && t.key === "layers") || t.key === inspActive);
   }, [isBasic, inspTabs, isCanvas, inspActive]);
 
-  const hiddenTabs = useMemo(
-    () => (isBasic ? inspTabs.filter((t) => !shownTabs.some((s) => s.key === t.key)) : []),
-    [isBasic, inspTabs, shownTabs],
-  );
+  const hiddenTabs = useMemo(() => {
+    if (!isBasic) return [];
+    const activeTabSet = new Set(activeProItems.map((i) => i.tab));
+    return inspTabs.filter((t) => !shownTabs.some((s) => s.key === t.key) && !activeTabSet.has(t.key));
+  }, [isBasic, inspTabs, shownTabs, activeProItems]);
 
   const footTools = (
     <div className="ed-foot-tools">
@@ -98,10 +99,7 @@ export function EditorInspector({ session }: { session: DraftsEditorSession }) {
                     key={item.key}
                     type="button"
                     className="ed-adv-chip is-active"
-                    onClick={() => {
-                      updatePrefs({ editorMode: "pro" });
-                      pickInspTab(item.tab);
-                    }}
+                    onClick={() => pickInspTab(item.tab)}
                   >
                     {item.label}
                   </button>
