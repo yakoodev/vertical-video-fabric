@@ -117,20 +117,22 @@ function ProjectTabsV2({
 
   return (
     <div className="ptabs-v2-wrap" ref={wrapRef}>
-      <nav className="ptabs ptabs-v2" aria-label="Вкладки проекта">
-        {pinned.map((t) => (
-          <Link
-            key={t.key}
-            to={t.to}
-            replace
-            data-tab={t.key}
-            className={t.key === active ? "on" : ""}
-            aria-current={t.key === active ? "page" : undefined}
-          >
-            {t.label}
-            {t.count != null ? <span className="ptabs-n">{t.count}</span> : null}
-          </Link>
-        ))}
+      <div className="ptabs-v2-bar">
+        <nav className="ptabs ptabs-v2" aria-label="Вкладки проекта">
+          {pinned.map((t) => (
+            <Link
+              key={t.key}
+              to={t.to}
+              replace
+              data-tab={t.key}
+              className={t.key === active ? "on" : ""}
+              aria-current={t.key === active ? "page" : undefined}
+            >
+              {t.label}
+              {t.count != null ? <span className="ptabs-n">{t.count}</span> : null}
+            </Link>
+          ))}
+        </nav>
         {overflow.length > 0 ? (
           <button
             type="button"
@@ -146,7 +148,7 @@ function ProjectTabsV2({
             <Icon name="down" size={14} />
           </button>
         ) : null}
-      </nav>
+      </div>
       {moreOpen && overflow.length > 0 ? (
         <div className="ptabs-more-pop" role="menu" onClick={(e) => e.stopPropagation()}>
           <div className="ptabs-more-head">

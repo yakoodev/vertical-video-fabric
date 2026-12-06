@@ -3088,3 +3088,114 @@ a.err-note-act:hover { color: var(--text); }
     flex: 1 1 auto;
   }
 }
+
+
+/* FABRIC 2.0 — Round 2 Polish (Modal Sticky Footer, Select Center, Mobile Fixes) */
+:root[data-ui="v2"] {
+  color-scheme: dark;
+}
+:root[data-ui="v2"] select.input {
+  line-height: 1.3;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+}
+:root[data-ui="v2"] .tool-chat {
+  max-width: 175px;
+}
+:root[data-ui="v2"] .tool-chat span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-ui="v2"] .view-modal {
+  padding-bottom: 0;
+}
+:root[data-ui="v2"] .view-foot {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 12px 0 16px;
+  margin-top: 4px;
+  z-index: 2;
+}
+:root[data-ui="v2"] .nv-form {
+  scroll-margin-top: 84px;
+}
+
+/* Fix ClipPage "Собрать с правками" never overlapping "Текущий монтаж" */
+.cver.now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cver.now .cver-b {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.cver.now > .btn {
+  flex: none;
+  margin-left: auto;
+}
+
+/* Project tabs v2: "Ещё (N)" sits cleanly outside scrollable <nav> — never overlaps tabs */
+.ptabs-v2-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.ptabs-v2-bar > .ptabs.ptabs-v2 {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+  margin-bottom: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ptabs-v2-bar > .ptabs.ptabs-v2::-webkit-scrollbar {
+  display: none;
+}
+.ptabs-v2-bar > .ptabs-more-btn {
+  position: static !important;
+  flex: none;
+  box-shadow: none !important;
+  align-self: center;
+}
+
+/* ClipTile title never overflows into checkbox/menu */
+.ctile-text {
+  min-width: 0;
+  overflow: hidden;
+}
+.ctile-name {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 760px) {
+  :root[data-ui="v2"] .home-actions {
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+  }
+  :root[data-ui="v2"] .home-projects {
+    scrollbar-width: none;
+  }
+  :root[data-ui="v2"] .home-projects::-webkit-scrollbar {
+    display: none;
+  }
+  :root[data-ui="v2"] .cpage-acts .btn,
+  :root[data-ui="v2"] .cpage-nav-btn {
+    min-height: 40px !important;
+    min-width: 40px;
+    align-items: center;
+  }
+  :root[data-ui="v2"] .settings-ui-fold > summary.settings-ui-fold-sum {
+    min-height: 36px;
+    align-items: center;
+  }
+}

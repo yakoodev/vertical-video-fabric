@@ -107,6 +107,7 @@ export function NewVideoPage() {
     if (current) setGroup(current.group);
   }, [current?.key]);
   const formRef = useRef<HTMLDivElement>(null);
+  const userPickedRef = useRef(false);
 
   const visibleCards = useMemo(() => {
     if (!uiV2 || prefs.menuMode === "all" || cards.length <= 4) return cards;
@@ -129,12 +130,15 @@ export function NewVideoPage() {
     return picked;
   }, [uiV2, prefs.menuMode, prefs.pinnedVideoTypes, cards, current]);
 
-  // На телефоне форма выше карточек: выбрали тип — показываем её.
   useEffect(() => {
-    if (asked) formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (userPickedRef.current && asked) {
+      userPickedRef.current = false;
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
   }, [asked]);
 
-  const pick = (key: TypeKey) =>
+  const pick = (key: TypeKey) => {
+    userPickedRef.current = true;
     setSearch(
       (prev) => {
         const next = new URLSearchParams(prev);
@@ -143,6 +147,7 @@ export function NewVideoPage() {
       },
       { replace: true },
     );
+  };
   const opened = (to: string) => navigate(to);
   const needsProject = Boolean(current?.project && !projectId);
 

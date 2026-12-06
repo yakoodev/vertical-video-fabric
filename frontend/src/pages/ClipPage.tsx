@@ -361,7 +361,14 @@ function VersionsCard({
                 </span>
               </button>
               {isNewest ? null : version.can_rollback ? (
-                <button type="button" className="btn sm cver-rb" onClick={() => setTarget(version)}>Откатить</button>
+                <button
+                  type="button"
+                  className="btn sm cver-rb"
+                  title={version === newest ? "Отменить несохранённые правки монтажа и вернуться к этой готовой версии" : "Откатить монтаж к этой версии"}
+                  onClick={() => setTarget(version)}
+                >
+                  {version === newest ? "Сбросить правки" : "Откатить"}
+                </button>
               ) : version.why_not ? (
                 <span className="cver-no" title={version.why_not}>снимка нет</span>
               ) : null}
@@ -825,7 +832,7 @@ export function ClipPage() {
   const uploaded = Boolean(view.uploaded);
   const fileGone = !view.canvas && !uploaded && !view.source.has_file;
   const canRender = !uploaded && !fileGone && view.status !== "rendering" && !rendering;
-  const start = view.start_sec && !view.canvas ? `, ${formatDuration(view.start_sec)}` : "";
+  const start = view.start_sec && !view.canvas ? `, с ${formatDuration(view.start_sec)}` : "";
   const parent = view.canvas ? view.project?.name ?? "холст" : view.source.name;
   const release = view.release;
   const wide = view.format === "16:9";
@@ -886,11 +893,6 @@ export function ClipPage() {
           )}
         </div>
       </div>
-      {uploaded ? (
-        <p className="cpage-note" role="note">
-          Это готовый файл, сервис его не менял. Его можно смотреть, скачать, подписать и опубликовать. Монтажа у него нет, поэтому нарезать заново и пересобрать здесь нельзя: новую версию загрузите файлом.
-        </p>
-      ) : null}
       {fileGone ? <MissingSourceNotice source={{ id: view.source.id, original_url: view.source.original_url }} /> : null}
       {on("stream_questions") ? <ClipQuestions clipPlanId={view.id} /> : null}
       <div className="cpage-grid">
@@ -909,6 +911,11 @@ export function ClipPage() {
               </div>
             )}
           </div>
+          {uploaded ? (
+            <p className="cpage-note" role="note" style={{ marginTop: 8 }}>
+              Готовый загруженный файл: можно смотреть, скачать, подписать и опубликовать.
+            </p>
+          ) : null}
           <div className="cstage-bar">
             <span className="cstage-info">
               {selected ? (

@@ -215,8 +215,8 @@ function TopList({ title, items, empty }: { title: string; items: StatsItem[]; e
         {items.map((i) => (
           <li key={i.key} className="series-li-main">
             <span>{i.title || i.key}</span>
-            <span className="mono">{formatCount(i.views)}</span>
-            <span className="muted">{i.views_per_day != null ? `${formatCount(Math.round(i.views_per_day))}/день` : ""}</span>
+            <span className="mono">{formatCount(i.views)} просм.</span>
+            {i.views_per_day != null ? <span className="muted">· {formatCount(Math.round(i.views_per_day))}/день</span> : null}
             {i.tags.map((t) => (
               <span key={t} className="chip">
                 #{t}

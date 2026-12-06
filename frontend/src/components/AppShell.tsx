@@ -127,7 +127,7 @@ function AppShellInner() {
 
   const showStepReturn = uiV2 && Boolean(prefs.stepReturn) && location.pathname !== "/";
   const hasProjectTrail =
-    where.head === "p" || where.head === "v" || Boolean(where.clipId) || Boolean(where.releaseKey);
+    where.head === "p" || where.head === "v" || Boolean(where.releaseKey);
 
   return (
     <div className="shell">

@@ -120,7 +120,7 @@ export function AccountsSettings() {
           </Link>
         </div>
       </div>
-      <div className="card-grid">
+      <div className="card-grid" style={{ alignItems: "start" }}>
         {query.data.map((acc) => {
           const broken = isLoginBroken(acc);
           const apiReady = acc.oauth_connected && (acc.publish_method === "api" || acc.publish_method === "inbox");
@@ -484,7 +484,7 @@ function AccountProxyForm({ account }: { account: Account }) {
       </button>
       {account.proxy_configured ? (
         <button className="btn ghost sm" disabled={save.isPending} onClick={() => save.mutate("")}>
-          Убрать
+          Убрать прокси
         </button>
       ) : null}
     </div>
@@ -547,34 +547,34 @@ function AccountQuickActions({
   return (
     <div style={{ display: "grid", gap: 8 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {!hasHealthPanel ? (
+          <button
+            type="button"
+            className={`btn sm${broken ? " primary" : ""}`}
+            disabled={browserBusy}
+            onClick={onBrowserLogin}
+            title="Открыть окно браузера сервиса и войти заново (рекомендуем)"
+          >
+            Войти в браузере
+          </button>
+        ) : null}
         <button
           type="button"
-          className={`btn sm${broken ? " primary" : ""}`}
+          className={`btn sm${hasHealthPanel && broken ? " primary" : ""}`}
           onClick={() => setUpdatingCookies((v) => !v)}
         >
           {updatingCookies ? "Скрыть поле cookies" : "Обновить куки"}
         </button>
         {!hasHealthPanel ? (
-          <>
-            <button
-              type="button"
-              className="btn sm"
-              disabled={browserBusy}
-              onClick={onBrowserLogin}
-              title="Открыть окно браузера сервиса и войти заново"
-            >
-              Войти в браузере
-            </button>
-            <button
-              type="button"
-              className="btn ghost sm"
-              disabled={checkProxy.isPending}
-              onClick={() => checkProxy.mutate()}
-              title="Проверить IP выхода и доступность прокси этого аккаунта"
-            >
-              {checkProxy.isPending ? "Проверяю…" : "Проверить прокси"}
-            </button>
-          </>
+          <button
+            type="button"
+            className="btn ghost sm"
+            disabled={checkProxy.isPending}
+            onClick={() => checkProxy.mutate()}
+            title="Проверить IP выхода и доступность прокси этого аккаунта"
+          >
+            {checkProxy.isPending ? "Проверяю…" : "Проверить прокси"}
+          </button>
         ) : null}
       </div>
       {proxyCheckResult ? (

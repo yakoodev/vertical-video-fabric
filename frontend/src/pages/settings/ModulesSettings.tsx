@@ -287,8 +287,11 @@ export function ModulesSettings() {
 
 function humanizeModuleDesc(desc: string): string {
   return desc
-    .replace(/\s*\((?:OpenCV|YuNet|YOLOX|BiRefNet|LaMa|yt-dlp|aria2c|demucs|DEMUCS_CMD|FFmpeg|Playwright|MCP|Claude Code)[^)]*\)/gi, "")
-    .replace(/\b(?:STORIES_EPISODE_CAP_RUB|DEMUCS_CMD|build_app_promo|MODULES_DISABLED|MODULES_ENABLED)\b/g, "настройки сервера")
+    .replace(/\s*\([^)]*(?:OpenCV|YuNet|YOLOX|BiRefNet|LaMa|yt-dlp|aria2c|demucs|FFmpeg|Playwright|MCP|Claude Code|docs\/|_[a-z]|[A-Z]{3,}_)[^)]*\)/gi, "")
+    .replace(/\b[A-Z][A-Z0-9_]{3,}\b/g, "настройки сервера")
+    .replace(/\b[a-z]+(?:_[a-z0-9]+)+\b/g, "")
+    .replace(/docs\/[\w.-]+/g, "документации")
+    .replace(/\s+([.,;:])/g, "$1")
     .replace(/\s{2,}/g, " ")
     .trim();
 }

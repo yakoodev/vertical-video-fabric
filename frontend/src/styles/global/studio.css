@@ -329,3 +329,28 @@
 :root[data-ui="v2"] .ed-phone-screen[data-fmt]:not([data-fmt="9:16"]) {
   width: min(100%, calc(clamp(320px, calc(100vh - 440px), 540px) * var(--fmt-k)));
 }
+
+
+/* FABRIC 2.0 — Round 2 Tight Editor Fit at 1440x900 */
+:root[data-ui="v2"] .ed {
+  gap: 8px;
+}
+:root[data-ui="v2"] .ed-viewbar {
+  margin-bottom: 6px;
+}
+:root[data-ui="v2"] .ed-phone {
+  padding: 6px;
+}
+:root[data-ui="v2"] .ed-phone-screen {
+  height: clamp(260px, calc(100vh - 515px), 450px);
+}
+:root[data-ui="v2"] .ed-phone-screen[data-fmt]:not([data-fmt="9:16"]) {
+  width: min(100%, calc(clamp(260px, calc(100vh - 515px), 450px) * var(--fmt-k)));
+}
+:root[data-ui="v2"] .ed-transport {
+  padding: 6px 10px;
+  gap: 6px;
+}
+:root[data-ui="v2"] .ed-tl-head {
+  margin-bottom: 4px;
+}

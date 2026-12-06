@@ -341,6 +341,7 @@ export function Sidebar({
   );
 
   return (
+    <>
     <aside className="side" ref={ref}>
       <Link to="/" className="side-brand" title="На главную" aria-label="FABRIC — на главную">
         <BrandMark size={24} />
@@ -436,7 +437,7 @@ export function Sidebar({
         >
           <Icon name="users" size={17} />
           <span className="side-t side-t-long">{pubsLabel}</span>
-          <span className="side-t side-t-short">{on("publishing") ? "Аккаунты" : "Готовое"}</span>
+          <span className="side-t side-t-short">{on("publishing") ? "Публикации" : "Готовое"}</span>
         </NavLink>
       ) : null}
 
@@ -527,6 +528,7 @@ export function Sidebar({
         </form>
       </div>
 
+    </aside>
       {projectSheet}
       {mobileMenuOpen ? (
         <>
@@ -546,7 +548,7 @@ export function Sidebar({
               </NavLink>
               <NavLink to="/pubs?tab=accounts" className={`side-sheet-item${isOn("pubs") ? " on" : ""}`} onClick={() => setMobileMenuOpen(false)}>
                 <Icon name="users" />
-                <span className="side-t">Публикации и аккаунты</span>
+                <span className="side-t">Аккаунты YouTube / TikTok и прокси</span>
               </NavLink>
               <NavLink to="/settings" className={`side-sheet-item${isSettingsPage ? " on" : ""}`} onClick={() => setMobileMenuOpen(false)}>
                 <Icon name="settings" />
@@ -592,6 +594,6 @@ export function Sidebar({
           </div>
         </>
       ) : null}
-    </aside>
+    </>
   );
 }

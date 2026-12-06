@@ -110,12 +110,10 @@ function QuickActions() {
           <Icon name="plus" size={16} />
           Создать с нуля
         </Link>
-        {on("series") ? (
-          <button type="button" className="home-act" onClick={openNewProject}>
-            <Icon name="folder" size={16} />
-            Новый проект
-          </button>
-        ) : null}
+        <Link to="/feed" className="home-act">
+          <Icon name="feed" size={16} />
+          Лента
+        </Link>
         {prefs.guideDismissed ? (
           <button type="button" className="home-act" onClick={() => updatePrefs({ guideDismissed: false })}>
             <Icon name="check" size={15} />
@@ -867,6 +865,11 @@ export function HomePage() {
       <header className="home-hero">
         <div>
           <h1>{greeting(now)}</h1>
+          {uiV2 ? (
+            <p className="muted" style={{ margin: "2px 0 4px", fontSize: 13.5 }}>
+              Нарезка стримов и создание вертикальных роликов 9:16
+            </p>
+          ) : null}
           <p className="home-date">
             {date.charAt(0).toUpperCase() + date.slice(1)}
             {waiting

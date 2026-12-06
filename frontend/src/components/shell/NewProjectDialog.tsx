@@ -49,7 +49,7 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
           />
         </label>
         <label className="field" style={{ marginTop: 10 }}>
-          <span>Вид</span>
+          <span>Тип проекта</span>
           <select className="input" value={kind} onChange={(e) => setKind(e.target.value as ProjectKind)}>
             {PROJECT_KINDS.map((k) => (
               <option key={k.value} value={k.value}>
