@@ -5,7 +5,7 @@ import { getUiPrefs, saveUiPrefs, setUiFlag, type UiPrefsState } from "@/api/uiP
 export type MenuMode = "main" | "all";
 export type EditorMode = "basic" | "pro";
 export type WorkspacePresetId = "streamer" | "creator" | "studio3d" | "all" | "custom";
-export type AccentKey = "orange" | "violet" | "emerald" | "blue" | "mono";
+export type AccentKey = "orange" | "emerald" | "blue" | "red" | "mono" | "violet" | (string & {});
 
 export interface StepReturn {
   label: string;
@@ -37,12 +37,31 @@ export interface AccentDef {
 }
 
 export const ACCENT_PRESETS: readonly AccentDef[] = [
-  { key: "violet", label: "Фиолетовый", ac: "#9366FF", ac2: "#B494FF", ink: "#FFFFFF" },
   { key: "orange", label: "Оранжевый", ac: "#FF6A1A", ac2: "#FF8C4A", ink: "#080808" },
   { key: "emerald", label: "Изумрудный", ac: "#10B981", ac2: "#34D399", ink: "#06120D" },
   { key: "blue", label: "Синий", ac: "#3B82F6", ac2: "#60A5FA", ink: "#FFFFFF" },
+  { key: "red", label: "Красный", ac: "#EF4444", ac2: "#F87171", ink: "#FFFFFF" },
   { key: "mono", label: "Строгий ЧБ", ac: "#F5F5F5", ac2: "#D4D4D4", ink: "#0A0A0A" },
+  { key: "violet", label: "Фиолетовый", ac: "#9366FF", ac2: "#B494FF", ink: "#FFFFFF" },
 ] as const;
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+export function resolveAccent(accent: string): { ac: string; ac2: string; ink: string } {
+  const preset = ACCENT_PRESETS.find((a) => a.key === accent);
+  if (preset) return { ac: preset.ac, ac2: preset.ac2, ink: preset.ink };
+  if (HEX_COLOR_RE.test(accent)) {
+    const r = parseInt(accent.slice(1, 3), 16);
+    const g = parseInt(accent.slice(3, 5), 16);
+    const b = parseInt(accent.slice(5, 7), 16);
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const ink = lum > 150 ? "#080808" : "#FFFFFF";
+    const mix = (c: number) => Math.min(255, Math.round(c + (255 - c) * 0.28));
+    const ac2 = `#${[mix(r), mix(g), mix(b)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+    return { ac: accent.toUpperCase(), ac2, ink };
+  }
+  return { ac: ACCENT_PRESETS[0].ac, ac2: ACCENT_PRESETS[0].ac2, ink: ACCENT_PRESETS[0].ink };
+}
 
 export interface WorkspacePresetDef {
   id: Exclude<WorkspacePresetId, "custom">;
@@ -113,7 +132,7 @@ export const DEFAULT_WORKSPACE_PREFS: WorkspacePrefs = {
   hiddenProjectTabs: [],
   pinnedVideoTypes: ["stream", "upload", "ai_video", "story"],
   editorMode: "basic",
-  accent: "violet",
+  accent: "orange",
   guideDismissed: false,
   guideGoal: "streamer",
   stepReturn: null,
@@ -140,13 +159,10 @@ function normalizePrefs(raw: Record<string, unknown> | null | undefined): Worksp
   const menuMode: MenuMode = raw.menuMode === "all" || raw.menuMode === "main" ? raw.menuMode : DEFAULT_WORKSPACE_PREFS.menuMode;
   const editorMode: EditorMode =
     raw.editorMode === "pro" || raw.editorMode === "basic" ? raw.editorMode : DEFAULT_WORKSPACE_PREFS.editorMode;
+  const rawAccent = typeof raw.accent === "string" ? raw.accent : "";
   const accent: AccentKey =
-    raw.accent === "orange" ||
-    raw.accent === "violet" ||
-    raw.accent === "emerald" ||
-    raw.accent === "blue" ||
-    raw.accent === "mono"
-      ? raw.accent
+    ACCENT_PRESETS.some((a) => a.key === rawAccent) || HEX_COLOR_RE.test(rawAccent)
+      ? rawAccent
       : DEFAULT_WORKSPACE_PREFS.accent;
   const guideGoal: Exclude<WorkspacePresetId, "custom"> =
     raw.guideGoal === "streamer" || raw.guideGoal === "creator" || raw.guideGoal === "studio3d" || raw.guideGoal === "all"
@@ -206,8 +222,8 @@ function syncDocumentTheme(uiV2: boolean, accent: AccentKey): void {
   const root = document.documentElement;
   if (uiV2) {
     root.dataset.ui = "v2";
-    root.dataset.accent = accent;
-    const def = ACCENT_PRESETS.find((a) => a.key === accent) ?? ACCENT_PRESETS[0];
+    root.dataset.accent = ACCENT_PRESETS.some((a) => a.key === accent) ? accent : "custom";
+    const def = resolveAccent(accent);
     root.style.setProperty("--ac", def.ac);
     root.style.setProperty("--ac-2", def.ac2);
     root.style.setProperty("--ac-ink", def.ink);

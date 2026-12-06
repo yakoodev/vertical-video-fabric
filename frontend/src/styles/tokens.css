@@ -81,10 +81,10 @@
   --text-dim: #b4b4b4;
   --text-faint: #848484;
 
-  /* Единая точка смены акцента (основной — чистый фиолетовый на строгом ЧБ) */
-  --ac: #9366ff;
-  --ac-2: #b494ff;
-  --ac-ink: #ffffff;
+  /* Единая точка смены акцента (основной — оранжевый на строгом ЧБ, меняется в Настройках и «Вид») */
+  --ac: #ff6a1a;
+  --ac-2: #ff8c4a;
+  --ac-ink: #080808;
   --accent: var(--ac);
   --accent-2: var(--ac-2);
   --accent-ink: var(--ac-ink);
@@ -141,6 +141,12 @@
 :root[data-ui="v2"][data-accent="blue"] {
   --ac: #3b82f6;
   --ac-2: #60a5fa;
+  --ac-ink: #ffffff;
+}
+
+:root[data-ui="v2"][data-accent="red"] {
+  --ac: #ef4444;
+  --ac-2: #f87171;
   --ac-ink: #ffffff;
 }
 

@@ -2580,3 +2580,151 @@ a.err-note-act:hover { color: var(--text); }
     padding: 5px 6px;
   }
 }
+
+/* ==========================================================================
+   FABRIC 2.0 — Полноширинная раскладка на широких экранах + панель «Интерфейс и акцент» в Настройках
+   ========================================================================== */
+:root[data-ui="v2"] .content-inner {
+  max-width: none;
+  width: 100%;
+  padding: 20px 28px 44px;
+}
+:root[data-ui="v2"] .home,
+:root[data-ui="v2"] .feed-page,
+:root[data-ui="v2"] .feed-page--split,
+:root[data-ui="v2"] .feed-work,
+:root[data-ui="v2"] .caps-page,
+:root[data-ui="v2"] .nv,
+:root[data-ui="v2"] .cpage {
+  max-width: none;
+  width: 100%;
+}
+:root[data-ui="v2"] .settings-body {
+  min-width: 0;
+  width: 100%;
+}
+@media (min-width: 980px) {
+  :root[data-ui="v2"] .home-works {
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  }
+  :root[data-ui="v2"] .home-projects {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+  :root[data-ui="v2"] .home-examples {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
+
+/* Панель переключения версии интерфейса и цвета акцента в Настройках (видна и в старой, и в новой версии) */
+.settings-ui-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+.settings-ui-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.settings-ui-label {
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.settings-ui-seg {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.settings-ui-seg button {
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.settings-ui-seg button:hover {
+  color: var(--text);
+}
+.settings-ui-seg button.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+.settings-ui-colors {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.settings-color-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.settings-color-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.settings-color-btn.on {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+.settings-color-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex: none;
+}
+.settings-color-custom input[type="color"],
+.view-swatch-custom input[type="color"] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+@media (max-width: 760px) {
+  :root[data-ui="v2"] .content-inner {
+    padding: 12px 14px 30px;
+  }
+  .settings-ui-bar {
+    padding: 10px 12px;
+  }
+}

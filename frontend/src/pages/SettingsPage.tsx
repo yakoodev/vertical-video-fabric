@@ -16,7 +16,7 @@ import { HotkeysSettings } from "@/pages/settings/HotkeysSettings";
 import { VoiceEditSettingsPage } from "@/pages/settings/VoiceEditSettings";
 import { useModules } from "@/hooks/useModules";
 import { SECTIONS, visibleTabs } from "@/lib/tabs";
-import { useWorkspacePrefs } from "@/lib/workspacePrefs";
+import { ACCENT_PRESETS, resolveAccent, useWorkspacePrefs } from "@/lib/workspacePrefs";
 
 const SETTINGS_GROUPS: readonly { id: string; title: string; keys: readonly string[] }[] = [
   { id: "look", title: "Оформление", keys: ["render", "banners", "audio", "subtitles", "brands"] },
@@ -28,7 +28,7 @@ const MAIN_SETTINGS_KEYS = new Set(["render", "subtitles", "brands", "modules", 
 
 export function SettingsPage() {
   const { on } = useModules();
-  const { uiV2, prefs, toggleUiV2 } = useWorkspacePrefs();
+  const { uiV2, prefs, updatePrefs, toggleUiV2 } = useWorkspacePrefs();
   const telegramOn = on("telegram");
   const { pathname } = useLocation();
   const railRef = useActiveInView<HTMLElement>(".settings-tab.active", pathname);
@@ -69,19 +69,66 @@ export function SettingsPage() {
       <PageHead
         title="Настройки"
         sub="Пресеты рендера, баннеры, музыка, субтитры, бренды, промпты, модули, траты Gemini"
-        actions={
-          !uiV2 ? (
+      />
+      <div className="settings-ui-bar" role="region" aria-label="Версия интерфейса и акцентный цвет">
+        <div className="settings-ui-group">
+          <span className="settings-ui-label">Интерфейс</span>
+          <div className="settings-ui-seg" role="group" aria-label="Версия интерфейса">
             <button
               type="button"
-              className="btn primary sm"
+              className={uiV2 ? "on" : ""}
+              aria-pressed={uiV2}
               onClick={() => toggleUiV2(true)}
-              title="Переключиться на новый интерфейс FABRIC 2.0"
             >
-              Новый интерфейс
+              Новый (FABRIC 2.0)
             </button>
-          ) : undefined
-        }
-      />
+            <button
+              type="button"
+              className={!uiV2 ? "on" : ""}
+              aria-pressed={!uiV2}
+              onClick={() => toggleUiV2(false)}
+            >
+              Старый
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-ui-group">
+          <span className="settings-ui-label">Акцентный цвет</span>
+          <div className="settings-ui-colors">
+            {ACCENT_PRESETS.map((a) => (
+              <button
+                key={a.key}
+                type="button"
+                className={`settings-color-btn${uiV2 && prefs.accent === a.key ? " on" : ""}`}
+                title={`${a.label}${uiV2 ? "" : " (включит FABRIC 2.0)"}`}
+                onClick={() => {
+                  if (!uiV2) toggleUiV2(true);
+                  updatePrefs({ accent: a.key });
+                }}
+              >
+                <span className="settings-color-dot" style={{ background: a.ac }} aria-hidden />
+                <span>{a.label}</span>
+              </button>
+            ))}
+            <label
+              className={`settings-color-btn settings-color-custom${uiV2 && !ACCENT_PRESETS.some((a) => a.key === prefs.accent) ? " on" : ""}`}
+              title="Выбрать любой свой цвет"
+            >
+              <input
+                type="color"
+                value={resolveAccent(prefs.accent).ac}
+                onChange={(e) => {
+                  if (!uiV2) toggleUiV2(true);
+                  updatePrefs({ accent: e.target.value });
+                }}
+                aria-label="Свой акцентный цвет"
+              />
+              <span>Свой</span>
+            </label>
+          </div>
+        </div>
+      </div>
       <div className="settings-layout">
         {!uiV2 ? (
           <nav className="settings-rail" ref={railRef} aria-label="Разделы настроек">

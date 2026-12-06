@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Icon } from "@/components/Icon";
 import { PROJECT_TABS } from "@/lib/tabs";
-import { ACCENT_PRESETS, WORKSPACE_PRESETS, useWorkspacePrefs } from "@/lib/workspacePrefs";
+import { ACCENT_PRESETS, WORKSPACE_PRESETS, resolveAccent, useWorkspacePrefs } from "@/lib/workspacePrefs";
 
 const NAV_ITEMS: readonly { key: string; label: string }[] = [
   { key: "inbox", label: "Входящие" },
@@ -148,6 +148,18 @@ export function WorkspaceViewModal({ open, onClose }: { open: boolean; onClose: 
                 <span>{a.label}</span>
               </button>
             ))}
+            <label
+              className={`view-swatch view-swatch-custom${!ACCENT_PRESETS.some((a) => a.key === prefs.accent) ? " on" : ""}`}
+              title="Выбрать любой свой акцентный цвет"
+            >
+              <input
+                type="color"
+                value={resolveAccent(prefs.accent).ac}
+                onChange={(e) => updatePrefs({ accent: e.target.value })}
+                aria-label="Свой акцентный цвет"
+              />
+              <span>Свой</span>
+            </label>
           </div>
         </section>
 
