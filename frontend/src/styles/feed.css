@@ -546,3 +546,45 @@
   .feed-ab-btns { grid-template-columns: 1fr; }
   .feed-ab-form { grid-template-columns: 1fr; }
 }
+
+
+/* FABRIC 2.0 — Mobile 390px Feed Polish */
+@media (max-width: 760px) {
+  :root[data-ui="v2"] .feed-chips {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 6px;
+  }
+  :root[data-ui="v2"] .feed-var--vertical {
+    grid-template-columns: 1fr;
+  }
+  :root[data-ui="v2"] .feed-var--vertical .feed-player {
+    width: min(100%, 300px);
+    margin: 0 auto;
+  }
+  :root[data-ui="v2"] .feed-v2-var-acts {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  :root[data-ui="v2"] .feed-v2-var-acts .btn,
+  :root[data-ui="v2"] .feed-judge-btns .btn,
+  :root[data-ui="v2"] .feed-mark-btn {
+    min-height: 44px;
+    justify-content: center;
+  }
+  :root[data-ui="v2"] .feed-v2-title,
+  :root[data-ui="v2"] .feed-card-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  :root[data-ui="v2"] .toast-stack {
+    top: 56px;
+    bottom: auto;
+    left: 10px;
+    right: 10px;
+  }
+}

@@ -60,11 +60,13 @@ export function Sidebar({
   projectId,
   onCreateProject,
   onKeys,
+  onOpenView,
 }: {
   nav: NavState | undefined;
   projectId: number | null;
   onCreateProject: () => void;
   onKeys: () => void;
+  onOpenView?: () => void;
 }) {
   const { on, data: modulesData } = useModules();
   const { uiV2, prefs, updatePrefs, toggleUiV2 } = useWorkspacePrefs();
@@ -76,6 +78,7 @@ export function Sidebar({
   const ref = useRef<HTMLElement>(null);
   const projectCount = nav?.projects.length ?? 0;
   const [sheetTop, setSheetTop] = useState<number | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const projectsOn = projectId != null || isOn("projects");
 
   useEffect(() => {
@@ -89,16 +92,22 @@ export function Sidebar({
     side.scrollLeft += at.left - box.left - (box.width - at.width) / 2;
   }, [pathname, projectId, projectCount]);
 
-  useEffect(() => setSheetTop(null), [pathname]);
+  useEffect(() => {
+    setSheetTop(null);
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
-    if (sheetTop == null) return;
+    if (sheetTop == null && !mobileMenuOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSheetTop(null);
+      if (e.key === "Escape") {
+        setSheetTop(null);
+        setMobileMenuOpen(false);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sheetTop]);
+  }, [sheetTop, mobileMenuOpen]);
 
   const toggleSheet = () =>
     setSheetTop((open) => (open != null ? null : Math.max(8, (ref.current?.getBoundingClientRect().bottom ?? 0) + 4)));
@@ -116,29 +125,19 @@ export function Sidebar({
     if (!uiV2 || prefs.menuMode === "all" || prefs.sidebarAllProjects || all.length <= MAX_PROJECTS_MAIN) {
       return all;
     }
-    const top = all.slice(0, MAX_PROJECTS_MAIN);
-    if (projectId != null && !top.some((p) => p.id === projectId)) {
-      const cur = all.find((p) => p.id === projectId);
-      if (cur) return [...top.slice(0, MAX_PROJECTS_MAIN - 1), cur];
-    }
-    return top;
-  }, [nav?.projects, uiV2, prefs.menuMode, prefs.sidebarAllProjects, projectId]);
+    const score = (p: NavProject) => {
+      if (p.id === projectId) return 3;
+      if (prefs.preset === "creator" && ["ai_video", "explainer", "story", "stories"].includes(p.kind ?? "")) return 2;
+      if (prefs.preset === "studio3d" && ["series3d", "ai_video", "explainer"].includes(p.kind ?? "")) return 2;
+      if (prefs.preset === "streamer" && (!p.kind || ["stream", "series", "gaming"].includes(p.kind))) return 2;
+      return 1;
+    };
+    const ordered = [...all].sort((a, b) => score(b) - score(a));
+    return ordered.slice(0, MAX_PROJECTS_MAIN);
+  }, [nav?.projects, uiV2, prefs.menuMode, prefs.sidebarAllProjects, prefs.preset, projectId]);
 
   const extraItems = useMemo<ExtraNavItem[]>(() => {
     const raw: ExtraNavItem[] = [
-      {
-        key: "pubs",
-        to: "/pubs",
-        icon: "users",
-        label: pubsLabel,
-        shortLabel: on("publishing") ? "Публикации" : "Готовое",
-        title: on("publishing")
-          ? "Публикации и аккаунты: что уже запощено, аккаунты площадок, готовые ролики"
-          : "Готовые ролики",
-        className: "side-k-pubs",
-        enabled: true,
-        active: isOn("pubs", "publications"),
-      },
       {
         key: "files",
         to: "/files",
@@ -175,7 +174,7 @@ export function Sidebar({
     ];
     const filtered = raw.filter((item) => !prefs.hiddenNav.includes(item.key));
     return [...filtered].sort((a, b) => Number(b.enabled) - Number(a.enabled));
-  }, [pubsLabel, on, pathname, prefs.hiddenNav]);
+  }, [on, pathname, prefs.hiddenNav]);
 
   const hiddenProjectsCount = Math.max(0, (nav?.projects.length ?? 0) - visibleProjects.length);
   const isModulesPage = pathname === "/settings/modules";
@@ -419,25 +418,27 @@ export function Sidebar({
       ) : null}
 
       {!prefs.hiddenNav.includes("feed") ? (
-        <NavLink to="/feed" className={`${link(isOn("feed"))} side-k-feed`} title="Лента: готовые ролики до публикации">
+        <NavLink to="/feed" className={`${link(isOn("feed"))} side-k-feed`} title="Лента: готовые ролики на проверке и к публикации">
           <Icon name="feed" size={17} />
           <span className="side-t">Лента</span>
         </NavLink>
       ) : null}
 
-      <NavLink
-        to="/settings/modules"
-        className={`${link(isModulesPage)} side-k-caps`}
-        title="Возможности: включение и выключение функций комбайна"
-      >
-        <Icon name="layers" size={17} />
-        <span className="side-t">Возможности</span>
-        {moduleCounts ? (
-          <span className="side-cap-count">
-            {moduleCounts.active}/{moduleCounts.total}
-          </span>
-        ) : null}
-      </NavLink>
+      {!prefs.hiddenNav.includes("pubs") ? (
+        <NavLink
+          to="/pubs"
+          className={`${link(isOn("pubs", "publications"))} side-k-pubs`}
+          title={
+            on("publishing")
+              ? "Публикации и аккаунты: подключённые каналы, прокси, расписание и готовые ролики"
+              : "Готовые ролики"
+          }
+        >
+          <Icon name="users" size={17} />
+          <span className="side-t side-t-long">{pubsLabel}</span>
+          <span className="side-t side-t-short">{on("publishing") ? "Аккаунты" : "Готовое"}</span>
+        </NavLink>
+      ) : null}
 
       {prefs.menuMode === "all" ? (
         extraItems.map(renderExtraLink)
@@ -461,10 +462,40 @@ export function Sidebar({
 
       <div className="side-sp" />
 
-      <NavLink to="/settings" className={`${link(isSettingsPage)} side-k-settings`} title="Настройки сервиса">
+      <NavLink to="/settings" className={`${link(isSettingsPage)} side-k-settings`} title="Настройки сервиса, прокси и оформление">
         <Icon name="settings" size={17} />
         <span className="side-t">Настройки</span>
       </NavLink>
+
+      <NavLink
+        to="/settings/modules"
+        className={`${link(isModulesPage)} side-k-caps`}
+        title="Модули и движки: включение и выключение тяжёлых функций сервиса"
+      >
+        <Icon name="layers" size={17} />
+        <span className="side-t">Модули</span>
+        {moduleCounts ? (
+          <span className="side-cap-count">
+            {moduleCounts.active}/{moduleCounts.total}
+          </span>
+        ) : null}
+      </NavLink>
+
+      <button
+        type="button"
+        className={`${link(mobileMenuOpen || isSettingsPage || isModulesPage || isOn("inbox", "files", "automation", "help"))} side-k-mobile-menu`}
+        aria-expanded={mobileMenuOpen}
+        aria-haspopup="dialog"
+        onClick={() => {
+          setSheetTop(null);
+          setMobileMenuOpen((v) => !v);
+        }}
+        title="Все разделы и настройки"
+      >
+        <Icon name="menu" size={17} />
+        <span className="side-t">Меню</span>
+        {inbox ? <span className="side-badge">{inbox}</span> : null}
+      </button>
 
       <div className="side-mode-seg" role="group" aria-label="Полнота бокового меню">
         <button
@@ -497,6 +528,70 @@ export function Sidebar({
       </div>
 
       {projectSheet}
+      {mobileMenuOpen ? (
+        <>
+          <div className="side-sheet-back" onClick={() => setMobileMenuOpen(false)} />
+          <div className="side-mobile-drawer" role="dialog" aria-label="Меню разделов" onClick={(e) => e.stopPropagation()}>
+            <div className="side-mobile-drawer-head">
+              <strong>Меню FABRIC</strong>
+              <button type="button" className="pub-x" aria-label="Закрыть меню" onClick={() => setMobileMenuOpen(false)}>
+                ×
+              </button>
+            </div>
+            <div className="side-mobile-drawer-list">
+              <NavLink to="/inbox" className={`side-sheet-item${isOn("inbox") ? " on" : ""}`} onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="inbox" />
+                <span className="side-t">Входящие (запросы ИИ и задачи)</span>
+                {inbox ? <span className="side-n">{inbox}</span> : null}
+              </NavLink>
+              <NavLink to="/pubs?tab=accounts" className={`side-sheet-item${isOn("pubs") ? " on" : ""}`} onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="users" />
+                <span className="side-t">Публикации и аккаунты</span>
+              </NavLink>
+              <NavLink to="/settings" className={`side-sheet-item${isSettingsPage ? " on" : ""}`} onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="settings" />
+                <span className="side-t">Настройки (прокси, тема, рендер)</span>
+              </NavLink>
+              <NavLink to="/settings/modules" className={`side-sheet-item${isModulesPage ? " on" : ""}`} onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="layers" />
+                <span className="side-t">Модули и движки</span>
+                {moduleCounts ? <span className="side-n">{moduleCounts.active}/{moduleCounts.total}</span> : null}
+              </NavLink>
+              <NavLink to="/files" className={`side-sheet-item${isOn("files") ? " on" : ""}`} onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="file" />
+                <span className="side-t">Общие файлы</span>
+              </NavLink>
+              <NavLink to="/automation" className={`side-sheet-item${isOn("automation") ? " on" : ""}`} onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="zap" />
+                <span className="side-t">Автоматизация</span>
+              </NavLink>
+              <NavLink to="/help" className={`side-sheet-item${isOn("help") ? " on" : ""}`} onClick={() => setMobileMenuOpen(false)}>
+                <Icon name="help" />
+                <span className="side-t">Помощь</span>
+              </NavLink>
+              {onOpenView ? (
+                <button
+                  type="button"
+                  className="side-sheet-item"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onOpenView();
+                  }}
+                >
+                  <Icon name="sliders" />
+                  <span className="side-t">Вид и акцентный цвет</span>
+                </button>
+              ) : null}
+              <form action="/logout" method="post" style={{ marginTop: 4 }}>
+                <button type="submit" className="side-sheet-item" style={{ color: "var(--text-dim)" }}>
+                  <Icon name="logout" />
+                  <span className="side-t">Выйти</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </>
+      ) : null}
     </aside>
   );
 }

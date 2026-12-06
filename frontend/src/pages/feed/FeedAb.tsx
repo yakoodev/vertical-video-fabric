@@ -200,7 +200,7 @@ export function AbWorkSection({ work, onOpen }: { work: FeedWork; onOpen: (abId:
               </option>
             ))}
           </select>
-          <input className="input feed-ab-q" placeholder="Что сравнить (необязательно): где хук сильнее?" value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} />
+          <input className="input feed-ab-q" placeholder="Что сравнить? Например: где хук сильнее" value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} />
           <button type="submit" className="btn primary sm" disabled={create.isPending || !a || !b || a === b}>
             Начать — подписи спрячем
           </button>

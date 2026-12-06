@@ -6,6 +6,7 @@ import { ApiError } from "@/api/client";
 import { clipGroupsApi } from "@/api/clipGroups";
 import { navApi, navKeys } from "@/api/nav";
 import { releaseKeys, releasesApi } from "@/api/releases";
+import { useShell } from "@/components/AppShell";
 import { Icon } from "@/components/Icon";
 import { NewCanvas } from "@/components/NewCanvas";
 import { useToast } from "@/components/Toast";
@@ -30,20 +31,21 @@ import "@/styles/releases.css";
 
 type TypeKey = "link" | "story" | "aiv" | "3d" | "expl" | "promo" | "frag" | "amv" | "mv" | "canvas" | "top";
 type IconName = Parameters<typeof Icon>[0]["name"];
-type TypeCard = { key: TypeKey; title: string; text: string; price: string; icon: IconName; module?: string; paid?: boolean; project?: boolean };
+type FormatGroup = "source" | "create";
+type TypeCard = { key: TypeKey; group: FormatGroup; title: string; text: string; price: string; icon: IconName; module?: string; paid?: boolean; project?: boolean };
 
 const TYPES: TypeCard[] = [
-  { key: "link", title: "Ссылка или файл", text: "Стрим, серия, запись. Скачать, распознать, нарезать на клипы.", price: "Файл можно перетащить сюда", icon: "film" },
-  { key: "story", title: "История", text: "Рассказчик и картинка на фразу. Сценарий, картинки, озвучка.", price: "около 87 ₽ за 50 секунд", icon: "book", module: "stories", project: true },
-  { key: "aiv", title: "ИИ-видео", text: "Ролик с нуля через видео-модели. Сценарий, персонажи, раскадровка, видео.", price: "дорого: 468 ₽ за 5 планов", icon: "zap", module: "ai_video", paid: true, project: true },
-  { key: "3d", title: "3D-серия", text: "Blender, рендер на этом компьютере. Сценарий, режиссура, озвучка, рендер.", price: "0 ₽, считает этот компьютер", icon: "layers", module: "stories", project: true },
-  { key: "expl", title: "Объяснялка", text: "Маскот объясняет тему. Тема, сценарий, позы, озвучка.", price: "около 34 ₽", icon: "chat", module: "explainer", project: true },
-  { key: "promo", title: "Промо приложения", text: "Телефон с записью экрана. Материалы, сборка.", price: "0 ₽", icon: "pad", module: "promo", project: true },
-  { key: "frag", title: "Мувик под песню", text: "Бои записей игры под песню, текст песни по слогам. Дальше собирает агент проекта.", price: "0 ₽, считает этот компьютер", icon: "bolt", module: "frag_movie", project: true },
-  { key: "amv", title: "AMV", text: "Кадры одного аниме или фильма под песню: сюжет по актам, цвет, ритм. Дальше собирает агент проекта.", price: "0 ₽, считает этот компьютер", icon: "film", module: "amv", project: true },
-  { key: "mv", title: "Клип на песню", text: "Своя песня, участок, комикс или рваная бумага. Слова в такт слогам, картинки в 2.5D.", price: "около 3 ₽ за картинку", icon: "play", module: "music_video", paid: true, project: true },
-  { key: "canvas", title: "Пустой холст", text: "Собрать руками. Сразу клип.", price: "0 ₽", icon: "image" },
-  { key: "top", title: "ТОП-N", text: "Лучшие клипы одного видео подряд с номерами. Новый клип.", price: "0 ₽", icon: "star", module: "compilation", project: true },
+  { key: "link", group: "source", title: "Ссылка или файл", text: "Стрим, серия, запись. Скачать, распознать, нарезать на клипы.", price: "0 ₽ · файл или ссылка", icon: "film" },
+  { key: "frag", group: "source", title: "Мувик под песню", text: "Бои из записей игры под песню, текст по слогам.", price: "0 ₽, локально", icon: "bolt", module: "frag_movie", project: true },
+  { key: "amv", group: "source", title: "AMV", text: "Кадры аниме или фильма под песню: сюжет по актам, цвет, ритм.", price: "0 ₽, локально", icon: "film", module: "amv", project: true },
+  { key: "top", group: "source", title: "ТОП-N", text: "Лучшие клипы одного видео подряд с номерами.", price: "0 ₽", icon: "star", module: "compilation", project: true },
+  { key: "story", group: "create", title: "История", text: "Рассказчик и картинка на фразу. Сценарий, картинки, озвучка.", price: "≈ 87 ₽ за 50 с", icon: "book", module: "stories", paid: true, project: true },
+  { key: "aiv", group: "create", title: "ИИ-видео", text: "Ролик с нуля через видео-модели. Сценарий, персонажи, раскадровка.", price: "≈ 468 ₽ за 5 планов", icon: "zap", module: "ai_video", paid: true, project: true },
+  { key: "expl", group: "create", title: "Объяснялка", text: "Маскот объясняет тему. Тема, сценарий, позы, озвучка.", price: "≈ 34 ₽", icon: "chat", module: "explainer", paid: true, project: true },
+  { key: "3d", group: "create", title: "3D-серия", text: "Blender на этом компьютере: сценарий, режиссура, озвучка, рендер.", price: "0 ₽, локально", icon: "layers", module: "stories", project: true },
+  { key: "mv", group: "create", title: "Клип на песню", text: "Своя песня, комикс или рваная бумага: слова в такт, картинки в 2.5D.", price: "≈ 3 ₽ за картинку", icon: "play", module: "music_video", paid: true, project: true },
+  { key: "promo", group: "create", title: "Промо приложения", text: "Телефон с записью экрана. Материалы, сборка.", price: "0 ₽", icon: "pad", module: "promo", project: true },
+  { key: "canvas", group: "create", title: "Пустой холст", text: "Собрать руками с нуля. Сразу клип.", price: "0 ₽", icon: "image" },
 ];
 
 const PIN_ALIAS: Record<string, TypeKey> = {
@@ -75,19 +77,39 @@ export function NewVideoPage() {
   const [search, setSearch] = useSearchParams();
   const { on, ready } = useModules();
   const { uiV2, prefs } = useWorkspacePrefs();
+  const { openNewProject } = useShell();
   const nav = useQuery({ queryKey: navKeys.all, queryFn: navApi.get, staleTime: 15_000 });
   const routeProject = Number(params.projectId) || null;
-  const [chosen, setChosen] = useState<number | null>(null);
-  const [showAllTypes, setShowAllTypes] = useState(false);
+  const queryProject = Number(search.get("project")) || null;
+  const [chosen, setChosen] = useState<number | null>(queryProject);
+  useEffect(() => {
+    if (!routeProject && queryProject !== chosen) setChosen(queryProject);
+  }, [routeProject, queryProject]);
+  const selectProject = (id: number | null) => {
+    setChosen(id);
+    setSearch(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id) next.set("project", String(id));
+        else next.delete("project");
+        return next;
+      },
+      { replace: true },
+    );
+  };
   const projectId = routeProject ?? chosen;
   const project = nav.data?.projects.find((p) => p.id === projectId);
   const asked = search.get("type") as TypeKey | null;
   const cards = TYPES.filter((t) => !t.module || on(t.module));
   const current = cards.find((t) => t.key === asked) ?? cards[0];
+  const [group, setGroup] = useState<FormatGroup>(current?.group ?? "source");
+  useEffect(() => {
+    if (current) setGroup(current.group);
+  }, [current?.key]);
   const formRef = useRef<HTMLDivElement>(null);
 
   const visibleCards = useMemo(() => {
-    if (!uiV2 || prefs.menuMode === "all" || showAllTypes || cards.length <= 4) return cards;
+    if (!uiV2 || prefs.menuMode === "all" || cards.length <= 4) return cards;
     const pinnedKeys = new Set<TypeKey>();
     for (const raw of prefs.pinnedVideoTypes) {
       const mapped = PIN_ALIAS[raw];
@@ -105,8 +127,7 @@ export function NewVideoPage() {
       picked.push(current);
     }
     return picked;
-  }, [uiV2, prefs.menuMode, prefs.pinnedVideoTypes, showAllTypes, cards, current]);
-  const hiddenTypesCount = Math.max(0, cards.length - visibleCards.length);
+  }, [uiV2, prefs.menuMode, prefs.pinnedVideoTypes, cards, current]);
 
   // На телефоне форма выше карточек: выбрали тип — показываем её.
   useEffect(() => {
@@ -163,64 +184,127 @@ export function NewVideoPage() {
         <div className="page-sub">Выберите, что делаем. Готовое всегда открывается как клип, а записи и видео для работы складываются в файлы проекта.</div>
       </div>
       {routeProject ? null : (
-        <label className="field nv-project">
+        <div className="field nv-project">
           <span>Проект</span>
-          <select className="input" value={chosen ?? ""} onChange={(e) => setChosen(Number(e.target.value) || null)}>
-            <option value="">Без проекта</option>
-            {(nav.data?.projects ?? []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <select
+              className="input"
+              style={{ flex: "1 1 220px" }}
+              value={chosen ?? ""}
+              onChange={(e) => selectProject(Number(e.target.value) || null)}
+            >
+              <option value="">Без проекта (только ссылка, файл или холст)</option>
+              {(nav.data?.projects ?? []).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            {on("series") ? (
+              <button type="button" className="btn sm" onClick={openNewProject}>
+                ＋ Новый проект
+              </button>
+            ) : null}
+          </div>
+          <small className="muted" style={{ fontSize: 12 }}>
+            Проект — это канал или сериал: там живут общие герои, стиль, материалы и бюджет.
+          </small>
+        </div>
       )}
-      <div className="nv-form" ref={formRef}>
-        <h2>{current?.title}</h2>
-        {form}
-      </div>
-      <div className="nv-grid" role="radiogroup" aria-label="Тип нового видео">
-        {visibleCards.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="radio"
-            aria-checked={t.key === current?.key}
-            data-type={t.key}
-            className={`nv-card${t.key === current?.key ? " on" : ""}`}
-            onClick={() => pick(t.key)}
-          >
-            <span className="nv-card-h">
-              <Icon name={t.icon} size={20} />
-              <b>{t.title}</b>
-              {t.paid ? <span className="tag warn">платно</span> : null}
-            </span>
-            <span className="nv-card-t">{t.text}</span>
-            <small>{t.price}</small>
-          </button>
-        ))}
-      </div>
-      {uiV2 && (hiddenTypesCount > 0 || (showAllTypes && cards.length > 4) || cards.length < TYPES.length) ? (
-        <div className="nv-v2-toggle-row">
-          {prefs.menuMode !== "all" && cards.length > 4 ? (
+      {uiV2 ? (
+        <>
+          <div className="nv-group-tabs" role="tablist" aria-label="Способ создания" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
             <button
               type="button"
-              className="btn ghost sm nv-v2-toggle"
-              onClick={() => setShowAllTypes((v) => !v)}
+              role="tab"
+              aria-selected={group === "source"}
+              className={`pill${group === "source" ? " on" : ""}`}
+              onClick={() => {
+                setGroup("source");
+                const first = cards.find((c) => c.group === "source");
+                if (first && current?.group !== "source") pick(first.key);
+              }}
             >
-              <span>{showAllTypes ? "Свернуть до главных форматов" : `Показать все ${cards.length} форматов`}</span>
-              <Icon name="down" size={14} />
+              Из записи / ссылки ({cards.filter((c) => c.group === "source").length})
             </button>
-          ) : (
-            <span />
-          )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={group === "create"}
+              className={`pill${group === "create" ? " on" : ""}`}
+              onClick={() => {
+                setGroup("create");
+                const first = cards.find((c) => c.group === "create");
+                if (first && current?.group !== "create") pick(first.key);
+              }}
+            >
+              Создать с нуля ({cards.filter((c) => c.group === "create").length})
+            </button>
+          </div>
+          <div className="nv-grid" role="radiogroup" aria-label="Тип нового видео" style={{ marginBottom: 16 }}>
+            {cards
+              .filter((t) => t.group === group)
+              .map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={t.key === current?.key}
+                  data-type={t.key}
+                  className={`nv-card${t.key === current?.key ? " on" : ""}`}
+                  onClick={() => pick(t.key)}
+                >
+                  <span className="nv-card-h">
+                    <Icon name={t.icon} size={20} />
+                    <b>{t.title}</b>
+                    {t.paid ? <span className="tag warn">платно</span> : null}
+                  </span>
+                  <span className="nv-card-t">{t.text}</span>
+                  <small>{t.price}</small>
+                </button>
+              ))}
+          </div>
           {cards.length < TYPES.length ? (
-            <Link to="/settings/modules" className="view-link-btn">
-              Часть форматов выключена в «Возможностях» →
-            </Link>
+            <div className="nv-v2-toggle-row" style={{ marginBottom: 12 }}>
+              <Link to="/settings/modules" className="view-link-btn">
+                Часть форматов выключена в «Настройки → Модули» →
+              </Link>
+            </div>
           ) : null}
-        </div>
-      ) : null}
+          <div className="nv-form" ref={formRef}>
+            <h2>{current?.title}</h2>
+            {form}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="nv-form" ref={formRef}>
+            <h2>{current?.title}</h2>
+            {form}
+          </div>
+          <div className="nv-grid" role="radiogroup" aria-label="Тип нового видео">
+            {visibleCards.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="radio"
+                aria-checked={t.key === current?.key}
+                data-type={t.key}
+                className={`nv-card${t.key === current?.key ? " on" : ""}`}
+                onClick={() => pick(t.key)}
+              >
+                <span className="nv-card-h">
+                  <Icon name={t.icon} size={20} />
+                  <b>{t.title}</b>
+                  {t.paid ? <span className="tag warn">платно</span> : null}
+                </span>
+                <span className="nv-card-t">{t.text}</span>
+                <small>{t.price}</small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {projectId ? (
         <p className="muted nv-foot">
           Маскоты, миры и персонажи: <Link to={`${projectPath(projectId, "materials")}`}>материалы проекта</Link>.

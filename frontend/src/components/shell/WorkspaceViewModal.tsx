@@ -61,7 +61,7 @@ export function WorkspaceViewModal({ open, onClose }: { open: boolean; onClose: 
           <div>
             <h3>Вид рабочего пространства</h3>
             <p className="view-modal-sub">
-              Скройте лишнее — все функции и модули остаются доступны в «Возможностях».
+              Настройте внешний вид, меню и цвет. Включение тяжёлых движков ИИ и воркеров — в «Настройки → Модули».
             </p>
           </div>
           <button type="button" className="pub-x" title="Закрыть" onClick={onClose}>
@@ -94,21 +94,21 @@ export function WorkspaceViewModal({ open, onClose }: { open: boolean; onClose: 
 
         <section className="view-row-grid">
           <div className="view-seg-box">
-            <h4 className="view-sec-title">Боковое меню</h4>
-            <div className="view-seg" role="group" aria-label="Режим бокового меню">
+            <h4 className="view-sec-title">Полнота меню</h4>
+            <div className="view-seg" role="group" aria-label="Полнота меню">
               <button
                 type="button"
                 className={prefs.menuMode === "main" ? "on" : ""}
                 onClick={() => updatePrefs({ menuMode: "main" })}
               >
-                Главное
+                Компактное
               </button>
               <button
                 type="button"
                 className={prefs.menuMode === "all" ? "on" : ""}
                 onClick={() => updatePrefs({ menuMode: "all" })}
               >
-                Всё
+                Полное
               </button>
             </div>
           </div>
@@ -217,7 +217,7 @@ export function WorkspaceViewModal({ open, onClose }: { open: boolean; onClose: 
               }}
             >
               <Icon name="layers" size={14} />
-              <span>Все возможности</span>
+              <span>Модули и движки</span>
             </button>
             {uiV2 ? (
               <button

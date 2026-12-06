@@ -373,11 +373,10 @@ export function WorkspacePrefsProvider({ children }: { children: ReactNode }) {
 
   const presetLabel = useMemo(() => {
     if (prefs.preset === "custom") return "Свой";
-    if (prefs.preset === "all") return prefs.menuMode === "all" ? "Всё" : "Главное";
+    if (prefs.preset === "all") return "Весь комбайн";
     const found = WORKSPACE_PRESETS.find((p) => p.id === prefs.preset);
-    if (!found) return prefs.menuMode === "all" ? "Всё" : "Главное";
-    return prefs.menuMode === "all" ? `${found.shortLabel} · Всё` : found.shortLabel;
-  }, [prefs.preset, prefs.menuMode]);
+    return found ? found.shortLabel : "Весь комбайн";
+  }, [prefs.preset]);
 
   const value = useMemo<WorkspacePrefsContextValue>(
     () => ({

@@ -180,6 +180,7 @@ export function ClipGrid({
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [batch, setBatch] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const publishingOn = useModuleOn("publishing");
 
   useEffect(() => {
@@ -230,29 +231,49 @@ export function ClipGrid({
         </div>
       </div>
       {clips.length ? (
-        <div className="proj-toolbar cgrid-filters">
-          {FILTERS.map(([key, label, match]) => {
-            const n = clips.filter(match).length;
-            return key === "all" || n ? (
-              <button
-                key={key}
-                type="button"
-                className={`schip schip--${key === "ready" ? "done" : key === "failed" ? "error" : "all"}${filter === key ? " active" : ""}`}
-                onClick={() => setFilter(key)}
-              >
-                {label} <span className="schip-n">{n}</span>
-              </button>
-            ) : null;
-          })}
-          {clips.length > 8 ? (
-            <input
-              className="input cgrid-search"
-              value={q}
-              placeholder="Найти клип"
-              aria-label="Найти клип"
-              onChange={(e) => setQ(e.target.value)}
-            />
-          ) : null}
+        <div className="cgrid-toolbar-wrap">
+          <div className="cgrid-mobile-bar">
+            <button
+              type="button"
+              className={`btn sm${mobileFiltersOpen || filter !== "all" ? " primary" : ""}`}
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+            >
+              Фильтры{filter !== "all" ? ` · ${FILTERS.find((f) => f[0] === filter)?.[1] ?? ""}` : ""}
+            </button>
+            {clips.length > 8 ? (
+              <input
+                className="input cgrid-mobile-search"
+                value={q}
+                placeholder="Найти клип…"
+                aria-label="Найти клип"
+                onChange={(e) => setQ(e.target.value)}
+              />
+            ) : null}
+          </div>
+          <div className={`proj-toolbar cgrid-filters${mobileFiltersOpen ? " is-open" : ""}`}>
+            {FILTERS.map(([key, label, match]) => {
+              const n = clips.filter(match).length;
+              return key === "all" || n ? (
+                <button
+                  key={key}
+                  type="button"
+                  className={`schip schip--${key === "ready" ? "done" : key === "failed" ? "error" : "all"}${filter === key ? " active" : ""}`}
+                  onClick={() => setFilter(key)}
+                >
+                  {label} <span className="schip-n">{n}</span>
+                </button>
+              ) : null;
+            })}
+            {clips.length > 8 ? (
+              <input
+                className="input cgrid-search"
+                value={q}
+                placeholder="Найти клип"
+                aria-label="Найти клип"
+                onChange={(e) => setQ(e.target.value)}
+              />
+            ) : null}
+          </div>
         </div>
       ) : null}
       {!clips.length ? (

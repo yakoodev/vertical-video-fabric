@@ -62,10 +62,12 @@ const ProjectReferences = lazyPage<{ projectId: number }>(
 function ProjectTabsV2({
   allTabs,
   active,
+  projectKind,
   onOpenView,
 }: {
   allTabs: PageTab[];
   active: string;
+  projectKind?: string;
   onOpenView: () => void;
 }) {
   const { prefs, updatePrefs } = useWorkspacePrefs();
@@ -89,14 +91,18 @@ function ProjectTabsV2({
   }, [moreOpen]);
 
   const { pinned, overflow } = useMemo(() => {
+    const contextHidden = new Set<string>();
+    if (projectKind && ["ai_video", "stories", "explainer", "promo"].includes(projectKind)) {
+      contextHidden.add("models3d");
+    }
     if (prefs.menuMode === "all" || allTabs.length <= 6) {
       return { pinned: allTabs, overflow: [] as PageTab[] };
     }
-    const pinSet = new Set(["videos", ...prefs.pinnedProjectTabs]);
+    const pinSet = new Set(["videos", ...prefs.pinnedProjectTabs.filter((k) => !contextHidden.has(k))]);
     const main = allTabs.filter((t) => pinSet.has(t.key) || t.key === active);
     const rest = allTabs.filter((t) => !main.some((m) => m.key === t.key));
     return { pinned: main, overflow: rest };
-  }, [allTabs, prefs.menuMode, prefs.pinnedProjectTabs, active]);
+  }, [allTabs, prefs.menuMode, prefs.pinnedProjectTabs, active, projectKind]);
 
   const togglePin = (key: string) => {
     if (key === "videos") return;
@@ -260,21 +266,23 @@ export function ProjectPage() {
           </div>
         </div>
         <div className="page-title-acts">
-          <Link
-            className={`btn btn-xl proj-refs-btn${shown === "refs" ? " is-on" : ""}`}
-            to={projectPath(id, "refs")}
-            title="Референсы: примеры стиля — что взять и разбор"
-            aria-label="Референсы проекта"
-          >
-            <Icon name="star" />
-            <span className="proj-refs-label">Референсы</span>
-            {refs.data?.counts.total ? (
-              <span className={`proj-refs-n${refs.data.counts.pinned ? " is-pinned" : ""}`}>
-                {refs.data.counts.pinned ? `★${refs.data.counts.pinned} · ` : ""}
-                {refs.data.counts.total}
-              </span>
-            ) : null}
-          </Link>
+          {!uiV2 ? (
+            <Link
+              className={`btn btn-xl proj-refs-btn${shown === "refs" ? " is-on" : ""}`}
+              to={projectPath(id, "refs")}
+              title="Референсы: примеры стиля — что взять и разбор"
+              aria-label="Референсы проекта"
+            >
+              <Icon name="star" />
+              <span className="proj-refs-label">Референсы</span>
+              {refs.data?.counts.total ? (
+                <span className={`proj-refs-n${refs.data.counts.pinned ? " is-pinned" : ""}`}>
+                  {refs.data.counts.pinned ? `★${refs.data.counts.pinned} · ` : ""}
+                  {refs.data.counts.total}
+                </span>
+              ) : null}
+            </Link>
+          ) : null}
           <button className="btn primary btn-xl" onClick={openNewVideo} title="Ссылка, файл или ролик с нуля: выбрать тип (N)">
             <Icon name="plus" />
             Новое видео
@@ -282,7 +290,7 @@ export function ProjectPage() {
         </div>
       </div>
       {uiV2 ? (
-        <ProjectTabsV2 allTabs={tabItems} active={inLore ? "know" : shown} onOpenView={openViewSettings} />
+        <ProjectTabsV2 allTabs={tabItems} active={inLore ? "know" : shown} projectKind={p.kind} onOpenView={openViewSettings} />
       ) : (
         <PageTabs label="Вкладки проекта" active={inLore ? "know" : shown} tabs={tabItems} />
       )}

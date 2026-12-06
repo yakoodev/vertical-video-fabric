@@ -34,6 +34,9 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
             ×
           </button>
         </div>
+        <p className="muted" style={{ margin: "0 0 12px", fontSize: 13 }}>
+          Проект — это канал или сериал: общие видео, стиль, герои, правила ИИ и статистика.
+        </p>
         <label className="field">
           <span>Название</span>
           <input
@@ -54,6 +57,18 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
               </option>
             ))}
           </select>
+          <small className="muted" style={{ fontSize: 12, marginTop: 4, display: "block" }}>
+            {({
+              stream_channel: "Нарезка стримов и записей, вопросы зрителей, субтитры и автопилот.",
+              series: "Эпизоды, фильмы или аниме — нарезка, AMV и общий контекст серий.",
+              ai_video: "Ролики с нуля через ИИ: сценарий, персонажи, раскадровка и видео-генерация.",
+              explainer: "Обучающие ролики с маскотом, темами канала и расписанием.",
+              stories: "Истории с рассказчиком, озвучкой и картинками на каждую фразу.",
+              series3d: "3D-серии в Blender с персонажами, камерой и сценами.",
+              promo: "Промо приложения с записью экрана телефона и текстовыми блоками.",
+              other: "Свободный формат: любые записи, клипы и файлы без ограничений.",
+            } as Record<string, string>)[kind] ?? "Определяет подсказки и стартовый набор вкладок проекта (можно сменить позже)."}
+          </small>
         </label>
         <div style={{ marginTop: 14 }}>
           <button className="btn primary" disabled={!name.trim() || create.isPending} onClick={() => create.mutate()}>

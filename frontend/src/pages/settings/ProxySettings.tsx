@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError, request } from "@/api/client";
 import { useToast } from "@/components/Toast";
@@ -88,6 +89,24 @@ export function ProxySettings() {
 
   return (
     <div style={{ display: "grid", gap: 16, maxWidth: 640 }}>
+      <div
+        className="panel"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          flexWrap: "wrap",
+          padding: "10px 14px",
+        }}
+      >
+        <span className="muted" style={{ fontSize: 13 }}>
+          Здесь — прокси для скачивания видео и Gemini. Прокси и куки аккаунтов YouTube/TikTok живут в разделе аккаунтов.
+        </span>
+        <Link to="/pubs?tab=accounts" className="btn sm">
+          Аккаунты публикаций →
+        </Link>
+      </div>
       <div className="panel" style={{ display: "grid", gap: 12 }}>
         <strong>Прокси для скачивания</strong>
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>

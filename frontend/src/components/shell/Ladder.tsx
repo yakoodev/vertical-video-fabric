@@ -337,10 +337,18 @@ export function Ladder({ nav, onCreateVideo }: { nav: NavState | undefined; onCr
       };
     }
     if (head === "new") {
+      const qProjId = Number(params.get("project")) || null;
+      const qProj = qProjId ? nav?.projects.find((p) => p.id === qProjId) ?? null : null;
       return {
         active: 1,
         list: [
-          { cap: "Проект", val: "Выберите на странице", items: projectMenu, searchLabel: "Найти проект" },
+          {
+            cap: "Проект",
+            val: qProj ? qProj.name : "Без проекта",
+            href: qProj ? projectPath(qProj.id) : undefined,
+            items: projectMenu,
+            searchLabel: "Найти проект",
+          },
           { cap: "Видео или выпуск", val: "Новое видео" },
           { cap: "Клип", val: "Сначала видео", next: true },
         ],

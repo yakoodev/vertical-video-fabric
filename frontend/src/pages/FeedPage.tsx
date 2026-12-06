@@ -372,11 +372,18 @@ function VersionBlock({ version, latest }: { version: FeedVersion; latest: boole
       {version.verdict && !open ? <p className="feed-verdict">«{version.verdict}»</p> : null}
       {open ? (
         <>
+          <div className="feed-vars">
+            {version.variants.length ? (
+              version.variants.map((v) => <VariantRow key={v.id} variant={v} workId={version.work_id} />)
+            ) : (
+              <p className="muted">В этой версии нет файлов</p>
+            )}
+          </div>
           <div className="feed-judge">
             <textarea
               className="input"
               rows={2}
-              placeholder="Вердикт: что понравилось, что переделать"
+              placeholder="Комментарий: что понравилось или что переделать"
               value={verdict}
               onChange={(e) => setVerdict(e.target.value)}
             />
@@ -394,7 +401,7 @@ function VersionBlock({ version, latest }: { version: FeedVersion; latest: boole
               ))}
               {verdict.trim() !== version.verdict ? (
                 <button type="button" className="btn ghost sm" disabled={save.isPending} onClick={() => save.mutate(undefined)}>
-                  Сохранить вердикт
+                  Сохранить комментарий
                 </button>
               ) : null}
             </div>
@@ -403,13 +410,6 @@ function VersionBlock({ version, latest }: { version: FeedVersion; latest: boole
                 {version.status_by === "agent" ? "Отметил агент" : "Владелец"} · {when(version.status_at)}
               </span>
             ) : null}
-          </div>
-          <div className="feed-vars">
-            {version.variants.length ? (
-              version.variants.map((v) => <VariantRow key={v.id} variant={v} workId={version.work_id} />)
-            ) : (
-              <p className="muted">В этой версии нет файлов</p>
-            )}
           </div>
         </>
       ) : null}

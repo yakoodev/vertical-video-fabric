@@ -25,7 +25,7 @@ const GROUP: Record<string, StatusGroup> = {
 };
 const groupOf = (s: string): StatusGroup => GROUP[s] ?? "processing";
 const FILTERS: [StatusGroup | "all", string][] = [
-  ["all", "Все"],
+  ["all", "Все статусы"],
   ["processing", "Обработка"],
   ["done", "Готово"],
   ["error", "Ошибка"],
@@ -282,7 +282,7 @@ export function ProjectVideosTab({ projectId, onNewVideo }: { projectId: number;
       {kindKeys.length > 1 ? (
         <div className="vkind-chips" role="group" aria-label="Тип">
           <button className={`pill${kind ? "" : " on"}`} onClick={() => setKind("")}>
-            Все {videos.length + generated.length}
+            Все типы ({videos.length + generated.length})
           </button>
           {kindKeys.map((k) => (
             <button key={k} className={`pill${kind === k ? " on" : ""}`} data-kind={k} onClick={() => setKind(k)}>

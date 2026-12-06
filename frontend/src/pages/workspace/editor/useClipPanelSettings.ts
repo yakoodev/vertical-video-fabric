@@ -201,6 +201,8 @@ export function useClipPanelSettings({
   // Autosave with a snapshot: the timer must save what was on the panel FOR THAT
   // clip, not whatever the panel shows when it fires (you may have switched clips).
   const pendingSaveRef = useRef<{ planId: number; settings: RenderSettings; timer: number } | null>(null);
+  const hydratedPlanRef = useRef<number | null>(null);
+  const lastLoadedKeyRef = useRef<string>("");
   // Пока ИИ-ассистент правит клип на сервере, панель не сохраняется: иначе
   // автосохранение затёрло бы его правки старым состоянием редактора.
   const agentRunningRef = useRef(false);
@@ -234,6 +236,8 @@ export function useClipPanelSettings({
       // Обложка — тоже своя у клипа: титр чужой обложки не должен вшиться сюда.
       setCover(DEFAULT_COVER);
       setTlSelected(null);
+      hydratedPlanRef.current = editorPlanId;
+      lastLoadedKeyRef.current = settingsKey;
       return;
     }
     // Same key order as panelSettings(): if the clip's settings already equal the
@@ -271,7 +275,10 @@ export function useClipPanelSettings({
       freezes: s.freezes ?? [],
       mix: s.mix ?? {},
     };
-    if (JSON.stringify(loaded) === settingsKey) return;
+    const loadedStr = JSON.stringify(loaded);
+    hydratedPlanRef.current = editorPlanId;
+    lastLoadedKeyRef.current = loadedStr;
+    if (loadedStr === settingsKey) return;
     loadingSettingsRef.current = true;
     setPresetId(s.preset_id ?? 0);
     setSubsOn(s.subs_on);
@@ -315,6 +322,7 @@ export function useClipPanelSettings({
       return;
     }
     if (!editorPlanId || agentRunningRef.current) return;
+    if (hydratedPlanRef.current !== editorPlanId || settingsKey === lastLoadedKeyRef.current) return;
     const settings = panelSettings();
     if (pendingSaveRef.current) window.clearTimeout(pendingSaveRef.current.timer);
     const timer = window.setTimeout(() => void flushSettings(), 600);

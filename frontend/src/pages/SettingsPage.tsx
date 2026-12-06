@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "@/components/Icon";
 import { useActiveInView } from "@/components/PageTabs";
 import { PageHead } from "@/components/ui";
@@ -31,6 +31,7 @@ export function SettingsPage() {
   const { uiV2, prefs, updatePrefs, toggleUiV2 } = useWorkspacePrefs();
   const telegramOn = on("telegram");
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const railRef = useActiveInView<HTMLElement>(".settings-tab.active", pathname);
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -70,7 +71,17 @@ export function SettingsPage() {
         title="Настройки"
         sub="Пресеты рендера, баннеры, музыка, субтитры, бренды, промпты, модули, траты Gemini"
       />
-      <div className="settings-ui-bar" role="region" aria-label="Версия интерфейса и акцентный цвет">
+      <details className="settings-ui-fold" open={!uiV2 || (typeof window !== "undefined" && window.innerWidth > 760)}>
+        <summary className="settings-ui-fold-sum">
+          <span>
+            Оформление: <b>{uiV2 ? "FABRIC 2.0" : "Старый интерфейс"}</b>
+          </span>
+          <span className="settings-ui-fold-right">
+            <span className="settings-color-dot" style={{ background: resolveAccent(prefs.accent).ac }} aria-hidden />
+            <span className="muted">изменить</span>
+          </span>
+        </summary>
+        <div className="settings-ui-bar" role="region" aria-label="Версия интерфейса и акцентный цвет">
         <div className="settings-ui-group">
           <span className="settings-ui-label">Интерфейс</span>
           <div className="settings-ui-seg" role="group" aria-label="Версия интерфейса">
@@ -128,7 +139,29 @@ export function SettingsPage() {
             </label>
           </div>
         </div>
-      </div>
+        </div>
+      </details>
+      {uiV2 ? (
+        <div className="settings-mobile-picker">
+          <label className="field">
+            <span>Раздел настроек</span>
+            <select
+              className="input"
+              value={activeKey}
+              onChange={(e) => {
+                const found = allTabs.find((t) => t.key === e.target.value);
+                if (found) navigate(found.to);
+              }}
+            >
+              {allTabs.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : null}
       <div className="settings-layout">
         {!uiV2 ? (
           <nav className="settings-rail" ref={railRef} aria-label="Разделы настроек">

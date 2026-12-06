@@ -99,6 +99,32 @@ function QuickActions() {
     { label: "Клип на песню", to: newVideoPath(null, "mv"), icon: "play", module: "music_video" },
     { label: "Объяснялка", to: newVideoPath(null, "expl"), icon: "chat", module: "explainer" },
   ];
+  if (uiV2) {
+    return (
+      <div className="home-actions">
+        <Link to={newVideoPath(null, "link")} className="home-act home-act--primary">
+          <Icon name="film" size={16} />
+          Загрузить запись / стрим
+        </Link>
+        <Link to={newVideoPath(null, "story")} className="home-act home-act--strong">
+          <Icon name="plus" size={16} />
+          Создать с нуля
+        </Link>
+        {on("series") ? (
+          <button type="button" className="home-act" onClick={openNewProject}>
+            <Icon name="folder" size={16} />
+            Новый проект
+          </button>
+        ) : null}
+        {prefs.guideDismissed ? (
+          <button type="button" className="home-act" onClick={() => updatePrefs({ guideDismissed: false })}>
+            <Icon name="check" size={15} />
+            Шаг за шагом
+          </button>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div className="home-actions">
       <Link to={newVideoPath(null)} className="home-act home-act--primary">
@@ -119,12 +145,6 @@ function QuickActions() {
             {l.label}
           </Link>
         ))}
-      {uiV2 && prefs.guideDismissed ? (
-        <button type="button" className="home-act" onClick={() => updatePrefs({ guideDismissed: false })}>
-          <Icon name="check" size={15} />
-          Шаг за шагом
-        </button>
-      ) : null}
     </div>
   );
 }
@@ -159,7 +179,7 @@ function StepByStepGuide({ summary }: { summary: HomeSummary }) {
       {
         id: "goal",
         title: "Подстройте рабочее пространство под задачу",
-        desc: `Выбрана цель «${activeGoal.label}». Можно скрыть лишние разделы в «Вид» — все функции всегда останутся в «Возможностях».`,
+        desc: `Выбрана цель «${activeGoal.label}». Внешний вид настраивается в «Вид», а тяжёлые движки — в «Настройки → Модули».`,
         done: prefs.preset === activeGoal.id,
         ctaLabel: prefs.preset === activeGoal.id ? "Изменить вид" : `Применить вид «${activeGoal.label}»`,
         onAction: () => {
@@ -377,8 +397,12 @@ function Waiting({ block }: { block: Block<HomeWaiting> }) {
   const { uiV2 } = useWorkspacePrefs();
   const err = blockError(block);
   const w = blockOk(block);
+  const feedPending = (w?.feed?.review ?? 0) + (w?.feed?.ready_unposted ?? 0);
+  const inboxPending = (w?.approvals?.count ?? 0) + (w?.questions ? w.questions.questions + w.questions.memes : 0);
+  const headerTo = uiV2 && feedPending > 0 && inboxPending === 0 ? "/feed?f=review" : "/inbox";
+  const headerMore = uiV2 && feedPending > 0 && inboxPending === 0 ? `Открыть в Ленте (${feedPending})` : "Входящие";
   return (
-    <Section title={uiV2 ? "Требует внимания" : "Ждёт тебя"} to="/inbox" more="Входящие" className="home-span">
+    <Section title={uiV2 ? "Требует внимания" : "Ждёт тебя"} to={headerTo} more={headerMore} className="home-span">
       {err || !w ? (
         <Failed error={err ?? "нет данных"} />
       ) : (
@@ -845,7 +869,13 @@ export function HomePage() {
           <h1>{greeting(now)}</h1>
           <p className="home-date">
             {date.charAt(0).toUpperCase() + date.slice(1)}
-            {waiting ? (waiting.total ? ` · ждёт тебя: ${waiting.total}` : " · всё разобрано") : ""}
+            {waiting
+              ? waiting.total
+                ? waiting.feed && (waiting.feed.review + waiting.feed.ready_unposted) > 0
+                  ? ` · в Ленте ждут: ${waiting.feed.review + waiting.feed.ready_unposted}`
+                  : ` · ждёт внимания: ${waiting.total}`
+                : " · всё разобрано"
+              : ""}
           </p>
         </div>
         <QuickActions />
@@ -862,7 +892,7 @@ export function HomePage() {
           <Upcoming block={q.data.upcoming} />
           <TopWeek block={q.data.top_week} />
           <Working block={q.data.working} />
-          <Spend block={q.data.spend} />
+          {!uiV2 ? <Spend block={q.data.spend} /> : null}
           <Projects block={q.data.projects} />
           <Examples block={q.data.examples} />
         </div>

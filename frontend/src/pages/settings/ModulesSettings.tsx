@@ -6,7 +6,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Icon } from "@/components/Icon";
 import { ErrorState, Loading } from "@/components/ui";
 import { useToast } from "@/components/Toast";
-import { WORKSPACE_PRESETS, useWorkspacePrefs } from "@/lib/workspacePrefs";
+import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 
 const COST: Record<ModuleCost, { label: string; color: string; soft: string }> = {
   cpu: { label: "CPU", color: "var(--info)", soft: "var(--info-soft)" },
@@ -36,12 +36,14 @@ type StatusFilter = "all" | "on" | "off";
 export function ModulesSettings() {
   const qc = useQueryClient();
   const toast = useToast();
-  const { uiV2, prefs, applyPreset } = useWorkspacePrefs();
+  const { uiV2 } = useWorkspacePrefs();
   // Ресурсы живые: раз в 5 с, пока страница открыта.
   const q = useQuery({ queryKey: modulesKey, queryFn: modulesApi.get, refetchInterval: 5000 });
   const [pending, setPending] = useState<Pending | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [showTech, setShowTech] = useState(false);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
   const byId = useMemo(() => new Map((q.data?.modules ?? []).map((m) => [m.id, m])), [q.data]);
   const name = (id: string) => byId.get(id)?.name ?? id;
 
@@ -50,6 +52,7 @@ export function ModulesSettings() {
       modulesApi.set(changes, confirm),
     onSuccess: (view) => {
       setPending(null);
+      setSaveErr(null);
       qc.setQueryData(modulesKey, view);
       // Пункты меню и панели других страниц смотрят в тот же кэш; остальное — перечитать.
       void qc.invalidateQueries();
@@ -57,16 +60,25 @@ export function ModulesSettings() {
       if (changed.length)
         toast.success(changed.map(([id, on]) => `${name(id)} — ${on ? "включён" : "выключен"}`).join(", "));
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не получилось"),
+    onError: (e) => {
+      const msg = e instanceof ApiError ? e.message : "Не получилось сохранить изменения модулей";
+      setSaveErr(msg);
+      toast.error(msg);
+    },
   });
   // Сначала — что изменится (dry_run): каскад зависимостей спрашиваем у владельца.
   const preview = useMutation({
     mutationFn: (changes: Record<string, boolean>) => modulesApi.dryRun(changes).then((plan) => ({ changes, plan })),
     onSuccess: ({ changes, plan }) => {
+      setSaveErr(null);
       if (plan.also_off.length || plan.also_on.length) setPending({ changes, plan });
       else apply.mutate({ changes, confirm: true });
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не получилось"),
+    onError: (e) => {
+      const msg = e instanceof ApiError ? e.message : "Не получилось проверить изменение модуля";
+      setSaveErr(msg);
+      toast.error(msg);
+    },
   });
 
   if (q.isLoading) return <Loading />;
@@ -128,7 +140,7 @@ export function ModulesSettings() {
             <div key={g.id} className="panel" style={{ display: "grid", gap: 2, padding: 0, overflow: "hidden" }}>
               <div style={{ padding: "12px 16px 6px", fontWeight: 600 }}>{g.name}</div>
               {items.map((m) => (
-                <ModuleRow key={m.id} m={m} name={name} busy={busy} onToggle={(v) => toggle(m, v)} />
+                <ModuleRow key={m.id} m={m} name={name} busy={busy} showTech={showTech} onToggle={(v) => toggle(m, v)} />
               ))}
             </div>
           );
@@ -151,23 +163,14 @@ export function ModulesSettings() {
     );
   });
 
-  const enablePresetModules = (ids: string[]) => {
-    const changes: Record<string, boolean> = {};
-    for (const id of ids) {
-      const m = byId.get(id);
-      if (m && !m.enabled && m.locked !== "env") changes[id] = true;
-    }
-    if (Object.keys(changes).length) preview.mutate(changes);
-  };
-
   return (
     <div className="caps-page">
       <div className="panel caps-head">
         <div className="caps-head-row">
           <div>
-            <strong className="caps-title">Возможности сервиса</strong>
+            <strong className="caps-title">Модули и движки сервиса</strong>
             <p className="muted caps-sub">
-              Отключайте лишние части комбайна — они не тратят память и не засоряют меню, а все сохранённые данные остаются на месте.
+              Здесь выключаются фоновые движки и тяжёлые функции (для экономии памяти). Внешний вид, цвет и порядок меню настраиваются отдельно в кнопке «Вид» сверху.
             </p>
           </div>
           <span className="caps-counter mono">
@@ -175,40 +178,21 @@ export function ModulesSettings() {
           </span>
         </div>
 
-        <div className="caps-presets">
-          {WORKSPACE_PRESETS.map((p) => {
-            const active = prefs.preset === p.id;
-            const missingIds = p.recommendedModules.filter((id) => {
-              const m = byId.get(id);
-              return m && !m.enabled && m.locked !== "env";
-            });
-            return (
-              <div key={p.id} className={`caps-preset${active ? " on" : ""}`}>
-                <button
-                  type="button"
-                  className="caps-preset-main"
-                  onClick={() => applyPreset(p.id)}
-                >
-                  <span className="caps-preset-top">
-                    <b>{p.label}</b>
-                    {active ? <span className="view-preset-badge">выбрано</span> : null}
-                  </span>
-                  <span className="caps-preset-desc">{p.desc}</span>
-                </button>
-                {missingIds.length > 0 ? (
-                  <button
-                    type="button"
-                    className="btn ghost sm caps-preset-sync"
-                    disabled={busy}
-                    onClick={() => enablePresetModules(missingIds)}
-                  >
-                    Включить нужные ({missingIds.length})
-                  </button>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
+        {saveErr ? (
+          <div
+            role="alert"
+            style={{
+              padding: "10px 12px",
+              borderRadius: 8,
+              border: "1px solid var(--danger)",
+              background: "var(--danger-soft)",
+              color: "var(--danger)",
+              fontSize: 13,
+            }}
+          >
+            Не удалось изменить модуль: {saveErr}
+          </div>
+        ) : null}
 
         <details className="caps-res-details">
           <summary className="caps-res-summary">
@@ -260,6 +244,14 @@ export function ModulesSettings() {
           >
             Выключено ({offCount})
           </button>
+          <button
+            type="button"
+            className={`pill${showTech ? " on" : ""}`}
+            onClick={() => setShowTech((v) => !v)}
+            title="Показать внутренние коды модулей и технические детали"
+          >
+            Тех. детали
+          </button>
         </div>
       </div>
 
@@ -293,15 +285,25 @@ export function ModulesSettings() {
   );
 }
 
+function humanizeModuleDesc(desc: string): string {
+  return desc
+    .replace(/\s*\((?:OpenCV|YuNet|YOLOX|BiRefNet|LaMa|yt-dlp|aria2c|demucs|DEMUCS_CMD|FFmpeg|Playwright|MCP|Claude Code)[^)]*\)/gi, "")
+    .replace(/\b(?:STORIES_EPISODE_CAP_RUB|DEMUCS_CMD|build_app_promo|MODULES_DISABLED|MODULES_ENABLED)\b/g, "настройки сервера")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function ModuleRow({
   m,
   name,
   busy,
+  showTech = true,
   onToggle,
 }: {
   m: ServiceModule;
   name: (id: string) => string;
   busy: boolean;
+  showTech?: boolean;
   onToggle: (next: boolean) => void;
 }) {
   const locked = m.locked === "env";
@@ -320,22 +322,24 @@ function ModuleRow({
       <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span style={{ fontWeight: 500 }}>{m.name}</span>
-          <span className="mono muted" style={{ fontSize: 11 }}>
-            {m.id}
-          </span>
+          {showTech ? (
+            <span className="mono muted" style={{ fontSize: 11 }}>
+              {m.id}
+            </span>
+          ) : null}
           {m.cost.map((c) => (
             <CostBadge key={c} cost={c} note={m.cost_note} />
           ))}
           {locked ? (
-            <span className="badge" title="Задано переменной окружения — меняется только там">
-              env
+            <span className="badge" title="Задано настройками сервера — меняется только там">
+              сервер
             </span>
           ) : null}
         </div>
         <div className="muted" style={{ fontSize: 13 }}>
-          {m.description}
+          {showTech ? m.description : humanizeModuleDesc(m.description)}
         </div>
-        {m.cost_note ? (
+        {showTech && m.cost_note ? (
           <div className="muted" style={{ fontSize: 12 }}>
             Нагрузка: {m.cost_note}
           </div>

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accountsApi, type AccountCreate } from "@/api/accounts";
 import { qk } from "@/api/keys";
@@ -45,6 +46,7 @@ export function AccountsSettings() {
   const [proxy, setProxy] = useState("");
   const [cookie, setCookie] = useState("");
   const [clearProxy, setClearProxy] = useState(false);
+  const [addMode, setAddMode] = useState<"browser" | "cookies">("browser");
   // Та же площадка и метка — это обновление cookie: пустой прокси прежний прокси не трогает.
   const existing = query.data?.find((a) => a.platform === platform && a.label === label.trim());
 
@@ -86,118 +88,78 @@ export function AccountsSettings() {
     successMessage: () => "Аккаунт удалён",
   });
 
-  return (
-    <div style={{ display: "grid", gap: 18 }}>
-      <BrowserProfilesPanel accounts={query.data ?? []} />
-      <OfficialApiSettings />
-      <div className="panel" style={{ display: "grid", gap: 12, maxWidth: 640 }}>
-        <strong>Добавить аккаунт</strong>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <label className="field" style={{ flex: 1, minWidth: 140 }}>
-            <span>Платформа</span>
-            <select className="input" value={platform} onChange={(e) => setPlatform(e.target.value)}>
-              <option value="youtube">youtube</option>
-              <option value="tiktok">tiktok</option>
-              <option value="instagram">instagram</option>
-            </select>
-          </label>
-          <label className="field" style={{ flex: 2, minWidth: 180 }}>
-            <span>Метка</span>
-            <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="main" />
-          </label>
-        </div>
-        <label className="field">
-          <span>Прокси (необязательно)</span>
-          <input
-            className="input"
-            value={proxy}
-            onChange={(e) => setProxy(e.target.value)}
-            placeholder="http://user:pass@host:port"
-          />
-          {existing?.proxy_configured ? (
-            <span className="muted" style={{ fontSize: 12 }}>
-              Сейчас: {existing.proxy_display}. Пусто — прокси останется прежним.
+  const isLoginBroken = (acc: Account) => {
+    if (acc.oauth_connected && (acc.publish_method === "api" || acc.publish_method === "inbox")) return false;
+    return (
+      !acc.has_required_cookies ||
+      acc.session_state === "needs_reauth" ||
+      acc.session_state === "captcha" ||
+      acc.gsession_state === "dead"
+    );
+  };
+  const brokenCount = (query.data ?? []).filter(isLoginBroken).length;
+
+  const accountsListBlock = query.isLoading ? (
+    <Loading />
+  ) : query.isError ? (
+    <ErrorState error={query.error} onRetry={() => query.refetch()} />
+  ) : !query.data?.length ? (
+    <span className="muted">Подключённых аккаунтов пока нет — добавьте первый ниже.</span>
+  ) : (
+    <div style={{ display: "grid", gap: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <strong>Подключённые аккаунты ({query.data.length})</strong>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", fontSize: 13 }}>
+          {brokenCount > 0 ? (
+            <span style={{ color: "var(--danger)", fontWeight: 600 }}>
+              Нужно обновить вход: {brokenCount}
             </span>
           ) : null}
-        </label>
-        {existing?.proxy_configured && !proxy.trim() ? (
-          <label className="check">
-            <input type="checkbox" checked={clearProxy} onChange={(e) => setClearProxy(e.target.checked)} />
-            <span>Убрать прокси: публиковать с адреса сервера</span>
-          </label>
-        ) : null}
-        <label className="field">
-          <span>Cookies</span>
-          <textarea
-            className="input"
-            rows={4}
-            value={cookie}
-            onChange={(e) => setCookie(e.target.value)}
-            placeholder="Вставьте экспортированные cookies (Netscape или JSON)"
-          />
-        </label>
-        {platform === "youtube" ? <YouTubeCookieGuide /> : null}
-        <div>
-          <button
-            className="btn primary"
-            disabled={create.isPending || !label.trim() || !cookie.trim()}
-            onClick={() =>
-              create.mutate({
-                platform,
-                label: label.trim(),
-                cookie: cookie.trim(),
-                proxy_url: proxy.trim() || undefined,
-                clear_proxy: clearProxy && !proxy.trim() ? true : undefined,
-              })
-            }
-          >
-            {create.isPending ? "Сохранение…" : "Сохранить аккаунт"}
-          </button>{" "}
-          <button
-            className="btn"
-            disabled={createInBrowser.isPending || !label.trim() || Boolean(cookie.trim())}
-            title="Без cookie: окно браузера сервиса через прокси аккаунта, входите сами"
-            onClick={() => createInBrowser.mutate()}
-          >
-            {createInBrowser.isPending ? "Открываю…" : "…или войти в браузере сервиса"}
-          </button>
+          <Link to="/settings/proxy" className="muted" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>
+            Прокси для скачивания (Twitch / Gemini) →
+          </Link>
         </div>
-        <span className="muted" style={{ fontSize: 12 }}>
-          Вход в браузере сервиса надёжнее cookie: тот же браузер, прокси и UA потом и загружают, и заходят. Нужен свой
-          прокси аккаунта.
-        </span>
       </div>
-
-      {query.isLoading ? (
-        <Loading />
-      ) : query.isError ? (
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      ) : !query.data?.length ? (
-        <span className="muted">Аккаунтов пока нет</span>
-      ) : (
-        <div className="card-grid">
-          {query.data.map((acc) => (
-            <div key={acc.id} className="panel" style={{ display: "grid", gap: 8 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div className="card-grid">
+        {query.data.map((acc) => {
+          const broken = isLoginBroken(acc);
+          const apiReady = acc.oauth_connected && (acc.publish_method === "api" || acc.publish_method === "inbox");
+          const h = healthOf(acc.id);
+          return (
+            <div key={acc.id} className="panel" style={{ display: "grid", gap: 10, alignContent: "start" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <strong>
                   {acc.platform} · {acc.label}
                 </strong>
-                {acc.oauth_connected && (acc.publish_method === "api" || acc.publish_method === "inbox") ? (
+                {apiReady ? (
                   <Badge status="ok">готов · API</Badge>
-                ) : (
-                  <Badge status={acc.has_required_cookies ? "ok" : "needs_reauth"}>
-                    {acc.has_required_cookies ? "готов" : "re-auth"}
+                ) : broken ? (
+                  <Badge status="needs_reauth">
+                    {acc.session_state === "captcha" ? "нужна капча" : "вход слетел"}
                   </Badge>
+                ) : (
+                  <Badge status="ok">готов</Badge>
                 )}
               </div>
               <div className="muted" style={{ fontSize: 13, display: "grid", gap: 3 }}>
-                <span>cookies: {acc.cookie_count}</span>
-                <span>прокси: {acc.proxy_display}</span>
-                {acc.missing_cookies ? <span style={{ color: "var(--warn)" }}>не хватает: {acc.missing_cookies}</span> : null}
+                <span>cookies: {acc.cookie_count} · прокси: {acc.proxy_display}</span>
+                {acc.missing_cookies ? <span style={{ color: "var(--warn)" }}>не хватает cookies: {acc.missing_cookies}</span> : null}
+                {broken && (acc.session_state === "needs_reauth" || acc.gsession_state === "dead") ? (
+                  <span style={{ color: "var(--danger)" }}>
+                    Сессия истекла — обновите куки или войдите в браузере сервиса кнопками ниже.
+                  </span>
+                ) : null}
               </div>
-              {healthOf(acc.id) ? (
+              <AccountQuickActions
+                account={acc}
+                broken={broken}
+                hasHealthPanel={Boolean(h)}
+                onBrowserLogin={() => startLogin.mutate({ id: acc.id, label: acc.label })}
+                browserBusy={startLogin.isPending}
+              />
+              {h ? (
                 <AccountSessionPanel
-                  health={healthOf(acc.id)!}
+                  health={h}
                   onLogin={() => startLogin.mutate({ id: acc.id, label: acc.label })}
                 />
               ) : null}
@@ -213,9 +175,149 @@ export function AccountsSettings() {
                 </div>
               </AccountAdvancedFold>
             </div>
-          ))}
-        </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const addAccountBlock = (
+    <div className="panel" style={{ display: "grid", gap: 12, maxWidth: 660 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <strong>Подключить новый аккаунт</strong>
+        {uiV2 ? (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={addMode === "browser"}
+              className={`pill${addMode === "browser" ? " on" : ""}`}
+              onClick={() => setAddMode("browser")}
+            >
+              1. В браузере (рекомендуем)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={addMode === "cookies"}
+              className={`pill${addMode === "cookies" ? " on" : ""}`}
+              onClick={() => setAddMode("cookies")}
+            >
+              2. Вставить cookies
+            </button>
+          </div>
+        ) : null}
+      </div>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <label className="field" style={{ flex: 1, minWidth: 140 }}>
+          <span>Платформа</span>
+          <select className="input" value={platform} onChange={(e) => setPlatform(e.target.value)}>
+            <option value="youtube">YouTube</option>
+            <option value="tiktok">TikTok</option>
+            <option value="instagram">Instagram</option>
+          </select>
+        </label>
+        <label className="field" style={{ flex: 2, minWidth: 180 }}>
+          <span>Название / метка</span>
+          <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Например: main" />
+        </label>
+      </div>
+      <label className="field">
+        <span>Прокси аккаунта (необязательно для cookies, желательно для браузера)</span>
+        <input
+          className="input"
+          value={proxy}
+          onChange={(e) => setProxy(e.target.value)}
+          placeholder="http://user:pass@host:port или логин:пароль:хост:порт"
+        />
+        {existing?.proxy_configured ? (
+          <span className="muted" style={{ fontSize: 12 }}>
+            Сейчас: {existing.proxy_display}. Пусто — прокси останется прежним.
+          </span>
+        ) : null}
+      </label>
+      {existing?.proxy_configured && !proxy.trim() ? (
+        <label className="check">
+          <input type="checkbox" checked={clearProxy} onChange={(e) => setClearProxy(e.target.checked)} />
+          <span>Убрать прокси: публиковать с адреса сервера</span>
+        </label>
+      ) : null}
+      {!uiV2 || addMode === "cookies" ? (
+        <>
+          <label className="field">
+            <span>Cookies</span>
+            <textarea
+              className="input"
+              rows={4}
+              value={cookie}
+              onChange={(e) => setCookie(e.target.value)}
+              placeholder="Вставьте экспортированные cookies (Netscape или JSON)"
+            />
+          </label>
+          {platform === "youtube" ? <YouTubeCookieGuide /> : null}
+        </>
+      ) : (
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          Откроется окно браузера сервиса через прокси аккаунта: вы сами вводите логин/пароль, а сервис сохраняет живую сессию.
+        </p>
       )}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {!uiV2 || addMode === "browser" ? (
+          <button
+            className="btn primary"
+            disabled={createInBrowser.isPending || !label.trim() || (!uiV2 && Boolean(cookie.trim()))}
+            title="Окно браузера сервиса через прокси аккаунта: входите сами"
+            onClick={() => createInBrowser.mutate()}
+          >
+            {createInBrowser.isPending ? "Открываю браузер…" : "Войти в браузере сервиса"}
+          </button>
+        ) : null}
+        {!uiV2 || addMode === "cookies" ? (
+          <button
+            className="btn primary"
+            disabled={create.isPending || !label.trim() || !cookie.trim()}
+            onClick={() =>
+              create.mutate({
+                platform,
+                label: label.trim(),
+                cookie: cookie.trim(),
+                proxy_url: proxy.trim() || undefined,
+                clear_proxy: clearProxy && !proxy.trim() ? true : undefined,
+              })
+            }
+          >
+            {create.isPending ? "Сохранение…" : "Сохранить cookies"}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  if (uiV2) {
+    return (
+      <div style={{ display: "grid", gap: 18 }}>
+        {accountsListBlock}
+        {addAccountBlock}
+        <details className="panel acc-v2-more" style={{ padding: "12px 16px" }}>
+          <summary style={{ cursor: "pointer", fontWeight: 600 }}>
+            Для продвинутых: профили браузера (Антидетект / CDP) и официальные OAuth API
+          </summary>
+          <div style={{ display: "grid", gap: 18, marginTop: 14 }}>
+            <BrowserProfilesPanel accounts={query.data ?? []} />
+            <OfficialApiSettings />
+          </div>
+        </details>
+        {login ? <BrowserLoginDialog accountId={login.id} label={login.label} onClose={() => setLogin(null)} /> : null}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: "grid", gap: 18 }}>
+      <BrowserProfilesPanel accounts={query.data ?? []} />
+      <OfficialApiSettings />
+      {addAccountBlock}
+      {accountsListBlock}
       {login ? <BrowserLoginDialog accountId={login.id} label={login.label} onClose={() => setLogin(null)} /> : null}
     </div>
   );
@@ -384,6 +486,125 @@ function AccountProxyForm({ account }: { account: Account }) {
         <button className="btn ghost sm" disabled={save.isPending} onClick={() => save.mutate("")}>
           Убрать
         </button>
+      ) : null}
+    </div>
+  );
+}
+
+
+/** Прямые действия прямо на карточке аккаунта: обновить куки, войти в браузере, проверить прокси. */
+function AccountQuickActions({
+  account,
+  broken,
+  hasHealthPanel,
+  onBrowserLogin,
+  browserBusy,
+}: {
+  account: Account;
+  broken: boolean;
+  hasHealthPanel: boolean;
+  onBrowserLogin: () => void;
+  browserBusy: boolean;
+}) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [updatingCookies, setUpdatingCookies] = useState(false);
+  const [cookieText, setCookieText] = useState("");
+  const [proxyCheckResult, setProxyCheckResult] = useState<string | null>(null);
+
+  const updateCookies = useMutation({
+    mutationFn: () =>
+      accountsApi.create({
+        platform: account.platform,
+        label: account.label,
+        cookie: cookieText.trim(),
+      }),
+    onSuccess: () => {
+      toast.success(`Cookies для «${account.label}» обновлены`);
+      setCookieText("");
+      setUpdatingCookies(false);
+      qc.invalidateQueries({ queryKey: qk.accounts });
+      qc.invalidateQueries({ queryKey: qk.accountHealth });
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось обновить cookies"),
+  });
+
+  const checkProxy = useMutation({
+    mutationFn: () => accountsApi.checkProxy(account.id),
+    onSuccess: (h) => {
+      const msg = h.proxy.ip ? `${h.proxy.ip}${h.proxy.country ? ` (${h.proxy.country})` : ""}` : "прокси отвечает";
+      setProxyCheckResult(msg);
+      toast.success(`Прокси «${account.label}»: ${msg}`);
+      qc.invalidateQueries({ queryKey: qk.accountHealth });
+    },
+    onError: (e) => {
+      const msg = e instanceof ApiError ? e.message : "Прокси не отвечает";
+      setProxyCheckResult(`ошибка: ${msg}`);
+      toast.error(msg);
+    },
+  });
+
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <button
+          type="button"
+          className={`btn sm${broken ? " primary" : ""}`}
+          onClick={() => setUpdatingCookies((v) => !v)}
+        >
+          {updatingCookies ? "Скрыть поле cookies" : "Обновить куки"}
+        </button>
+        {!hasHealthPanel ? (
+          <>
+            <button
+              type="button"
+              className="btn sm"
+              disabled={browserBusy}
+              onClick={onBrowserLogin}
+              title="Открыть окно браузера сервиса и войти заново"
+            >
+              Войти в браузере
+            </button>
+            <button
+              type="button"
+              className="btn ghost sm"
+              disabled={checkProxy.isPending}
+              onClick={() => checkProxy.mutate()}
+              title="Проверить IP выхода и доступность прокси этого аккаунта"
+            >
+              {checkProxy.isPending ? "Проверяю…" : "Проверить прокси"}
+            </button>
+          </>
+        ) : null}
+      </div>
+      {proxyCheckResult ? (
+        <span className="muted" style={{ fontSize: 12 }}>
+          Выход прокси: <b>{proxyCheckResult}</b>
+        </span>
+      ) : null}
+      {updatingCookies ? (
+        <div style={{ display: "grid", gap: 6, padding: 10, borderRadius: 8, background: "var(--surface-2)", border: "1px solid var(--border)" }}>
+          <textarea
+            className="input mono"
+            rows={3}
+            value={cookieText}
+            onChange={(e) => setCookieText(e.target.value)}
+            placeholder="Вставьте новые cookies (Netscape или JSON) — текущий прокси аккаунта сохранится"
+          />
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn primary sm"
+              disabled={updateCookies.isPending || !cookieText.trim()}
+              onClick={() => updateCookies.mutate()}
+            >
+              {updateCookies.isPending ? "Сохраняю…" : "Сохранить новые куки"}
+            </button>
+            <button type="button" className="btn ghost sm" onClick={() => setUpdatingCookies(false)}>
+              Отмена
+            </button>
+          </div>
+        </div>
       ) : null}
     </div>
   );

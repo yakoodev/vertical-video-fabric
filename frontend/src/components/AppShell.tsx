@@ -126,12 +126,20 @@ function AppShellInner() {
   }, [location.pathname, location.search, navigate, on, openCreate]);
 
   const showStepReturn = uiV2 && Boolean(prefs.stepReturn) && location.pathname !== "/";
+  const hasProjectTrail =
+    where.head === "p" || where.head === "v" || Boolean(where.clipId) || Boolean(where.releaseKey);
 
   return (
     <div className="shell">
-      <Sidebar nav={nav.data} projectId={projectId} onCreateProject={openNewProject} onKeys={openKeys} />
+      <Sidebar
+        nav={nav.data}
+        projectId={projectId}
+        onCreateProject={openNewProject}
+        onKeys={openKeys}
+        onOpenView={openViewSettings}
+      />
       <main className="content">
-        <header className="top">
+        <header className={`top${uiV2 && !hasProjectTrail ? " top--mobile-compact" : ""}`}>
           {/* В монтаже боковой панели нет: знак FABRIC в шапке так же ведёт на «Главную». */}
           <Link to="/" className="top-home" title="На главную" aria-label="На главную">
             <BrandMark size={22} />
@@ -150,10 +158,10 @@ function AppShellInner() {
                 <span className="tool-view-short">Вид</span>
               </button>
             ) : null}
-            <button type="button" className="tool tool-search" onClick={() => setPalette(true)} title="Поиск и команды (Ctrl K)">
+            <button type="button" className="tool tool-search" onClick={() => setPalette(true)} title="Поиск и команды">
               <Icon name="search" size={16} />
               <span>
-                Поиск<em> Ctrl K</em>
+                Поиск<em className="kbd-hint"> Ctrl K</em>
               </span>
             </button>
             {on("agent_chat") ? (

@@ -28,9 +28,9 @@ export function EditorViewBar({ session }: { session: DraftsEditorSession }) {
           К клипу
         </Link>
       ) : null}
-      <button className="btn ed-back" onClick={backToMoments} title="Вернуться к списку черновиков (или кнопка «Назад» браузера)">
+      <button className="btn ed-back" onClick={backToMoments} title="Вернуться к списку черновиков">
         <span className="ed-back-arrow" aria-hidden>←</span>
-        Назад к черновикам
+        К черновикам
       </button>
       <div className="ed-crumb">
         <span className="ed-crumb-title">{activePlan?.title || (activePlan ? `Клип #${activePlan.id}` : "")}</span>
@@ -64,16 +64,16 @@ export function EditorViewBar({ session }: { session: DraftsEditorSession }) {
         onClick={() => activePlan && undoEdit.mutate(activePlan.id)}
         title="Шаг назад по последней правке клипа (Ctrl+Z): настройки, куски, субтитры, мемы"
       >
-        {undoEdit.isPending ? "…" : "↩ Шаг назад"}
+        {undoEdit.isPending ? "…" : "↩ Назад"}
       </button>
       <button
         className="btn ed-undo-btn"
         style={{ marginLeft: 0 }}
         disabled={!activePlan || redoEdit.isPending}
         onClick={() => activePlan && redoEdit.mutate(activePlan.id)}
-        title="Вернуть то, что отменил шаг назад (Ctrl+Shift+Z). После новой правки вперёд уже нельзя"
+        title="Вернуть отменённую правку (Ctrl+Shift+Z)"
       >
-        {redoEdit.isPending ? "…" : "↪ Шаг вперёд"}
+        {redoEdit.isPending ? "…" : "↪ Вперёд"}
       </button>
       {activePlan?.has_montage_backup ? (
         <button

@@ -287,3 +287,45 @@
   .ed-tabs { flex-direction: row; overflow-x: auto; }
   .ed-phone-screen { height: 380px; }
 }
+
+
+/* FABRIC 2.0 — Viewport-fitted Editor & Single-line Viewbar */
+:root[data-ui="v2"] .ed-viewbar {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root[data-ui="v2"] .ed-viewbar::-webkit-scrollbar {
+  display: none;
+}
+:root[data-ui="v2"] .ed-viewbar > .btn,
+:root[data-ui="v2"] .ed-viewbar > a.btn {
+  flex: none;
+  white-space: nowrap;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+:root[data-ui="v2"] .ed-crumb {
+  min-width: 100px;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+:root[data-ui="v2"] .ed-tabs {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+:root[data-ui="v2"] .ed-tabs::-webkit-scrollbar {
+  display: none;
+}
+:root[data-ui="v2"] .ed-phone {
+  padding: 8px;
+}
+:root[data-ui="v2"] .ed-phone-screen {
+  height: clamp(320px, calc(100vh - 440px), 540px);
+}
+:root[data-ui="v2"] .ed-phone-screen[data-fmt]:not([data-fmt="9:16"]) {
+  width: min(100%, calc(clamp(320px, calc(100vh - 440px), 540px) * var(--fmt-k)));
+}

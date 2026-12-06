@@ -9,7 +9,12 @@ import { useToast } from "@/components/Toast";
 import { isSourceFileMissing } from "@/components/MissingSourceNotice";
 import { useModules } from "@/hooks/useModules";
 
-const PROVIDERS = ["action", "polza", "gemini", "artemox", "mock"];
+const PROVIDERS: { value: string; label: string }[] = [
+  { value: "action", label: "Авто — поиск лучших моментов" },
+  { value: "polza", label: "Polza (ИИ-анализ)" },
+  { value: "gemini", label: "Gemini (ИИ-анализ)" },
+  { value: "artemox", label: "Artemox (ИИ-анализ)" },
+];
 
 /**
  * «Запустить анализ»: пресет, провайдер, свой промпт, транскрипт. Один компонент на вкладку
@@ -19,7 +24,7 @@ export function AnalyzeForm({ source, title = "Запустить анализ",
   const qc = useQueryClient();
   const toast = useToast();
   const { on: moduleOn } = useModules();
-  const [provider, setProvider] = useState(PROVIDERS[0]);
+  const [provider, setProvider] = useState(PROVIDERS[0].value);
   const [prompt, setPrompt] = useState("");
   const [presetId, setPresetId] = useState(0);
   const [useTranscript, setUseTranscript] = useState(true);
@@ -67,17 +72,22 @@ export function AnalyzeForm({ source, title = "Запустить анализ",
             ))}
           </select>
         </label>
-        <label className="field" style={{ width: 130 }}>
-          <span>Провайдер</span>
+      </div>
+      <details style={{ fontSize: 13 }}>
+        <summary className="muted" style={{ cursor: "pointer" }}>
+          Движок ИИ: <b>{PROVIDERS.find((p) => p.value === provider)?.label ?? provider}</b> (изменить)
+        </summary>
+        <label className="field" style={{ marginTop: 8 }}>
+          <span>Движок анализа</span>
           <select className="input" value={provider} onChange={(e) => setProvider(e.target.value)}>
             {PROVIDERS.map((p) => (
-              <option key={p} value={p}>
-                {p}
+              <option key={p.value} value={p.value}>
+                {p.label}
               </option>
             ))}
           </select>
         </label>
-      </div>
+      </details>
       <textarea
         className="input"
         rows={2}

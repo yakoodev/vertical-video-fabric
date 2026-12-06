@@ -156,6 +156,8 @@ export function useAgentPointers(session: DraftsEditorSession) {
         selection: selectionRef(),
         items: composerRefs(clipId),
       };
+      const isIdleInitial = !sent.current && !body.playing && !body.selection && !body.items.length && body.playhead === 0;
+      if (isIdleInitial) return;
       const json = JSON.stringify(body);
       if (json === sent.current) return;
       sent.current = json;

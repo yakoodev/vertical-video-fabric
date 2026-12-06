@@ -168,15 +168,15 @@ export function EditorInspector({ session }: { session: DraftsEditorSession }) {
             onClick={() => activePlan && batch.mutate([activePlan.id])}
             title={recordMissing ? "Для рендера нужна запись стрима" : "Рендер только этого клипа с текущими настройками"}
           >
-            {batch.isPending ? "Запуск…" : "▶ Рендерить (1)"}
+            {batch.isPending ? "Запуск…" : "▶ Рендерить клип"}
           </button>
           <button
             className="btn"
             disabled={batch.isPending || !selected.size || recordMissing}
             onClick={() => batch.mutate(undefined)}
-            title={recordMissing ? "Для рендера нужна запись стрима" : "Рендер всех отмеченных «в рендер» на странице черновиков"}
+            title={recordMissing ? "Для рендера нужна запись стрима" : "Рендер всех отмеченных на странице черновиков"}
           >
-            Выбранные ({selected.size})
+            Все выбранные ({selected.size})
           </button>
         </div>
       </div>

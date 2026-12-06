@@ -48,37 +48,43 @@ function ZeroViewsPanel() {
   });
   if (!statsOn || !draft) return null;
   return (
-    <div className="panel" style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 16 }}>
-      <label className="check">
-        <input type="checkbox" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} />
-        Тревога «0 просмотров»
-      </label>
-      <span className="muted">через</span>
-      <input
-        className="input series-num"
-        style={{ width: 70 }}
-        type="number"
-        min={0.25}
-        step={0.5}
-        value={draft.hours}
-        onChange={(e) => setDraft({ ...draft, hours: Number(e.target.value) })}
-      />
-      <span className="muted">ч, если просмотров не больше</span>
-      <input
-        className="input series-num"
-        style={{ width: 70 }}
-        type="number"
-        min={0}
-        value={draft.threshold}
-        onChange={(e) => setDraft({ ...draft, threshold: Number(e.target.value) })}
-      />
-      <button className="btn sm" disabled={save.isPending} onClick={() => save.mutate()}>
-        Сохранить
-      </button>
-      <span className="muted" style={{ fontSize: 12.5 }}>
-        Карточка «Внимание» в «Одобрении» и в Telegram: вероятные причины и что проверить.
-      </span>
-    </div>
+    <details className="panel pub-zero-fold" style={{ marginBottom: 14, padding: "10px 14px" }}>
+      <summary style={{ cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", fontSize: 13 }}>
+        <span>
+          Тревога «0 просмотров»: <b>{draft.enabled ? `вкл (через ${draft.hours} ч, ≤ ${draft.threshold})` : "выкл"}</b>
+        </span>
+        <span className="muted">настроить</span>
+      </summary>
+      <div className="pub-zero-body" style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 10 }}>
+        <label className="check">
+          <input type="checkbox" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} />
+          Включить
+        </label>
+        <span className="pub-zero-inline">
+          <span className="muted">через</span>
+          <input
+            className="input pub-zero-num"
+            type="number"
+            min={0.25}
+            step={0.5}
+            value={draft.hours}
+            onChange={(e) => setDraft({ ...draft, hours: Number(e.target.value) })}
+          />
+          <span className="muted">ч, если ≤</span>
+          <input
+            className="input pub-zero-num"
+            type="number"
+            min={0}
+            value={draft.threshold}
+            onChange={(e) => setDraft({ ...draft, threshold: Number(e.target.value) })}
+          />
+          <span className="muted">просм.</span>
+        </span>
+        <button className="btn sm" disabled={save.isPending} onClick={() => save.mutate()}>
+          Сохранить
+        </button>
+      </div>
+    </details>
   );
 }
 
@@ -296,51 +302,77 @@ export function PublicationsPage({ embedded }: { embedded?: boolean } = {}) {
           }
         />
       ) : (
-        <div className="panel">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Статус</th>
-                <th>Заголовок</th>
-                <th>Аккаунтов</th>
-                <th>Просмотры · лайки</th>
-                <th>Расписание</th>
-                <th>Создано</th>
-              </tr>
-            </thead>
-            <tbody>
-              {query.data.map((job) => (
-                <tr key={job.id} style={{ cursor: "pointer" }}>
-                  <td>
-                    <Link to={`/pubs/${job.id}`}>{job.id}</Link>
-                  </td>
-                  <td>
-                    <Badge status={job.status} />
-                  </td>
-                  <td>
-                    <Link to={`/pubs/${job.id}`}>{job.title || "—"}</Link> <MadeByAgent job={job} />
-                    {/* Упала — что случилось простыми словами, подробности на странице публикации. */}
-                    {job.error_view && job.status !== "succeeded" ? (
-                      <div className="pub-row-err" title={job.error}>
-                        {job.error_view.text}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td>{job.targets?.length ?? 0}</td>
-                  <td>
-                    <StatsCell
-                      stats={(job.targets ?? []).map((t) => stats.data?.targets[String(t.id)])}
-                      alerts={(job.targets ?? []).map((t) => stats.data?.alerts?.[String(t.id)])}
-                    />
-                  </td>
-                  <td>{job.scheduled_at ? formatSnapshotTime(job.scheduled_at) : "—"}</td>
-                  <td className="muted">{formatSnapshotTime(job.created_at)}</td>
+        <>
+          <div className="panel pub-table-desktop">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Статус</th>
+                  <th>Заголовок</th>
+                  <th>Аккаунтов</th>
+                  <th>Просмотры · лайки</th>
+                  <th>Расписание</th>
+                  <th>Создано</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {query.data.map((job) => (
+                  <tr key={job.id} style={{ cursor: "pointer" }}>
+                    <td>
+                      <Link to={`/pubs/${job.id}`}>{job.id}</Link>
+                    </td>
+                    <td>
+                      <Badge status={job.status} />
+                    </td>
+                    <td>
+                      <Link to={`/pubs/${job.id}`}>{job.title || "—"}</Link> <MadeByAgent job={job} />
+                      {job.error_view && job.status !== "succeeded" ? (
+                        <div className="pub-row-err" title={job.error}>
+                          {job.error_view.text}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td>{job.targets?.length ?? 0}</td>
+                    <td>
+                      <StatsCell
+                        stats={(job.targets ?? []).map((t) => stats.data?.targets[String(t.id)])}
+                        alerts={(job.targets ?? []).map((t) => stats.data?.alerts?.[String(t.id)])}
+                      />
+                    </td>
+                    <td>{job.scheduled_at ? formatSnapshotTime(job.scheduled_at) : "—"}</td>
+                    <td className="muted">{formatSnapshotTime(job.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="pub-cards-mobile">
+            {query.data.map((job) => (
+              <Link key={job.id} to={`/pubs/${job.id}`} className="panel pub-mobile-card">
+                <div className="pub-mobile-card-top">
+                  <span className="mono muted">#{job.id}</span>
+                  <Badge status={job.status} />
+                  <MadeByAgent job={job} />
+                  <span className="muted" style={{ marginLeft: "auto", fontSize: 12 }}>
+                    {job.scheduled_at ? formatSnapshotTime(job.scheduled_at) : formatSnapshotTime(job.created_at)}
+                  </span>
+                </div>
+                <strong className="pub-mobile-card-title">{job.title || "Без названия"}</strong>
+                {job.error_view && job.status !== "succeeded" ? (
+                  <div className="pub-row-err">{job.error_view.text}</div>
+                ) : null}
+                <div className="pub-mobile-card-meta">
+                  <span>Аккаунтов: {job.targets?.length ?? 0}</span>
+                  <StatsCell
+                    stats={(job.targets ?? []).map((t) => stats.data?.targets[String(t.id)])}
+                    alerts={(job.targets ?? []).map((t) => stats.data?.alerts?.[String(t.id)])}
+                  />
+                </div>
+              </Link>
+            ))}
+          </div>
+        </>
       )}
     </>
   );

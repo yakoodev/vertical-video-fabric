@@ -294,6 +294,8 @@ function VersionsCard({
   });
   // «Последняя» — последний готовый файл; снимок «до отката» файла не имеет.
   const newest = view.versions.find((v) => v.status === "succeeded");
+  const activeVersions = view.versions.filter((v) => !["failed", "error"].includes(v.status));
+  const failedVersions = view.versions.filter((v) => ["failed", "error"].includes(v.status));
   const mergeable = view.neighbors.filter((n) => n.id !== view.id && n.format === view.format);
   const uploaded = Boolean(view.uploaded);
   return (
@@ -322,11 +324,11 @@ function VersionsCard({
               {view.pending.length ? <div className="cver-c" title={view.pending.join(", ")}>{view.pending.join(", ")}</div> : null}
             </div>
             <button type="button" className="btn sm" disabled={!canRender} title={canRender ? "" : "Для рендера нужна запись стрима"} onClick={onRender}>
-              Рендерить
+              Собрать с правками
             </button>
           </div>
         ) : null}
-        {view.versions.map((version) => {
+        {(activeVersions.length ? activeVersions : view.versions).map((version) => {
           const isNewest = version === newest && !view.stale;
           const isSelected = selected?.key === version.key;
           const failed = ["failed", "error"].includes(version.status);
@@ -366,11 +368,30 @@ function VersionsCard({
             </div>
           );
         })}
-        {!view.versions.length ? <p className="muted cvers-empty">Рендеров пока нет. Смотреть монтаж можно и без них.</p> : null}
+        {!view.versions.length ? <p className="muted cvers-empty">Рендеров пока нет. Предпросмотр доступен и без рендера.</p> : null}
       </div>
+      {activeVersions.length > 0 && failedVersions.length > 0 ? (
+        <details className="cvers-group">
+          <summary>Неудачные попытки рендера ({failedVersions.length})</summary>
+          <div className="cvers-list" style={{ marginTop: 8 }}>
+            {failedVersions.map((version) => (
+              <div key={version.key} className="cver">
+                <div className="cver-b">
+                  <span className="cver-l">
+                    <b>{version.label}</b>
+                    <span className="cchip bad" title={version.error}>ошибка</span>
+                  </span>
+                  <span className="cver-m">{dateTimeRu(version.at)}</span>
+                  {version.error ? <span className="cver-c" title={version.error}>{version.error}</span> : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        </details>
+      ) : null}
       {view.drafts ? <div className="cvers-drafts muted">Ещё {plural(view.drafts, "пустой черновик", "пустых черновика", "пустых черновиков")} спрятано</div> : null}
       {uploaded ? null : <details className="cvers-group">
-        <summary>Объединить или разъединить</summary>
+        <summary>Связать или разделить версии клипа</summary>
         <div className="cvers-group-b">
           {view.plans.length > 1 ? (
             <ul className="cplans">
@@ -490,7 +511,7 @@ function MetaCard({ view, onChanged }: { view: ClipView; onChanged: () => void }
       </label>
       <label className="field">
         <span>Хэштеги</span>
-        <input className="input" value={tags} onChange={(e) => { setTags(e.target.value); setSavedAt(false); }} onBlur={persist} />
+        <textarea className="input" rows={2} value={tags} onChange={(e) => { setTags(e.target.value); setSavedAt(false); }} onBlur={persist} />
       </label>
       <div className="cmeta-state muted" role="status" aria-live="polite">
         {save.isPending ? "Сохраняю…" : dirty ? "Сохранится, когда уйдёте с поля" : savedAt ? "Сохранено" : ""}
@@ -616,6 +637,7 @@ function PublishCard({ view, render }: { view: ClipView; render: { id: number; l
   const toast = useToast();
   const qc = useQueryClient();
   const { on } = useModules();
+  const { uiV2 } = useWorkspacePrefs();
   const publishingOn = on("publishing");
   const accounts = useQuery({ queryKey: qk.accounts, queryFn: accountsApi.list, enabled: publishingOn });
   const [targets, setTargets] = useState<number[]>([]);
@@ -704,11 +726,13 @@ function PublishCard({ view, render }: { view: ClipView; render: { id: number; l
         </>
       ) : null}
       <div className="cpub-btns">
-        {render ? (
-          <a className="btn big" href={`/media/clips/${render.id}`} download={`${view.name} ${render.label}.mp4`} title={`Файл версии ${render.label}`}>Скачать</a>
-        ) : (
-          <button type="button" className="btn big" disabled title="Сначала нужен рендер">Скачать</button>
-        )}
+        {!uiV2 ? (
+          render ? (
+            <a className="btn big" href={`/media/clips/${render.id}`} download={`${view.name} ${render.label}.mp4`} title={`Файл версии ${render.label}`}>Скачать</a>
+          ) : (
+            <button type="button" className="btn big" disabled title="Сначала нужен рендер">Скачать</button>
+          )
+        ) : null}
         {publishingOn ? (
           <button
             type="button"
@@ -762,6 +786,7 @@ export function ClipPage() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [watching, setWatching] = useState(false);
   const [rendering, setRendering] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const query = useQuery({
     queryKey: clipGroupKeys.view(clipId),
     queryFn: () => clipGroupsApi.view(clipId),
@@ -840,24 +865,24 @@ export function ClipPage() {
         </div>
         <div className="cpage-acts">
           {view.prev_id ? (
-            <Link className="btn" to={clipPath(view.prev_id)}><Icon name="arrow" className="flip" size={16} /> Предыдущий клип</Link>
+            <Link className="btn cpage-nav-btn" to={clipPath(view.prev_id)} title="Предыдущий клип"><Icon name="arrow" className="flip" size={16} /> <span className="cpage-nav-txt">Предыдущий</span></Link>
           ) : (
-            <span className="btn" aria-disabled="true"><Icon name="arrow" className="flip" size={16} /> Предыдущий клип</span>
+            <span className="btn cpage-nav-btn" aria-disabled="true"><Icon name="arrow" className="flip" size={16} /> <span className="cpage-nav-txt">Предыдущий</span></span>
           )}
           {view.next_id ? (
-            <Link className="btn" to={clipPath(view.next_id)}><Icon name="arrow" size={16} /> Следующий клип</Link>
+            <Link className="btn cpage-nav-btn" to={clipPath(view.next_id)} title="Следующий клип"><Icon name="arrow" size={16} /> <span className="cpage-nav-txt">Следующий</span></Link>
           ) : (
-            <span className="btn" aria-disabled="true"><Icon name="arrow" size={16} /> Следующий клип</span>
+            <span className="btn cpage-nav-btn" aria-disabled="true"><Icon name="arrow" size={16} /> <span className="cpage-nav-txt">Следующий</span></span>
           )}
           {uiV2 && selected?.url ? (
-            <a className="btn" href={selected.url} download>
-              <Icon name="down" size={16} /> Скачать
+            <a className="btn" href={selected.url} download={`${view.name} ${selected.label}.mp4`}>
+              <Icon name="download" size={16} /> Скачать
             </a>
           ) : null}
           {uploaded ? (
-            <span className="btn" aria-disabled="true" title="У загруженного файла нет монтажа"><Icon name="scissors" size={16} /> Открыть монтаж</span>
+            <span className="btn" aria-disabled="true" title="У загруженного файла нет монтажа"><Icon name="scissors" size={16} /> Редактор</span>
           ) : (
-            <Link className="btn primary" to={clipEditorPath(view.source.id, view.id)}><Icon name="scissors" size={16} /> Открыть монтаж</Link>
+            <Link className="btn primary" to={clipEditorPath(view.source.id, view.id)}><Icon name="scissors" size={16} /> Редактор монтажа</Link>
           )}
         </div>
       </div>
@@ -897,13 +922,13 @@ export function ClipPage() {
               )}
             </span>
             {uploaded ? null : (
-              <button type="button" className="btn sm" title="Весь монтаж без рендера: склейки, слои, субтитры, музыка" onClick={() => setWatching(true)}>
-                ▶ Смотреть монтаж
+              <button type="button" className="btn sm" title="Быстрый предпросмотр монтажа без рендера" onClick={() => setWatching(true)}>
+                ▶ Предпросмотр
               </button>
             )}
             {view.stale && selected ? (
-              <button type="button" className="btn sm" disabled={!canRender} title={canRender ? "Монтаж новее этого файла" : "Для рендера нужна запись стрима"} onClick={() => render.mutate()}>
-                {rendering || view.status === "rendering" ? "Рендер идёт…" : "Рендерить"}
+              <button type="button" className="btn sm" disabled={!canRender} title={canRender ? "В монтаже есть новые правки — пересобрать файл" : "Для рендера нужна запись стрима"} onClick={() => render.mutate()}>
+                {rendering || view.status === "rendering" ? "Рендер идёт…" : "Перерендерить"}
               </button>
             ) : null}
           </div>
@@ -932,9 +957,22 @@ export function ClipPage() {
           />
           {on("editor_agent") && !uploaded ? (
             <section className="ccard cchat">
-              <h2>Чат с агентом о клипе</h2>
+              <div className="ccard-h">
+                <h2>Чат с агентом о клипе</h2>
+                {uiV2 && !chatOpen ? (
+                  <button type="button" className="btn sm" onClick={() => setChatOpen(true)}>
+                    Открыть чат
+                  </button>
+                ) : null}
+              </div>
               <OlderChat view={view} />
-              <AgentPanel clipPlanId={view.id} onChanged={refresh} compact />
+              {!uiV2 || chatOpen ? (
+                <AgentPanel clipPlanId={view.id} onChanged={refresh} compact />
+              ) : (
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                  Попросите агента поправить субтитры, хук, обрезку или эффекты этого клипа.
+                </p>
+              )}
             </section>
           ) : null}
         </div>

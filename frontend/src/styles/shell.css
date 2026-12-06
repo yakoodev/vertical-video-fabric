@@ -2728,3 +2728,363 @@ a.err-note-act:hover { color: var(--text); }
     padding: 10px 12px;
   }
 }
+
+
+/* FABRIC 2.0 — Mobile 390px Bottom Bar & Compact Header */
+.side-k-mobile-menu {
+  display: none;
+}
+.side-mobile-drawer {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  :root[data-ui="v2"] {
+    --top-h: 48px;
+  }
+  :root[data-ui="v2"] .kbd-hint {
+    display: none;
+  }
+  :root[data-ui="v2"] .top {
+    position: sticky;
+    top: 0;
+    z-index: 45;
+  }
+  :root[data-ui="v2"] .top--mobile-compact .lad {
+    display: none;
+  }
+  :root[data-ui="v2"] .top--mobile-compact .tools {
+    border-top: 0;
+    padding: 7px 10px;
+  }
+  :root[data-ui="v2"] .content-inner {
+    padding: 12px 12px 84px;
+  }
+  :root[data-ui="v2"] .side {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    z-index: 55;
+    height: 60px;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--border-strong);
+    border-bottom: 0;
+    border-right: 0;
+    background: color-mix(in srgb, var(--side) 95%, #000);
+    backdrop-filter: blur(12px);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 2px;
+    overflow: hidden;
+  }
+  :root[data-ui="v2"] .side-brand,
+  :root[data-ui="v2"] .side-head,
+  :root[data-ui="v2"] .side-proj,
+  :root[data-ui="v2"] .side-sep,
+  :root[data-ui="v2"] .side-sp,
+  :root[data-ui="v2"] .side-mode-seg,
+  :root[data-ui="v2"] .side-mini,
+  :root[data-ui="v2"] .side-more-toggle,
+  :root[data-ui="v2"] .side-more-group,
+  :root[data-ui="v2"] .side-k-inbox,
+  :root[data-ui="v2"] .side-k-settings,
+  :root[data-ui="v2"] .side-k-caps,
+  :root[data-ui="v2"] .side-k-files,
+  :root[data-ui="v2"] .side-k-auto,
+  :root[data-ui="v2"] .side-k-help {
+    display: none !important;
+  }
+  :root[data-ui="v2"] .side-k-home,
+  :root[data-ui="v2"] .side-k-projects,
+  :root[data-ui="v2"] .side-k-feed,
+  :root[data-ui="v2"] .side-k-pubs,
+  :root[data-ui="v2"] .side-k-mobile-menu {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 4px 2px;
+    gap: 2px;
+    border-radius: 8px;
+  }
+  :root[data-ui="v2"] .side-k-home { order: 1; }
+  :root[data-ui="v2"] .side-k-projects { order: 2; }
+  :root[data-ui="v2"] .side-k-feed { order: 3; }
+  :root[data-ui="v2"] .side-k-pubs { order: 4; }
+  :root[data-ui="v2"] .side-k-mobile-menu { order: 5; }
+  :root[data-ui="v2"] .side-link .side-t {
+    font-size: 10.5px;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :root[data-ui="v2"] .side-sheet {
+    top: auto !important;
+    bottom: 68px;
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 6px;
+  }
+  :root[data-ui="v2"] .side-sheet-all {
+    position: sticky;
+    top: -6px;
+    z-index: 2;
+    background: var(--surface);
+  }
+  :root[data-ui="v2"] .side-sheet-new {
+    position: sticky;
+    bottom: -6px;
+    z-index: 2;
+    background: var(--surface);
+    font-weight: 600;
+  }
+  :root[data-ui="v2"] .side-mobile-drawer {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 68px;
+    z-index: 62;
+    max-height: 76vh;
+    overflow-y: auto;
+    padding: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+  }
+  .side-mobile-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 6px 8px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+  .side-mobile-drawer-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+
+/* FABRIC 2.0 — Pubs Mobile Cards & Settings Mobile Fold */
+.pub-cards-mobile {
+  display: none;
+}
+.pub-zero-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.pub-zero-num {
+  width: 64px !important;
+  flex: none !important;
+  padding: 4px 8px;
+}
+.settings-ui-fold {
+  margin-bottom: 16px;
+}
+.settings-ui-fold > summary.settings-ui-fold-sum {
+  display: none;
+}
+.settings-mobile-picker {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .pub-table-desktop {
+    display: none;
+  }
+  .pub-cards-mobile {
+    display: grid;
+    gap: 10px;
+  }
+  .pub-mobile-card {
+    display: grid;
+    gap: 6px;
+    padding: 12px;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .pub-mobile-card-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pub-mobile-card-title {
+    font-size: 14.5px;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .pub-mobile-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--text-dim);
+  }
+  :root[data-ui="v2"] .settings-ui-fold {
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    background: var(--surface);
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+  :root[data-ui="v2"] .settings-ui-fold > summary.settings-ui-fold-sum {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 13.5px;
+    list-style: none;
+  }
+  :root[data-ui="v2"] .settings-ui-fold-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+  :root[data-ui="v2"] .settings-ui-fold .settings-ui-bar {
+    margin: 10px 0 0;
+    padding: 10px 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+  }
+  :root[data-ui="v2"] .settings-mobile-picker {
+    display: block;
+    margin-bottom: 12px;
+  }
+  :root[data-ui="v2"] .settings-rail-v2 {
+    display: none;
+  }
+}
+
+
+/* FABRIC 2.0 — Project Tabs Sticky More, ClipTile Mobile Checkbox, Stats Tile & ClipPage Mobile */
+.cgrid-mobile-bar {
+  display: none;
+}
+.series-tile {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.series-tile strong {
+  display: block;
+  line-height: 1.2;
+}
+.series-tile small {
+  display: block;
+  line-height: 1.3;
+}
+
+@media (max-width: 760px) {
+  /* Sticky "Ещё (N)" button on Project tabs so it never clips to "Ещ" */
+  :root[data-ui="v2"] .ptabs-v2 {
+    position: relative;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-right: 4px;
+  }
+  :root[data-ui="v2"] .ptabs-v2::-webkit-scrollbar {
+    display: none;
+  }
+  :root[data-ui="v2"] .ptabs-more-btn {
+    position: sticky;
+    right: 0;
+    flex: none;
+    z-index: 3;
+    background: var(--bg);
+    box-shadow: -14px 0 14px var(--bg);
+    padding-left: 8px;
+  }
+
+  /* ClipGrid mobile: compact bar + collapsible filters */
+  :root[data-ui="v2"] .cgrid-mobile-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  :root[data-ui="v2"] .cgrid-mobile-search {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  :root[data-ui="v2"] .cgrid-filters {
+    display: none;
+  }
+  :root[data-ui="v2"] .cgrid-filters.is-open {
+    display: flex;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  :root[data-ui="v2"] .cgrid-filters .cgrid-search {
+    display: none;
+  }
+
+  /* ClipTile checkbox never overlaps title text on 2-column mobile grid */
+  :root[data-ui="v2"] .ctile-b {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  :root[data-ui="v2"] .ctile-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  :root[data-ui="v2"] .ctile-acts {
+    position: static;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  :root[data-ui="v2"] .ctile-check {
+    position: static;
+    margin: 2px 0 0;
+    flex: none;
+  }
+
+  /* ClipPage compact mobile header so player appears near top */
+  :root[data-ui="v2"] .cpage-h {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  :root[data-ui="v2"] .cpage-title h1 {
+    font-size: 19px;
+    line-height: 1.25;
+  }
+  :root[data-ui="v2"] .cpage-nav-txt {
+    display: none;
+  }
+  :root[data-ui="v2"] .cpage-nav-btn {
+    flex: 0 0 auto !important;
+    padding: 0 10px !important;
+  }
+  :root[data-ui="v2"] .cpage-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  :root[data-ui="v2"] .cpage-acts .btn.primary {
+    flex: 1 1 auto;
+  }
+}

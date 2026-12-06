@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { navApi, navKeys } from "@/api/nav";
 import { PageTabs } from "@/components/PageTabs";
 import { Loading } from "@/components/ui";
@@ -32,6 +32,10 @@ export function InboxPage() {
     <>
       <div className="page-title">
         <h1>Входящие</h1>
+        <div className="page-sub">
+          Запросы ИИ на одобрение, вопросы зрителей и фоновые задачи. Готовые ролики на проверке —{" "}
+          <Link to="/feed?f=review">в Ленте →</Link>
+        </div>
       </div>
       <PageTabs tabs={tabs} active={tab} label="Разделы входящих" />
       <Suspense fallback={<Loading />}>

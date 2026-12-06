@@ -12,10 +12,15 @@ import { formatDuration } from "@/components/ui";
 import { clipTimeOf, LIB_TABS } from "@/pages/workspace/editor/editorHelpers";
 import { CropFrame } from "@/pages/workspace/editor/CropFrame";
 import { MemesTab } from "@/pages/workspace/editor/VideoMemePicker";
+import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
+
+const BASIC_LIB_TABS = new Set(["moments", "frame", "text", "sounds", "ai"]);
 
 /** Левая часть редактора: вкладки и библиотека. Исходник с рамкой живёт здесь всегда, из него рисуется превью. */
 export function EditorLibrary({ session }: { session: DraftsEditorSession }) {
+  const { uiV2, prefs, updatePrefs } = useWorkspacePrefs();
+  const isBasic = uiV2 && prefs.editorMode === "basic";
   const {
     sourceId, qc, toast, libTabs, videoRef, phoneRef, phoneOverlayRef, subLinesRef, subWordsRef, bannerImgRef,
     bannerGeomRef, subStyleRef, subPosPctRef, sourceMissing, assetsQuery, pickableAssets, openEditor, motionViewRef,
@@ -28,7 +33,7 @@ export function EditorLibrary({ session }: { session: DraftsEditorSession }) {
   return (
     <>
       <nav className="ed-tabs" aria-label="Библиотека">
-        {libTabs.map((tab) => (
+        {(isBasic ? libTabs.filter((t) => BASIC_LIB_TABS.has(t.key) || t.key === libTab) : libTabs).map((tab) => (
           <button
             key={tab.key}
             type="button"
@@ -42,6 +47,17 @@ export function EditorLibrary({ session }: { session: DraftsEditorSession }) {
             <span className="ed-tab-label">{tab.label}</span>
           </button>
         ))}
+        {isBasic && libTabs.length > BASIC_LIB_TABS.size ? (
+          <button
+            type="button"
+            className="ed-tab"
+            onClick={() => updatePrefs({ editorMode: "pro" })}
+            title="Показать все инструменты библиотеки (переключить в Про)"
+          >
+            <span className="ed-tab-ico" aria-hidden>＋</span>
+            <span className="ed-tab-label">Ещё</span>
+          </button>
+        ) : null}
       </nav>
 
       <aside className="ed-lib" aria-label={LIB_TABS.find((t) => t.key === libTab)?.label}>

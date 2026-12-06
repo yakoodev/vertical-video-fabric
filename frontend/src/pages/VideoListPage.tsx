@@ -10,6 +10,7 @@ import type { Source } from "@/api/types";
 import { ApiError } from "@/api/client";
 import { useDeleteMutation } from "@/hooks/useDeleteMutation";
 import { useModuleOn, useModules } from "@/hooks/useModules";
+import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PlayerOptionsDialog } from "@/components/PlayerOptionsDialog";
 import { TorrentDialog } from "@/components/TorrentDialog";
@@ -305,12 +306,12 @@ export function AddSource({ onStarted, projectId, noCanvas }: { onStarted?: () =
       {torrentsOn ? (
         <button
           type="button"
-          className="btn"
+          className="btn ghost sm"
           disabled={busy}
-          title="Magnet-ссылка или файл .torrent: выберите файлы, каждое видео станет отдельным"
+          title="Скачать по magnet-ссылке или файлу .torrent"
           onClick={() => setTorrent(true)}
         >
-          🧲 Торрент
+          Торрент / magnet
         </button>
       ) : null}
       {downloadsOn ? <div className="proj-add-row">
@@ -406,6 +407,7 @@ const SOURCE_TYPE_LABEL: Record<string, string> = {
 };
 
 export function VideoListPage() {
+  const { uiV2 } = useWorkspacePrefs();
   const query = useQuery({ queryKey: qk.sources, queryFn: sourcesApi.list });
   const seriesOn = useModules().ready("series");
   const seriesQuery = useQuery({ queryKey: qk.channelProjects, queryFn: projectsApi.list, enabled: seriesOn });
@@ -415,6 +417,7 @@ export function VideoListPage() {
   const [pending, setPending] = useState<Source | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusGroup | "all">("all");
+  const [viewTab, setViewTab] = useState<"projects" | "videos">("projects");
 
   const del = useDeleteMutation<Source>({
     listKey: qk.sources,
@@ -436,15 +439,51 @@ export function VideoListPage() {
   );
   const shown = useShowMore(filtered, `${statusFilter}|${seriesFilter}|${q}`);
 
+  const showVideosList = !uiV2 || !seriesOn || viewTab === "videos";
   return (
     <>
       <section className="proj-hero">
-        <h1>Все проекты и видео</h1>
-        <p className="sub">Записи всех проектов и те, что пока вне проектов: анализ, нарезка, публикация</p>
-        <AddSource />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h1>{uiV2 ? "Проекты" : "Все проекты и видео"}</h1>
+            <p className="sub">
+              {uiV2
+                ? "Каналы и сериалы: общие герои, стиль, записи, клипы и правила ИИ."
+                : "Записи всех проектов и те, что пока вне проектов: анализ, нарезка, публикация"}
+            </p>
+          </div>
+          {uiV2 ? (
+            <Link to="/new" className="btn primary">
+              ＋ Новое видео
+            </Link>
+          ) : null}
+        </div>
+        {!uiV2 ? <AddSource /> : null}
+        {uiV2 && seriesOn ? (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }} role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewTab === "projects"}
+              className={`pill${viewTab === "projects" ? " on" : ""}`}
+              onClick={() => setViewTab("projects")}
+            >
+              Проекты ({series.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewTab === "videos"}
+              className={`pill${viewTab === "videos" ? " on" : ""}`}
+              onClick={() => setViewTab("videos")}
+            >
+              Все записи и видео ({sources.length})
+            </button>
+          </div>
+        ) : null}
       </section>
-      {seriesOn ? <SeriesStrip series={series} /> : null}
-      {query.isLoading ? (
+      {seriesOn && (!uiV2 || viewTab === "projects") ? <SeriesStrip series={series} /> : null}
+      {!showVideosList ? null : query.isLoading ? (
         <Loading />
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
