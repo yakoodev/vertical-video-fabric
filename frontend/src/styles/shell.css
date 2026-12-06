@@ -2435,3 +2435,90 @@ a.err-note-act:hover { color: var(--text); }
 :root[data-ui="v2"] .table td {
   border-bottom-color: var(--border);
 }
+
+/* ==========================================================================
+   FABRIC 2.0 — Визуальная и мобильная полировка по результатам QA-скриншотов
+   ========================================================================== */
+:root[data-ui="v2"] input[type="checkbox"],
+:root[data-ui="v2"] input[type="radio"],
+:root[data-ui="v2"] input[type="range"] {
+  accent-color: var(--accent);
+}
+
+:root[data-ui="v2"] .ed-phone {
+  background: linear-gradient(160deg, #171717, #0a0a0a);
+  border-color: var(--border-strong);
+}
+
+:root[data-ui="v2"] .proj-hero {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+:root[data-ui="v2"] .tool-view-short {
+  display: none;
+}
+
+@media (max-width: 1320px) {
+  :root[data-ui="v2"] .tool-view .tool-view-label {
+    display: inline;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Убираем лишний десктопный заголовок «ПРОЕКТЫ» и список проектов в мобильной ленте. */
+  :root[data-ui="v2"] .side-head,
+  :root[data-ui="v2"] .side-proj {
+    display: none;
+  }
+
+  /* Компактная полоса инструментов на 390px без наложений и обрезаний. */
+  :root[data-ui="v2"] .tools {
+    gap: 5px;
+    padding: 6px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :root[data-ui="v2"] .tools::-webkit-scrollbar {
+    display: none;
+  }
+  :root[data-ui="v2"] .tool {
+    padding: 0 8px;
+    font-size: 12px;
+    gap: 5px;
+    flex: 0 0 auto;
+  }
+  :root[data-ui="v2"] .tool-view .tool-view-label {
+    display: none;
+  }
+  :root[data-ui="v2"] .tool-view .tool-view-short {
+    display: inline;
+  }
+  :root[data-ui="v2"] .tool-chat {
+    flex: 1 1 auto;
+    min-width: 74px;
+  }
+  :root[data-ui="v2"] .activity {
+    flex: 0 0 auto;
+  }
+  :root[data-ui="v2"] .activity .tool {
+    width: auto;
+  }
+
+  /* Вкладки проекта: плотнее, чтобы «Ещё (N) ▾» помещалось рядом. */
+  :root[data-ui="v2"] .ptabs-v2 {
+    gap: 14px;
+  }
+  :root[data-ui="v2"] .ptabs-v2 a,
+  :root[data-ui="v2"] .ptabs-more-btn {
+    font-size: 14px;
+  }
+
+  /* Настройки на мобилке: кнопка «Показать все 14 разделов» доступна прямо в ленте. */
+  :root[data-ui="v2"] .settings-v2-all {
+    display: inline-flex;
+    width: auto;
+    flex: none;
+    white-space: nowrap;
+  }
+}

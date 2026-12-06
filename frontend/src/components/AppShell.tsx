@@ -146,7 +146,8 @@ function AppShellInner() {
                 title="Настроить вид рабочего пространства, цель и акцент"
               >
                 <span className="tool-view-dot" aria-hidden />
-                <span>Вид: {presetLabel} ▾</span>
+                <span className="tool-view-label">Вид: {presetLabel} ▾</span>
+                <span className="tool-view-short">Вид</span>
               </button>
             ) : null}
             <button type="button" className="tool tool-search" onClick={() => setPalette(true)} title="Поиск и команды (Ctrl K)">
