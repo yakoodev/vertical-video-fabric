@@ -3169,7 +3169,13 @@ a.err-note-act:hover { color: var(--text); }
 
 /* ClipTile title never overflows into checkbox/menu */
 .ctile-text {
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
+  overflow: hidden;
+}
+.ctile-name {
+  display: block;
+  max-width: 100%;
   overflow: hidden;
 }
 .ctile-name {
