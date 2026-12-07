@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { browserProfilesApi, type BrowserProfile, type BrowserPublishBody } from "@/api/browserProfiles";
+import { browserProfilesApi, type BrowserProfile, type BrowserPublishBody, type BrowserPublishPlatform } from "@/api/browserProfiles";
 import { ApiError, request } from "@/api/client";
 import type { FeedPage, FeedWork } from "@/api/feed";
 import { useToast } from "@/components/Toast";
@@ -15,7 +15,7 @@ export function BrowserPublishModal({
   onStarted: () => void;
 }) {
   const toast = useToast();
-  const [platform, setPlatform] = useState<"youtube" | "tiktok">("youtube");
+  const [platform, setPlatform] = useState<BrowserPublishPlatform>("youtube");
   const [sourceMode, setSourceMode] = useState<"feed" | "host">("feed");
   const [workId, setWorkId] = useState("");
   const [variantId, setVariantId] = useState("");
@@ -118,9 +118,10 @@ export function BrowserPublishModal({
         <div style={{ display: "grid", gap: 8, gridTemplateColumns: "1fr 1fr" }}>
           <label className="field">
             <span>Площадка</span>
-            <select className="input" value={platform} onChange={(e) => setPlatform(e.target.value as "youtube" | "tiktok")}>
+            <select className="input" value={platform} onChange={(e) => setPlatform(e.target.value as BrowserPublishPlatform)}>
               <option value="youtube">YouTube Studio</option>
               <option value="tiktok">TikTok Studio</option>
+              <option value="instagram">Instagram Reels</option>
             </select>
           </label>
           <label className="field">

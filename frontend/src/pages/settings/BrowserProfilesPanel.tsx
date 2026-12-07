@@ -7,7 +7,8 @@ import {
   type BrowserProfileCreate,
   type ProxyMode,
 } from "@/api/browserProfiles";
-import { ApiError } from "@/api/client";
+import { ApiError, request } from "@/api/client";
+import { qk } from "@/api/keys";
 import type { Account } from "@/api/types";
 import { useToast } from "@/components/Toast";
 import { Badge, Loading } from "@/components/ui";
@@ -60,6 +61,57 @@ export function BrowserProfilesPanel({ accounts }: { accounts: Account[] }) {
   const [timezone, setTimezone] = useState("");
   const [cdpPort, setCdpPort] = useState("");
   const [headless, setHeadless] = useState(true);
+  const [strictIpGuard, setStrictIpGuard] = useState(true);
+  const [dailyLimit, setDailyLimit] = useState("6");
+  const [autoSwitch, setAutoSwitch] = useState(true);
+
+  const [autologinProfileId, setAutologinProfileId] = useState<number | null>(null);
+  const [alLogin, setAlLogin] = useState("");
+  const [alPassword, setAlPassword] = useState("");
+  const [alTotp, setAlTotp] = useState("");
+  const [alEnabled, setAlEnabled] = useState(true);
+
+  const confirmIp = useMutation({
+    mutationFn: (p: BrowserProfile) => browserProfilesApi.confirmIp(p.id, { exit_ip: "", exit_country: "" }),
+    onSuccess: (p) => {
+      toast.success(`IP-Guard сброшен для «${p.name}» — новый IP закрепится при следующем запуске`);
+      qc.invalidateQueries({ queryKey: QK });
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось обновить IP-Guard"),
+  });
+
+  const saveCreds = useMutation({
+    mutationFn: ({ id, clear }: { id: number; clear?: boolean }) =>
+      browserProfilesApi.setCredentials(
+        id,
+        clear
+          ? { clear: true }
+          : {
+              login: alLogin.trim() || undefined,
+              password: alPassword || undefined,
+              totp_secret: alTotp.trim() || undefined,
+              enabled: alEnabled,
+            },
+      ),
+    onSuccess: (p) => {
+      toast.success(`Автологин для «${p.name}» обновлён`);
+      setAutologinProfileId(null);
+      setAlLogin("");
+      setAlPassword("");
+      setAlTotp("");
+      qc.invalidateQueries({ queryKey: QK });
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось сохранить автологин"),
+  });
+
+  const switchToBrowserMethod = useMutation({
+    mutationFn: (accId: number) => request<Account>(`/api/accounts/${accId}/publish-method`, { method: "PUT", body: { method: "browser_profile" } }),
+    onSuccess: (acc) => {
+      toast.success(`Аккаунт «${acc.label}» переведён на публикацию через браузерный профиль`);
+      qc.invalidateQueries({ queryKey: qk.accounts });
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Не удалось переключить способ публикации"),
+  });
 
   const create = useMutation({
     mutationFn: (body: BrowserProfileCreate) => browserProfilesApi.create(body),
@@ -151,6 +203,9 @@ export function BrowserProfilesPanel({ accounts }: { accounts: Account[] }) {
             timezone: timezone.trim(),
             cdp_port: cdpPort.trim() ? Number(cdpPort.trim()) : null,
             headless,
+            strict_ip_guard: strictIpGuard,
+            daily_publish_limit: dailyLimit ? Number(dailyLimit) : 6,
+            auto_switch_method: Boolean(accountId && autoSwitch),
           });
         }}
       >
@@ -209,10 +264,24 @@ export function BrowserProfilesPanel({ accounts }: { accounts: Account[] }) {
             <input className="input" style={{ flex: 1 }} value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="авто по IP" />
           </div>
         </label>
+        <label className="field">
+          <span>Лимит публикаций/день</span>
+          <input className="input" type="number" min={0} max={100} value={dailyLimit} onChange={(e) => setDailyLimit(e.target.value)} />
+        </label>
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, paddingBottom: 8 }}>
           <input type="checkbox" checked={headless} onChange={(e) => setHeadless(e.target.checked)} />
           Фоновый режим (headless)
         </label>
+        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, paddingBottom: 8 }} title="Блокировать запуск/публикацию при неожиданной смене IP или страны прокси">
+          <input type="checkbox" checked={strictIpGuard} onChange={(e) => setStrictIpGuard(e.target.checked)} />
+          IP-Guard (защита от теневого бана)
+        </label>
+        {accountId ? (
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, paddingBottom: 8 }}>
+            <input type="checkbox" checked={autoSwitch} onChange={(e) => setAutoSwitch(e.target.checked)} />
+            Сразу сделать основным способом для аккаунта
+          </label>
+        ) : null}
         <button type="submit" className="btn primary" disabled={create.isPending || !name.trim()}>
           {create.isPending ? "Создаю…" : "+ Создать профиль"}
         </button>
@@ -300,13 +369,40 @@ export function BrowserProfilesPanel({ accounts }: { accounts: Account[] }) {
                     <button
                       className="btn ghost sm"
                       onClick={() => {
-                        navigator.clipboard?.writeText(`http://127.0.0.1:${p.cdp_port}`);
-                        toast.success(`Скопировано: http://127.0.0.1:${p.cdp_port}`);
+                        if (autologinProfileId === p.id) {
+                          setAutologinProfileId(null);
+                        } else {
+                          setAutologinProfileId(p.id);
+                          setAlLogin("");
+                          setAlPassword("");
+                          setAlTotp("");
+                          setAlEnabled(p.autologin_enabled || true);
+                        }
                       }}
-                      title="Скопировать CDP URL для Playwright connect_over_cdp"
+                      title="Настроить автологин и TOTP 2FA при разлогине"
                     >
-                      Копировать CDP
+                      🔑 Автологин{p.autologin_enabled ? " ✓" : ""}
                     </button>
+                    {p.pinned_exit_ip ? (
+                      <button
+                        className="btn ghost sm"
+                        disabled={confirmIp.isPending}
+                        onClick={() => confirmIp.mutate(p)}
+                        title={`Закреплён IP ${p.pinned_exit_ip} (${p.pinned_exit_country || "?"}). Нажмите, если вы сменили прокси и хотите разрешить новый IP.`}
+                      >
+                        Подтвердить новый IP
+                      </button>
+                    ) : null}
+                    {acc && acc.publish_method !== "browser_profile" ? (
+                      <button
+                        className="btn sm"
+                        disabled={switchToBrowserMethod.isPending}
+                        onClick={() => switchToBrowserMethod.mutate(acc.id)}
+                        title="Перевести этот аккаунт на публикацию через браузерный профиль вместо ручных куки"
+                      >
+                        Использовать для автопоста
+                      </button>
+                    ) : null}
                     <button
                       className="btn ghost sm"
                       disabled={busy}
@@ -328,7 +424,68 @@ export function BrowserProfilesPanel({ accounts }: { accounts: Account[] }) {
                     </span>
                   ) : null}
                   {p.warmed_at ? <span>Прогрет: {p.warmed_at}</span> : null}
+                  <span>Язык: {p.locale}</span>
+                  <span>
+                    IP-Guard: <b>{p.strict_ip_guard ? (p.pinned_exit_ip ? `закреплён ${p.pinned_exit_ip}${p.pinned_exit_country ? ` (${p.pinned_exit_country})` : ""}` : "вкл (закрепит при 1-м старте)") : "выкл"}</b>
+                  </span>
+                  <span>
+                    Лимит: <b>{p.publishes_today ?? 0}/{p.daily_publish_limit || "∞"}</b> в день
+                  </span>
+                  {p.autologin_enabled ? (
+                    <span>
+                      Автологин: <b>{p.autologin_login_hint || "настроен"}{p.autologin_has_totp ? " + 2FA" : ""}</b>
+                    </span>
+                  ) : null}
                 </div>
+                {autologinProfileId === p.id ? (
+                  <div
+                    style={{
+                      marginTop: 4,
+                      padding: 10,
+                      borderRadius: 8,
+                      border: "1px solid var(--border)",
+                      background: "var(--surface-2, rgba(255,255,255,0.03))",
+                      display: "grid",
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ fontSize: 12.5 }}>
+                      <strong>Автологин и TOTP 2FA для «{p.name}»</strong>
+                      <span className="muted"> — хранится в зашифрованном виде; при капче всё равно позовёт человека на живой экран.</span>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 8 }}>
+                      <label className="field">
+                        <span>Логин / Email {p.autologin_login_hint ? `(сейчас: ${p.autologin_login_hint})` : ""}</span>
+                        <input className="input" value={alLogin} onChange={(e) => setAlLogin(e.target.value)} placeholder="creator@gmail.com" />
+                      </label>
+                      <label className="field">
+                        <span>Пароль {p.autologin_has_password ? "(задан — пусто, чтобы не менять)" : ""}</span>
+                        <input className="input" type="password" value={alPassword} onChange={(e) => setAlPassword(e.target.value)} placeholder="••••••••" />
+                      </label>
+                      <label className="field">
+                        <span>TOTP 2FA секрет (Base32, необяз.) {p.autologin_has_totp ? "(задан)" : ""}</span>
+                        <input className="input mono" value={alTotp} onChange={(e) => setAlTotp(e.target.value)} placeholder="JBSWY3DPEHPK3PXP" />
+                      </label>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5 }}>
+                        <input type="checkbox" checked={alEnabled} onChange={(e) => setAlEnabled(e.target.checked)} />
+                        Включить автологин при разлогине
+                      </label>
+                      <button type="button" className="btn primary sm" disabled={saveCreds.isPending} onClick={() => saveCreds.mutate({ id: p.id })}>
+                        Сохранить
+                      </button>
+                      {p.autologin_has_password ? (
+                        <button type="button" className="btn ghost sm" disabled={saveCreds.isPending} onClick={() => saveCreds.mutate({ id: p.id, clear: true })}>
+                          Очистить
+                        </button>
+                      ) : null}
+                      <button type="button" className="btn ghost sm" onClick={() => setAutologinProfileId(null)}>
+                        Закрыть
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             );
           })}

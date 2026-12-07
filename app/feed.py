@@ -189,12 +189,14 @@ def _variant_row(store: Any, variant_id: int) -> dict:
 
 
 def create_work(store: Any, title: str, project_id: Any = None, kind: Any = "other", made_by: Any = "owner") -> dict:
+    from app.users import scoped_user_id
     name = _text(title, 200)
     if not name:
         raise ValueError("нужно название работы")
+    uid = scoped_user_id()
     cur = store.db.execute(
-        "INSERT INTO feed_works (title, project_id, kind, made_by, activity_at) VALUES (?, ?, ?, ?, ?)",
-        (name, _project(store, project_id), _kind(kind), _by(made_by), _activity_now()))
+        "INSERT INTO feed_works (title, project_id, kind, made_by, activity_at, owner_user_id) VALUES (?, ?, ?, ?, ?, ?)",
+        (name, _project(store, project_id), _kind(kind), _by(made_by), _activity_now(), uid))
     return get_work(store, int(cur.lastrowid))
 
 
@@ -635,11 +637,19 @@ def _version_view(version: dict, variants: list[dict]) -> dict:
 
 def _load(store: Any, work_ids: list[int] | None = None) -> list[dict]:
     """Работы со всеми версиями и вариантами — несколькими запросами на всю ленту (работ десятки, не тысячи)."""
-    where, params = "", []
+    from app.users import scoped_user_id
+    clauses: list[str] = []
+    params: list[Any] = []
     if work_ids is not None:
         if not work_ids:
             return []
-        where, params = f"WHERE w.id IN ({','.join('?' * len(work_ids))})", list(work_ids)
+        clauses.append(f"w.id IN ({','.join('?' * len(work_ids))})")
+        params.extend(work_ids)
+    uid = scoped_user_id()
+    if uid is not None:
+        clauses.append("(w.owner_user_id = ? OR w.project_id IN (SELECT id FROM projects WHERE owner_user_id = ? UNION SELECT project_id FROM user_project_access WHERE user_id = ?))")
+        params.extend([uid, uid, uid])
+    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     works = [dict(r) for r in store.db.query_all(
         f"SELECT w.*, p.name AS project_name FROM feed_works w LEFT JOIN projects p ON p.id = w.project_id {where}",
         params)]

@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import type { NavProject, NavState } from "@/api/nav";
 import { Icon } from "@/components/Icon";
 import { useModules } from "@/hooks/useModules";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { projectPath } from "@/lib/paths";
 import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 
@@ -69,6 +70,7 @@ export function Sidebar({
   onOpenView?: () => void;
 }) {
   const { on, data: modulesData } = useModules();
+  const { user: me } = useCurrentUser();
   const { uiV2, prefs, updatePrefs, toggleUiV2 } = useWorkspacePrefs();
   const { pathname } = useLocation();
   const inbox = nav?.inbox.total ?? 0;
@@ -308,7 +310,35 @@ export function Sidebar({
           <span className="side-t side-t-long">Новый интерфейс</span>
           <span className="side-t side-t-short">FABRIC 2</span>
         </button>
-        <div className="side-mini">
+        {me ? (
+        <div
+          className="side-user-pill"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 6,
+            padding: "6px 10px",
+            margin: "2px 0 4px",
+            borderRadius: 8,
+            border: "1px solid var(--border)",
+            background: "var(--surface-2, rgba(255,255,255,0.03))",
+            fontSize: 12,
+          }}
+        >
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${me.display_name} (@${me.username}) · ${me.role_label}`}>
+            <b>{me.display_name}</b>
+            <span className="muted"> · {me.role_label}</span>
+          </span>
+          {me.is_admin ? (
+            <NavLink to="/settings/users" className="muted" style={{ fontSize: 11, whiteSpace: "nowrap" }} title="Управление пользователями">
+              люди
+            </NavLink>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="side-mini">
           <button type="button" onClick={onKeys} title="Горячие клавиши (?)">
             <Icon name="keyboard" size={15} />
             <span>Клавиши</span>

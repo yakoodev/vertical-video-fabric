@@ -12,6 +12,8 @@ import { BrandsSettings } from "@/pages/settings/BrandsSettings";
 import { TelegramSettings } from "@/pages/settings/TelegramSettings";
 import { ModulesSettings } from "@/pages/settings/ModulesSettings";
 import { UsageSettings } from "@/pages/settings/UsageSettings";
+import { UsersSettings } from "@/pages/settings/UsersSettings";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { HotkeysSettings } from "@/pages/settings/HotkeysSettings";
 import { VoiceEditSettingsPage } from "@/pages/settings/VoiceEditSettings";
 import { useModules } from "@/hooks/useModules";
@@ -21,13 +23,14 @@ import { ACCENT_PRESETS, resolveAccent, useWorkspacePrefs } from "@/lib/workspac
 const SETTINGS_GROUPS: readonly { id: string; title: string; keys: readonly string[] }[] = [
   { id: "look", title: "Оформление", keys: ["render", "banners", "audio", "subtitles", "brands"] },
   { id: "ai", title: "Возможности и ИИ", keys: ["modules", "defaults", "prompts", "voice", "usage"] },
-  { id: "sys", title: "Система и связи", keys: ["proxy", "telegram", "hotkeys", "backup"] },
+  { id: "sys", title: "Система и связи", keys: ["users", "proxy", "telegram", "hotkeys", "backup"] },
 ];
 
-const MAIN_SETTINGS_KEYS = new Set(["render", "subtitles", "brands", "modules", "defaults", "usage", "proxy"]);
+const MAIN_SETTINGS_KEYS = new Set(["render", "subtitles", "brands", "modules", "defaults", "usage", "proxy", "users"]);
 
 export function SettingsPage() {
   const { on } = useModules();
+  const { isAdmin } = useCurrentUser();
   const { uiV2, prefs, updatePrefs, toggleUiV2 } = useWorkspacePrefs();
   const telegramOn = on("telegram");
   const { pathname } = useLocation();
@@ -36,7 +39,7 @@ export function SettingsPage() {
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
 
-  const allTabs = useMemo(() => visibleTabs(SECTIONS.settings.tabs, on), [on]);
+  const allTabs = useMemo(() => visibleTabs(SECTIONS.settings.tabs, on).filter((t) => isAdmin || (t.key !== "users" && t.key !== "backup")), [on, isAdmin]);
   const activeKey = pathname.split("/")[2] ?? "render";
   const needle = search.trim().toLowerCase();
 
@@ -227,6 +230,7 @@ export function SettingsPage() {
             <Route path="hotkeys" element={<HotkeysSettings />} />
             <Route path="voice" element={<VoiceEditSettingsPage />} />
             <Route path="usage" element={<UsageSettings />} />
+            <Route path="users" element={<UsersSettings />} />
             <Route path="backup" element={<BackupSettings />} />
             <Route path="proxy" element={<ProxySettings />} />
             <Route

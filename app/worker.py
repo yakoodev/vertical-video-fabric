@@ -5,7 +5,7 @@ import threading
 import time
 from pathlib import Path
 
-from app import official_api, publish_hold, publish_master, session_health, session_keepalive
+from app import browser_profiles, official_api, publish_hold, publish_master, session_health, session_keepalive
 from app.ai.publish_meta import platform_texts
 from app.providers.base import safe_provider_error
 from app.providers.registry import get_provider
@@ -86,13 +86,14 @@ class JobWorker:
                 account = self.store.get_account(target["account_id"], include_secret=False)
                 # Официальный API (YouTube Data API / TikTok «во входящие», app/official_api.py) — cookie-сессию
                 # не трогаем; иначе прежний путь по cookie.
-                official = official_api.provider_for(self.store, account)
+                bp_provider = browser_profiles.provider_for(self.store, account)
+                official = None if bp_provider is not None else official_api.provider_for(self.store, account)
                 with session_keepalive.account_slot(target["account_id"]):
-                    if official is None and target["platform"] in session_keepalive.PLATFORMS:
+                    if bp_provider is None and official is None and target["platform"] in session_keepalive.PLATFORMS:
                         session_keepalive.before_upload(self.store, target["account_id"])
-                    cookies = self.store.get_account_cookies(target["account_id"])
+                    cookies = [] if bp_provider is not None else self.store.get_account_cookies(target["account_id"])
                     proxy_url = self.store.get_account_proxy_url(target["account_id"])
-                    provider = official or get_provider(target["platform"])
+                    provider = bp_provider or official or get_provider(target["platform"])
                     # Формат клипа (16:9 на YouTube — обычное видео, не Shorts; app/publish_format.py).
                     # У 9:16 и файла без клипа — пусто, вызов площадки прежний.
                     extras = upload_extras(self.store, fresh_job, target["platform"])
@@ -127,7 +128,7 @@ class JobWorker:
                         except Exception:  # noqa: BLE001 - cookie refresh is best-effort
                             pass
                     # Удачная загрузка TikTok по куки тоже считается живым заходом: сдвигаем плановый keepalive.
-                    if official is None and target["platform"] == "tiktok" and result.status == "succeeded":
+                    if bp_provider is None and official is None and target["platform"] == "tiktok" and result.status == "succeeded":
                         try:
                             session_keepalive.mark_visited(self.store, target["account_id"], "upload:tiktok")
                         except Exception:  # noqa: BLE001

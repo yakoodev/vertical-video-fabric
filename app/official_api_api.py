@@ -61,7 +61,7 @@ class OAuthStart(BaseModel):
 
 
 class PublishMethod(BaseModel):
-    method: Literal["cookies", "api", "inbox"]
+    method: Literal["cookies", "api", "inbox", "browser_profile"]
 
 
 class AiLabel(BaseModel):

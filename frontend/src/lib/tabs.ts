@@ -168,6 +168,7 @@ export const SECTIONS: Record<string, Section> = {
       { key: "usage", label: "Траты Gemini", to: "/settings/usage" },
       { key: "proxy", label: "Прокси", to: "/settings/proxy" },
       { key: "telegram", label: "Telegram", to: "/settings/telegram", module: "telegram" },
+      { key: "users", label: "Пользователи", to: "/settings/users" },
       { key: "backup", label: "Экспорт и импорт", to: "/settings/backup" },
     ],
   },

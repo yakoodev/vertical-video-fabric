@@ -32,10 +32,10 @@ import httpx
 
 log = logging.getLogger(__name__)
 
-PLATFORM_METHODS = {"youtube": ("cookies", "api"), "tiktok": ("cookies", "inbox"), "instagram": ("cookies",)}
+PLATFORM_METHODS = {"youtube": ("cookies", "api", "browser_profile"), "tiktok": ("cookies", "inbox", "browser_profile"), "instagram": ("cookies", "browser_profile")}
 OFFICIAL_METHODS = {"youtube": "api", "tiktok": "inbox"}
 METHOD_LABELS = {"cookies": "cookie (как раньше)", "api": "YouTube Data API (официальный)",
-                 "inbox": "TikTok API: черновик во входящие"}
+                 "inbox": "TikTok API: черновик во входящие", "browser_profile": "Браузерный профиль (Edge / Chrome / Антидетект)"}
 
 CONFIG_KEYS = {"youtube": "official_api_youtube", "tiktok": "official_api_tiktok"}
 PUBLIC_URL_KEY = "official_api_public_url"
@@ -236,7 +236,12 @@ def set_method(store: Any, account_id: int, method: str) -> dict:
     allowed = PLATFORM_METHODS.get(account["platform"], ("cookies",))
     if method not in allowed:
         raise ValueError(f"publish_method: для {account['platform']} — {', '.join(allowed)}")
-    if method != "cookies" and not account.get("oauth_connected"):
+    if method == "browser_profile":
+        from app.browser_profiles import BrowserProfileStore
+
+        if not BrowserProfileStore(store).get_profile_for_account(int(account_id)):
+            raise ValueError("Сначала привяжите к аккаунту браузерный профиль (в разделе «Браузерный автопостинг»)")
+    elif method != "cookies" and not account.get("oauth_connected"):
         raise ValueError("Сначала подключите аккаунт через официальный API (кнопка «Подключить»)")
     if method == "cookies" and not account.get("has_required_cookies"):
         raise ValueError("У аккаунта нет рабочих cookie — сначала вставьте их, потом переключайте")

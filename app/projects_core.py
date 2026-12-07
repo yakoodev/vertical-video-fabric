@@ -116,13 +116,16 @@ def _check_brand(store: Any, brand_id: Any) -> int | None:
 
 def create_project(store: Any, name: str, kind: str = "other", description: str = "", links: Any = None,
                    brand_id: Any = None, source_ids: list | None = None) -> dict:
+    from app.users import check_limit, scoped_user_id
     name = _text(name, 120)
     if not name:
         raise ValueError("нужно имя проекта")
+    check_limit(store, "projects")
+    uid = scoped_user_id()
     cur = store.db.execute(
-        "INSERT INTO projects (name, kind, description, links_json, brand_id, brief_json) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO projects (name, kind, description, links_json, brand_id, brief_json, owner_user_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
         (name, _choice(kind, PROJECT_KINDS, "kind", "other"), _long_text(description, 2000),
-         _json(_links(links)), _check_brand(store, brand_id), _json(empty_brief())),
+         _json(_links(links)), _check_brand(store, brand_id), _json(empty_brief()), uid),
     )
     project_id = int(cur.lastrowid)
     for source_id in source_ids or []:
@@ -131,8 +134,15 @@ def create_project(store: Any, name: str, kind: str = "other", description: str 
 
 
 def list_projects(store: Any) -> list[dict]:
+    from app.users import scoped_user_id
+    uid = scoped_user_id()
+    where = ""
+    params: tuple = ()
+    if uid is not None:
+        where = "WHERE p.owner_user_id = ? OR EXISTS (SELECT 1 FROM user_project_access upa WHERE upa.user_id = ? AND upa.project_id = p.id)"
+        params = (uid, uid)
     rows = store.db.query_all(
-        """
+        f"""
         SELECT p.*,
                (SELECT COUNT(*) FROM sources s WHERE s.project_id = p.id) AS sources_count,
                (SELECT COUNT(*) FROM clip_plans cp JOIN sources s ON s.id = cp.source_id
@@ -142,15 +152,18 @@ def list_projects(store: Any) -> list[dict]:
                  AS active_rules_count,
                (SELECT COUNT(*) FROM project_hypotheses h WHERE h.project_id = p.id) AS hypotheses_count
         FROM projects p
+        {where}
         ORDER BY p.name COLLATE NOCASE, p.id
-        """
+        """,
+        params,
     )
     return [_project_from_row(store, row) for row in rows]
 
 
 def get_project(store: Any, project_id: int, include_sources: bool = True) -> dict:
+    from app.users import user_can_access_project
     row = store.db.query_one("SELECT * FROM projects WHERE id = ?", (int(project_id),))
-    if not row:
+    if not row or not user_can_access_project(store, int(project_id)):
         raise KeyError(f"project not found: {project_id}")
     data = _project_from_row(store, row)
     # Вкладка «Объяснялки»: у проекта с маскотом — какого бы вида он ни был.

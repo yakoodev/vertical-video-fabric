@@ -128,6 +128,7 @@ def build_settings_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRou
 
     @router.put("/api/settings/proxy", tags=["Settings"], summary="Задать прокси (загрузки, при желании — Gemini)")
     def api_put_proxy(payload: ProxySettingsRequest, _auth: auth_dep) -> dict:
+        __import__('app.users', fromlist=['require_admin']).require_admin()
         try:
             url = payload.url.strip() or proxy_config.load().get("url", "")
             if not url:
@@ -138,6 +139,7 @@ def build_settings_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRou
 
     @router.delete("/api/settings/proxy", tags=["Settings"], summary="Убрать прокси сервиса")
     def api_delete_proxy(_auth: auth_dep) -> dict:
+        __import__('app.users', fromlist=['require_admin']).require_admin()
         return proxy_config.clear()
 
     @router.post("/api/settings/proxy/test", tags=["Settings"], summary="Проверить прокси: видео-CDN Twitch и Google")
@@ -284,6 +286,7 @@ def build_settings_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRou
 
     @router.post("/api/import", tags=["Settings"], summary="Import a config bundle")
     def api_import_bundle(payload: dict, request: Request, _auth: auth_dep) -> dict:
+        __import__('app.users', fromlist=['require_admin']).require_admin()
         if payload.get("accounts"):
             owner_only(request, "Аккаунты загружает только владелец")
         try:

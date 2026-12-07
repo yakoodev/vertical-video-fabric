@@ -7,7 +7,7 @@ import websockets
 from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-from app.auth import token_is_valid
+from app.auth import resolve_user_from_tokens, token_is_valid
 from app.browser_profiles import (
     BrowserProfileStore,
     daemon_base_url,
@@ -33,6 +33,11 @@ class ProfileCreate(BaseModel):
     locale: str = "ru-RU"
     headless: bool = True
     notes: str = ""
+    strict_ip_guard: bool = True
+    daily_publish_limit: int = Field(default=6, ge=0, le=100)
+    jitter_minutes: int = Field(default=10, ge=0, le=120)
+    warmup_interval_hours: int = Field(default=24, ge=0, le=168)
+    auto_switch_method: bool = False
 
 
 class ProfilePatch(BaseModel):
@@ -47,6 +52,24 @@ class ProfilePatch(BaseModel):
     locale: str | None = None
     headless: bool | None = None
     notes: str | None = None
+    strict_ip_guard: bool | None = None
+    autologin_enabled: bool | None = None
+    daily_publish_limit: int | None = Field(default=None, ge=0, le=100)
+    jitter_minutes: int | None = Field(default=None, ge=0, le=120)
+    warmup_interval_hours: int | None = Field(default=None, ge=0, le=168)
+
+
+class ProfileConfirmIpBody(BaseModel):
+    exit_ip: str = ""
+    exit_country: str = ""
+
+
+class ProfileCredentialsBody(BaseModel):
+    login: str | None = None
+    password: str | None = None
+    totp_secret: str | None = None
+    enabled: bool | None = None
+    clear: bool = False
 
 
 class ProfileStartBody(BaseModel):
@@ -61,7 +84,7 @@ class ProfileWarmupBody(BaseModel):
 
 
 class ProfilePublishBody(BaseModel):
-    platform: Literal["youtube", "tiktok"]
+    platform: Literal["youtube", "tiktok", "instagram"]
     variant_id: int | None = None
     clip_id: int | None = None
     host_path: str = ""
@@ -136,6 +159,30 @@ def build_browser_profiles_router(auth_dep: Any, get_store: Callable[[], Any]) -
         ps.delete_profile(profile_id)
         return {"ok": True, "deleted": profile_id}
 
+    @router.post("/api/browser-profiles/{profile_id}/confirm-ip", summary="Confirm or reset pinned exit IP for IP-Guard")
+    async def api_confirm_ip(profile_id: int, body: ProfileConfirmIpBody | None = None, _auth: auth_dep = None):
+        ps = _pstore()
+        opts = body or ProfileConfirmIpBody()
+        try:
+            return ps.confirm_exit_ip(profile_id, opts.exit_ip, opts.exit_country)
+        except Exception as exc:
+            raise _err(exc) from exc
+
+    @router.put("/api/browser-profiles/{profile_id}/credentials", summary="Configure encrypted autologin & TOTP 2FA secret")
+    async def api_set_credentials(profile_id: int, body: ProfileCredentialsBody, _auth: auth_dep):
+        ps = _pstore()
+        try:
+            return ps.set_credentials(
+                profile_id,
+                login=body.login,
+                password=body.password,
+                totp_secret=body.totp_secret,
+                enabled=body.enabled,
+                clear=body.clear,
+            )
+        except Exception as exc:
+            raise _err(exc) from exc
+
     @router.post("/api/browser-profiles/{profile_id}/start", summary="Launch browser profile on its CDP port via host daemon")
     async def api_start_profile(profile_id: int, body: ProfileStartBody | None = None, _auth: auth_dep = None):
         ps = _pstore()
@@ -158,6 +205,9 @@ def build_browser_profiles_router(auth_dep: Any, get_store: Callable[[], Any]) -
                     "headless": prof["headless"] if opts.headless is None else opts.headless,
                     "verify_proxy": opts.verify_proxy,
                     "start_url": opts.start_url,
+                    "strict_ip_guard": prof["strict_ip_guard"],
+                    "pinned_exit_ip": prof.get("pinned_exit_ip") or "",
+                    "pinned_exit_country": prof.get("pinned_exit_country") or "",
                 },
                 timeout=45.0,
             )
@@ -240,7 +290,13 @@ def build_browser_profiles_router(auth_dep: Any, get_store: Callable[[], Any]) -
         except Exception as exc:
             raise _err(exc) from exc
 
-        # 2. Автозапуск профиля, если ещё не запущен (с проверкой прокси / kill-switch)
+        if not body.draft_only:
+            try:
+                ps.check_daily_limit(profile_id)
+            except Exception as exc:
+                raise _err(exc) from exc
+
+        # 2. Автозапуск профиля, если ещё не запущен (с проверкой прокси / kill-switch + IP-Guard)
         try:
             st = await daemon_post(
                 f"/profiles/{profile_id}/start",
@@ -253,6 +309,9 @@ def build_browser_profiles_router(auth_dep: Any, get_store: Callable[[], Any]) -
                     "locale": prof["locale"],
                     "headless": prof["headless"],
                     "verify_proxy": True,
+                    "strict_ip_guard": prof["strict_ip_guard"],
+                    "pinned_exit_ip": prof.get("pinned_exit_ip") or "",
+                    "pinned_exit_country": prof.get("pinned_exit_country") or "",
                 },
                 timeout=45.0,
             )
@@ -269,6 +328,8 @@ def build_browser_profiles_router(auth_dep: Any, get_store: Callable[[], Any]) -
                     "visibility": body.visibility,
                     "draft_only": body.draft_only,
                     "cleanup_video": cleanup_video,
+                    "strip_metadata": True,
+                    "autologin": ps.resolve_autologin(profile_id),
                 },
                 timeout=30.0,
             )
@@ -355,9 +416,16 @@ def build_browser_profiles_router(auth_dep: Any, get_store: Callable[[], Any]) -
         cookie_tok = websocket.cookies.get(settings.auth_cookie_name)
         auth_hdr = websocket.headers.get("authorization", "")
         bearer_tok = auth_hdr[7:].strip() if auth_hdr.lower().startswith("bearer ") else ""
-        if not (token_is_valid(cookie_tok) or token_is_valid(bearer_tok) or token_is_valid(token)):
+        user_ctx = resolve_user_from_tokens(bearer_tok or token, cookie_tok, get_store())
+        if user_ctx is None and not (token_is_valid(cookie_tok) or token_is_valid(bearer_tok) or token_is_valid(token)):
             await websocket.close(code=4401)
             return
+        if user_ctx is not None and user_ctx.is_scoped:
+            try:
+                _pstore().get_profile(profile_id)
+            except KeyError:
+                await websocket.close(code=4403)
+                return
 
         await websocket.accept()
         base = daemon_base_url().replace("https://", "wss://").replace("http://", "ws://")

@@ -11,7 +11,8 @@ from fastapi.templating import Jinja2Templates
 
 from app.ai.service import VideoAnalysisService
 from app.automation import AutomationService
-from app.auth import AuthRequired, auth_required_handler, require_auth, token_is_valid
+from app.auth import AuthContextMiddleware, AuthRequired, auth_required_handler, register_auth_store, require_auth, token_is_valid
+from app.users import AdminRequired, LimitExceeded, UserStore
 from app.crypto import CookieCipher
 from app.db import Database
 from app.default_pack import seed_default_brand, seed_default_pack, seed_music
@@ -39,6 +40,7 @@ db = Database(settings.db_path)
 db.init()
 store = AppStore(db, CookieCipher(settings.secret_key_path))
 proxy_config.register(lambda: store)
+register_auth_store(lambda: store)
 seed_default_pack(store)
 seed_music(store)
 seed_default_brand(store)
@@ -191,6 +193,7 @@ from app.modules_api import ModuleGate, build_modules_router, module_disabled_ha
 app.add_middleware(ModuleGate, get_store=lambda: store)
 from app.agent_settings_api import AgentStopGate, build_agent_settings_router  # noqa: E402
 app.add_middleware(AgentStopGate, get_store=lambda: store)
+app.add_middleware(AuthContextMiddleware, get_store=lambda: store)
 # Снаружи всех: страницы идут через домен, а JS и списки весят мегабайты (app/compression.py).
 app.add_middleware(TextGzipMiddleware)
 # Ещё снаружи: CORS своего расширения браузера (только /api/accounts) — и для 401/423 тоже.
@@ -198,6 +201,16 @@ from app.extension_cors import ExtensionCors  # noqa: E402
 
 app.add_middleware(ExtensionCors, get_origins=lambda: settings.browser_extension_origins)
 app.add_exception_handler(modules.ModuleDisabled, module_disabled_handler)
+
+
+@app.exception_handler(AdminRequired)
+async def admin_required_handler(_request: Request, exc: AdminRequired):
+    return JSONResponse({"detail": str(exc)}, status_code=403)
+
+
+@app.exception_handler(LimitExceeded)
+async def limit_exceeded_handler(_request: Request, exc: LimitExceeded):
+    return JSONResponse({"detail": str(exc), "error": "limit_exceeded", "limit": exc.limit_key}, status_code=403)
 templates =Jinja2Templates(directory=settings.root_dir / "app" / "templates")
 
 
@@ -210,26 +223,50 @@ def root(_auth: AuthDep) -> Any:
 
 
 @app.get("/login", response_class=HTMLResponse, include_in_schema=False)
-def login_page(request: Request, next: str = "/") -> HTMLResponse:
+def login_page(request: Request, next: str = "/", mode: str = "user") -> HTMLResponse:
     return templates.TemplateResponse(
         request,
         "login.html",
-        {"active": "", "next": _safe_next(next), "error": ""},
+        {"active": "", "next": _safe_next(next), "error": "", "mode": mode, "username": ""},
     )
 
 
 @app.post("/login", response_class=HTMLResponse, include_in_schema=False)
 def login_submit(
     request: Request,
-    token: Annotated[str, Form()],
+    token: Annotated[str, Form()] = "",
+    username: Annotated[str, Form()] = "",
+    password: Annotated[str, Form()] = "",
     next: Annotated[str, Form()] = "/",
 ):
     safe_next = _safe_next(next)
+    uname = username.strip()
+    if uname:
+        us = UserStore(store)
+        ctx = us.authenticate(uname, password)
+        if not ctx:
+            return templates.TemplateResponse(
+                request,
+                "login.html",
+                {"active": "", "next": safe_next, "error": "Неверный логин или пароль", "mode": "user", "username": uname},
+                status_code=401,
+            )
+        cookie_value = us.create_session(ctx.id, user_agent=request.headers.get("user-agent", ""))
+        response = RedirectResponse(url=safe_next, status_code=303)
+        response.set_cookie(
+            settings.auth_cookie_name,
+            cookie_value,
+            httponly=True,
+            samesite="lax",
+            max_age=60 * 60 * 24 * 30,
+        )
+        return response
+
     if not token_is_valid(token):
         return templates.TemplateResponse(
             request,
             "login.html",
-            {"active": "", "next": safe_next, "error": "Invalid token"},
+            {"active": "", "next": safe_next, "error": "Invalid token", "mode": "token", "username": ""},
             status_code=401,
         )
     response = RedirectResponse(url=safe_next, status_code=303)
@@ -244,7 +281,13 @@ def login_submit(
 
 
 @app.post("/logout", include_in_schema=False)
-def logout() -> RedirectResponse:
+def logout(request: Request) -> RedirectResponse:
+    cookie = request.cookies.get(settings.auth_cookie_name)
+    if cookie:
+        try:
+            UserStore(store).delete_session(cookie)
+        except Exception:
+            pass
     response = RedirectResponse(url="/login", status_code=303)
     response.delete_cookie(settings.auth_cookie_name)
     return response
@@ -308,6 +351,8 @@ async def _download_source_url(url: str, fields) -> dict | JSONResponse:
 from app.settings_api import build_settings_router  # noqa: E402
 
 app.include_router(build_settings_router(AuthDep, lambda: store))
+from app.users_api import build_users_router  # noqa: E402
+app.include_router(build_users_router(AuthDep, lambda: store))
 
 # Траты Gemini: итоги по назначению, модели, дням, сессиям; цены и курс (app/usage_api.py).
 from app.usage_api import build_usage_router  # noqa: E402

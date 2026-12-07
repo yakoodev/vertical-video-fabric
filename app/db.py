@@ -607,8 +607,10 @@ class Database:
             ensure_projects_schema(conn)
             # «Лента»: готовые работы, версии, варианты файлов (app/feed.py); отметки — project_publications.
             from app.feed import ensure_feed_schema
+            from app.users import ensure_users_schema
 
             ensure_feed_schema(conn)
+            ensure_users_schema(conn)
             # Новая версия заменяет невыложенную прошлую (сова, гайды): кто кого заменил (app/clip_replace.py).
             from app.clip_replace import ensure_schema as ensure_clip_replace_schema
 

@@ -391,6 +391,9 @@ class StartRequest(BaseModel):
     headless: bool = True
     verify_proxy: bool = True
     start_url: str = "about:blank"
+    strict_ip_guard: bool = True
+    pinned_exit_ip: str = ""
+    pinned_exit_country: str = ""
 
 
 class WarmupRequest(BaseModel):
@@ -399,13 +402,15 @@ class WarmupRequest(BaseModel):
 
 
 class PublishStartRequest(BaseModel):
-    platform: str = Field(pattern="^(youtube|tiktok)$")
+    platform: str = Field(pattern="^(youtube|tiktok|instagram)$")
     video_path: str
     title: str = ""
     description: str = ""
     visibility: str = "public"
     draft_only: bool = True
     cleanup_video: bool = False
+    strip_metadata: bool = True
+    autologin: dict[str, str] | None = None
 
 
 def _port_open(port: int) -> bool:
@@ -553,6 +558,26 @@ def create_app(token: str, profiles_dir: Path = DEFAULT_PROFILES_DIR, fp_dir: Pa
                         await bridge.stop()
                     raise HTTPException(status_code=502, detail=f"Kill-switch: прокси не отвечает ({exc})") from exc
 
+            # IP-Guard: защита от теневого бана при неожиданной смене IP / страны прокси
+            if req.strict_ip_guard and exit_ip:
+                pinned_c = (req.pinned_exit_country or "").strip().upper()
+                cur_c = (exit_country or "").strip().upper()
+                pinned_ip = (req.pinned_exit_ip or "").strip()
+                if pinned_c and cur_c and pinned_c != cur_c:
+                    if bridge is not None:
+                        await bridge.stop()
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"IP-Guard: сменилась страна прокси ({pinned_c} → {cur_c}, IP {exit_ip}). Запуск заблокирован для защиты от теневого бана — проверьте прокси или нажмите «Подтвердить новый IP».",
+                    )
+                if pinned_ip and pinned_ip != exit_ip:
+                    if bridge is not None:
+                        await bridge.stop()
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"IP-Guard: сменился IP выхода прокси ({pinned_ip} → {exit_ip}, {cur_c or '?'}). Проверьте прокси или нажмите «Подтвердить новый IP».",
+                    )
+
             tz = (req.timezone or exit_tz or "UTC").strip()
             locale = (req.locale or "ru-RU").strip()
             seed = int(req.fingerprint_seed or random.randint(100_000, 2_147_000_000))
@@ -579,6 +604,11 @@ def create_app(token: str, profiles_dir: Path = DEFAULT_PROFILES_DIR, fp_dir: Pa
                     "--disable-renderer-backgrounding",
                     "--disable-backgrounding-occluded-windows",
                     "--disable-blink-features=AutomationControlled",
+                    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+                    "--enforce-webrtc-ip-permission-check",
+                    "--disable-features=AutomationControlled,WebRtcHideLocalIpsWithMdns",
+                    "--disable-infobars",
+                    "--no-pings",
                 ]
                 if browser_kind == "fingerprint-chromium":
                     cmd += [
@@ -758,6 +788,8 @@ def create_app(token: str, profiles_dir: Path = DEFAULT_PROFILES_DIR, fp_dir: Pa
                 visibility=req.visibility,
                 draft_only=req.draft_only,
                 cleanup_video=req.cleanup_video,
+                strip_metadata=req.strip_metadata,
+                autologin=req.autologin,
             )
             return {"ok": True, "job": job.to_dict()}
         except FileNotFoundError as exc:

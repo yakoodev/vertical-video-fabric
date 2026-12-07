@@ -89,6 +89,7 @@ export function AccountsSettings() {
   });
 
   const isLoginBroken = (acc: Account) => {
+    if (acc.publish_method === "browser_profile") return false;
     if (acc.oauth_connected && (acc.publish_method === "api" || acc.publish_method === "inbox")) return false;
     return (
       !acc.has_required_cookies ||
@@ -123,6 +124,7 @@ export function AccountsSettings() {
       <div className="card-grid" style={{ alignItems: "start" }}>
         {query.data.map((acc) => {
           const broken = isLoginBroken(acc);
+          const browserReady = acc.publish_method === "browser_profile";
           const apiReady = acc.oauth_connected && (acc.publish_method === "api" || acc.publish_method === "inbox");
           const h = healthOf(acc.id);
           return (
@@ -131,7 +133,9 @@ export function AccountsSettings() {
                 <strong>
                   {acc.platform} · {acc.label}
                 </strong>
-                {apiReady ? (
+                {browserReady ? (
+                  <Badge status="ok">готов · Браузер</Badge>
+                ) : apiReady ? (
                   <Badge status="ok">готов · API</Badge>
                 ) : broken ? (
                   <Badge status="needs_reauth">
@@ -296,14 +300,14 @@ export function AccountsSettings() {
   if (uiV2) {
     return (
       <div style={{ display: "grid", gap: 18 }}>
+        <BrowserProfilesPanel accounts={query.data ?? []} />
         {accountsListBlock}
         {addAccountBlock}
         <details className="panel acc-v2-more" style={{ padding: "12px 16px" }}>
           <summary style={{ cursor: "pointer", fontWeight: 600 }}>
-            Для продвинутых: профили браузера (Антидетект / CDP) и официальные OAuth API
+            Официальные OAuth API (YouTube Data API / TikTok Inbox)
           </summary>
           <div style={{ display: "grid", gap: 18, marginTop: 14 }}>
-            <BrowserProfilesPanel accounts={query.data ?? []} />
             <OfficialApiSettings />
           </div>
         </details>

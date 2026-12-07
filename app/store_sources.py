@@ -110,15 +110,19 @@ class SourcesStore:
         status: str = "created",
         error: str = "",
     ) -> dict:
+        from app.users import check_limit, scoped_user_id
         source_type = _choice(source_type, VALID_SOURCE_TYPES, "source_type")
         status = _choice(status, VALID_SOURCE_STATUSES, "status")
+        if source_type not in ("clip_upload", "canvas"):
+            check_limit(self, "uploads_day")
+        uid = scoped_user_id()
         local_path_text = _path_inside(local_path, settings.source_dir, "local_path")
         cur = self.db.execute(
             """
             INSERT INTO sources
                 (status, source_type, original_url, original_filename, local_path, sha256,
-                 size_bytes, duration_sec, width, height, fps, metadata_json, error)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 size_bytes, duration_sec, width, height, fps, metadata_json, error, owner_user_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 status,
@@ -134,6 +138,7 @@ class SourcesStore:
                 float(fps),
                 _json_text(metadata),
                 error.strip(),
+                uid,
             ),
         )
         return self.get_source(cur.lastrowid)
@@ -144,9 +149,17 @@ class SourcesStore:
     def count_sources(self) -> dict:
         """Сколько всего источников (без служебных) и по статусам — для ответов «сколько у меня…»,
         чтобы число не зависело от того, сколько строк влезло в список."""
+        from app.users import scoped_user_id
+        uid = scoped_user_id()
+        extra = ""
+        params: tuple = ()
+        if uid is not None:
+            extra = " AND (owner_user_id = ? OR project_id IN (SELECT id FROM projects WHERE owner_user_id = ? UNION SELECT project_id FROM user_project_access WHERE user_id = ?))"
+            params = (uid, uid, uid)
         rows = self.db.query_all(
-            f"SELECT status, COUNT(*) AS n FROM sources WHERE source_type NOT IN {self._HIDDEN_SOURCE_TYPES} "
-            "GROUP BY status"
+            f"SELECT status, COUNT(*) AS n FROM sources WHERE source_type NOT IN {self._HIDDEN_SOURCE_TYPES}{extra} "
+            "GROUP BY status",
+            params,
         )
         by_status = {str(row["status"]): int(row["n"]) for row in rows}
         return {"total": sum(by_status.values()), "by_status": by_status}
@@ -154,6 +167,13 @@ class SourcesStore:
     def list_sources(self, limit: int | None = None, offset: int = 0) -> list[dict]:
         """Источники, новые первыми. Без ``limit`` — все (раньше молча обрезалось до 200, и чат
         отвечал «200 источников», когда их было 244); всего — ``count_sources``."""
+        from app.users import scoped_user_id
+        uid = scoped_user_id()
+        user_clause = ""
+        user_params: list[Any] = []
+        if uid is not None:
+            user_clause = " AND (s.owner_user_id = ? OR s.project_id IN (SELECT id FROM projects WHERE owner_user_id = ? UNION SELECT project_id FROM user_project_access WHERE user_id = ?))"
+            user_params = [uid, uid, uid]
         page = ""
         params: list[Any] = []
         if limit is not None:
@@ -179,18 +199,25 @@ class SourcesStore:
                        WHERE c.source_id = s.id AND jt.status = 'succeeded'
                    ) AS published_targets_count
             FROM sources s
-            WHERE s.source_type NOT IN {self._HIDDEN_SOURCE_TYPES}
+            WHERE s.source_type NOT IN {self._HIDDEN_SOURCE_TYPES}{user_clause}
             ORDER BY s.id DESC
             {page}
             """,
-            params,
+            user_params + params,
         )
         return [{**dict(row), "has_file": source_file_present(row["local_path"])} for row in rows]
 
     def get_source(self, source_id: int, include_related: bool = False) -> dict:
+        from app.users import scoped_user_id, user_can_access_project
         row = self.db.query_one("SELECT * FROM sources WHERE id = ?", (source_id,))
         if not row:
             raise KeyError(f"source not found: {source_id}")
+        uid = scoped_user_id()
+        if uid is not None:
+            owner = row["owner_user_id"] if "owner_user_id" in row.keys() else None
+            pid = row["project_id"] if "project_id" in row.keys() else None
+            if owner != uid and not (pid and user_can_access_project(self, int(pid), uid)):
+                raise KeyError(f"source not found: {source_id}")
         data = dict(row)
         data["has_file"] = source_file_present(data.get("local_path"))
         data["content_crop"] = _parse_content_crop(data.get("content_crop"))

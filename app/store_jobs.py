@@ -130,7 +130,10 @@ class JobsStore:
         """Проверка на дубль и запись — одна транзакция: двойной клик не проскочит между ними, а задание без площадок
         не появится вовсе (работник взял бы его и опубликовал в никуда)."""
         from app.publish_format import platform_refusal
+        from app.users import check_limit, scoped_user_id
 
+        check_limit(self, "publishes_day")
+        uid = scoped_user_id()
         refusal = platform_refusal({account["platform"] for account in accounts}, title, description, privacy)
         if refusal:
             raise ValueError(refusal)
@@ -140,8 +143,8 @@ class JobsStore:
                 """
                 INSERT INTO jobs
                     (clip_id, title, description, privacy, allow_comments, scheduled_at, source_filename, source_path,
-                     source_sha256, source_size_bytes, made_by, cover_sec)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     source_sha256, source_size_bytes, made_by, cover_sec, owner_user_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     clip_id,
@@ -156,6 +159,7 @@ class JobsStore:
                     size_bytes,
                     str(made_by or "")[:40],
                     cover_sec,
+                    uid,
                 ),
             )
             job_id = cur.lastrowid
@@ -271,12 +275,21 @@ class JobsStore:
         return bool(cancelled)
 
     def list_jobs(self) -> list[dict]:
-        rows = self.db.query_all("SELECT * FROM jobs ORDER BY id DESC LIMIT 200")
+        from app.users import scoped_user_id
+        uid = scoped_user_id()
+        if uid is not None:
+            rows = self.db.query_all("SELECT * FROM jobs WHERE owner_user_id = ? ORDER BY id DESC LIMIT 200", (uid,))
+        else:
+            rows = self.db.query_all("SELECT * FROM jobs ORDER BY id DESC LIMIT 200")
         return [self._job_from_row(row, include_targets=True) for row in rows]
 
     def get_job(self, job_id: int) -> dict:
+        from app.users import scoped_user_id
         row = self.db.query_one("SELECT * FROM jobs WHERE id = ?", (job_id,))
         if not row:
+            raise KeyError(f"job not found: {job_id}")
+        uid = scoped_user_id()
+        if uid is not None and (row["owner_user_id"] if "owner_user_id" in row.keys() else None) != uid:
             raise KeyError(f"job not found: {job_id}")
         return self._job_from_row(row, include_targets=True)
 

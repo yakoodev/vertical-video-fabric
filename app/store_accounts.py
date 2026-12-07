@@ -150,11 +150,11 @@ class AccountsStore:
                 """
                 INSERT INTO accounts
                     (platform, label, encrypted_cookies, encrypted_proxy_url, user_agent, cookie_count,
-                     has_required_cookies, missing_cookies, cookies_set_at, session_method, ua_source)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 'cookies', ?)
+                     has_required_cookies, missing_cookies, cookies_set_at, session_method, ua_source, owner_user_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 'cookies', ?, ?)
                 """,
                 (platform, label, encrypted, encrypted_proxy_url, user_agent, len(cookies), int(ok),
-                 ",".join(missing), ua_source),
+                 ",".join(missing), ua_source, __import__('app.users', fromlist=['scoped_user_id']).scoped_user_id()),
             )
             account_id = cur.lastrowid
         if proxy_changed:
@@ -188,8 +188,8 @@ class AccountsStore:
             else:
                 account_id = self.db.execute(
                     "INSERT INTO accounts (platform, label, encrypted_cookies, encrypted_proxy_url, cookie_count, "
-                    "has_required_cookies, missing_cookies, session_method) VALUES (?, ?, ?, '', 0, 0, '', 'browser')",
-                    (platform, label, empty)).lastrowid
+                    "has_required_cookies, missing_cookies, session_method, owner_user_id) VALUES (?, ?, ?, '', 0, 0, '', 'browser', ?)",
+                    (platform, label, empty, __import__('app.users', fromlist=['scoped_user_id']).scoped_user_id())).lastrowid
         if proxy_url:
             self.set_account_proxy(account_id, proxy_url)
         return self.get_account(account_id)
@@ -224,23 +224,32 @@ class AccountsStore:
             "proxy_checked_at = NULL WHERE id = ?", (int(account_id),))
 
     def list_accounts(self) -> list[dict]:
+        from app.users import scoped_user_id
+        uid = scoped_user_id()
+        where_user = " AND owner_user_id = ?" if uid is not None else ""
+        params: tuple = (uid,) if uid is not None else ()
         rows = self.db.query_all(
-            """
+            f"""
             SELECT id, platform, label, encrypted_proxy_url, user_agent, handle, cookie_count, has_required_cookies,
                    missing_cookies, created_at, updated_at, keepalive, keepalive_at, session_state, session_reason,
                    session_checked_at, proxy_policy, session_method, publish_method, oauth_secret, oauth_remote_id, oauth_remote_name, oauth_scope,
                    oauth_state, oauth_reason, oauth_checked_at, oauth_connected_at, ai_label,
                    gsession_rotate, gsession_at, gsession_state, gsession_reason
             FROM accounts
-            WHERE deleted_at IS NULL
+            WHERE deleted_at IS NULL{where_user}
             ORDER BY platform, label
-            """
+            """,
+            params,
         )
         return [self._account_from_row(row, include_secret=False) for row in rows]
 
     def get_account(self, account_id: int, include_secret: bool = False, include_deleted: bool = False) -> dict:
+        from app.users import scoped_user_id
         row = self.db.query_one("SELECT * FROM accounts WHERE id = ?", (account_id,))
         if not row or (row["deleted_at"] and not include_deleted):
+            raise KeyError(f"account not found: {account_id}")
+        uid = scoped_user_id()
+        if uid is not None and (row["owner_user_id"] if "owner_user_id" in row.keys() else None) != uid:
             raise KeyError(f"account not found: {account_id}")
         data = self._account_from_row(row, include_secret=include_secret)
         if include_secret:

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Вход · Vertical Video Fabric</title>
+    <title>Вход — FABRIC</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -14,6 +14,7 @@
       :root {
         --bg: #08090f;
         --surface: #13151f;
+        --surface-2: #0e1019;
         --border: rgba(255, 255, 255, 0.09);
         --text: #f2f3f7;
         --dim: #9ba3b4;
@@ -33,8 +34,8 @@
           radial-gradient(90% 70% at 100% 100%, rgba(88, 182, 255, 0.08), transparent 55%);
       }
       .panel {
-        width: min(380px, 92vw);
-        padding: 34px 30px;
+        width: min(400px, 92vw);
+        padding: 32px 28px;
         background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 40%), var(--surface);
         border: 1px solid var(--border);
         border-radius: 18px;
@@ -44,11 +45,11 @@
         display: flex;
         align-items: center;
         gap: 12px;
-        margin-bottom: 26px;
+        margin-bottom: 22px;
       }
       .mark {
         position: relative;
-        width: 22px;
+        width: 24px;
         height: 30px;
         border-radius: 6px;
         background: linear-gradient(135deg, #7b6cff, #a06bff);
@@ -70,23 +71,50 @@
         display: block;
         font-family: "JetBrains Mono", monospace;
         font-size: 9px;
-        letter-spacing: 0.28em;
+        letter-spacing: 0.24em;
         color: #626a7b;
         margin-top: 4px;
       }
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 11px;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        margin-bottom: 18px;
+      }
+      .tab {
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--dim);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: none;
+        margin: 0;
+      }
+      .tab.active {
+        background: rgba(123, 108, 255, 0.18);
+        color: var(--text);
+      }
       form { display: grid; gap: 14px; }
+      .hidden { display: none !important; }
       label { display: grid; gap: 6px; font-size: 13px; color: var(--dim); font-weight: 600; }
       input {
         width: 100%;
         padding: 11px 13px;
         border-radius: 11px;
         border: 1px solid var(--border);
-        background: #0e1019;
+        background: var(--surface-2);
         color: var(--text);
         font-size: 14px;
       }
       input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(123, 108, 255, 0.18); }
-      button {
+      button[type="submit"] {
         margin-top: 4px;
         padding: 11px 16px;
         border: 0;
@@ -98,13 +126,19 @@
         cursor: pointer;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 18px rgba(123, 108, 255, 0.3);
       }
-      button:hover { filter: brightness(1.06); }
+      button[type="submit"]:hover { filter: brightness(1.06); }
       .form-error {
-        color: #ff5a6a;
+        color: #ff6d7c;
         font-size: 13px;
         background: rgba(255, 90, 106, 0.12);
-        padding: 8px 11px;
+        padding: 9px 12px;
         border-radius: 9px;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--dim);
+        margin-top: 4px;
+        line-height: 1.45;
       }
     </style>
   </head>
@@ -112,19 +146,63 @@
     <main class="panel">
       <div class="brand">
         <span class="mark"></span>
-        <span class="word">FABRIC<small>VERTICAL VIDEO</small></span>
+        <span class="word">FABRIC<small>ИИ-МОНТАЖ ВИДЕО</small></span>
       </div>
-      <form method="post" action="/login">
+
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab{% if mode != 'token' %} active{% endif %}" id="tab-user" onclick="setMode('user')">
+          Логин и пароль
+        </button>
+        <button type="button" class="tab{% if mode == 'token' %} active{% endif %}" id="tab-token" onclick="setMode('token')">
+          Токен владельца
+        </button>
+      </div>
+
+      <form method="post" action="/login" id="form-user" class="{% if mode == 'token' %}hidden{% endif %}">
         <input type="hidden" name="next" value="{{ next }}" />
         <label>
-          Токен доступа
-          <input name="token" type="password" autocomplete="current-password" required autofocus />
+          Логин
+          <input type="text" name="username" value="{{ username or '' }}" autocomplete="username" placeholder="например, alex" required />
         </label>
-        {% if error %}
+        <label>
+          Пароль
+          <input type="password" name="password" autocomplete="current-password" placeholder="••••••••" required />
+        </label>
+        {% if error and mode != 'token' %}
         <div class="form-error">{{ error }}</div>
         {% endif %}
-        <button type="submit">Войти</button>
+        <button type="submit">Войти в кабинет</button>
+        <div class="hint">Учётную запись и лимиты выдаёт администратор в разделе «Настройки → Пользователи».</div>
+      </form>
+
+      <form method="post" action="/login" id="form-token" class="{% if mode != 'token' %}hidden{% endif %}">
+        <input type="hidden" name="next" value="{{ next }}" />
+        <label>
+          Токен владельца (администратор)
+          <input type="password" name="token" autocomplete="current-password" placeholder="Вставьте API-токен сервиса" required />
+        </label>
+        {% if error and mode == 'token' %}
+        <div class="form-error">{{ error }}</div>
+        {% endif %}
+        <button type="submit">Войти по токену</button>
       </form>
     </main>
+    <script>
+      function setMode(m) {
+        var u = document.getElementById('form-user');
+        var t = document.getElementById('form-token');
+        var bu = document.getElementById('tab-user');
+        var bt = document.getElementById('tab-token');
+        if (m === 'token') {
+          u.classList.add('hidden'); t.classList.remove('hidden');
+          bu.classList.remove('active'); bt.classList.add('active');
+          t.querySelector('input[name="token"]').focus();
+        } else {
+          t.classList.add('hidden'); u.classList.remove('hidden');
+          bt.classList.remove('active'); bu.classList.add('active');
+          u.querySelector('input[name="username"]').focus();
+        }
+      }
+    </script>
   </body>
 </html>

@@ -25,6 +25,7 @@ import { useToast } from "@/components/Toast";
 import { ErrorState, Loading, plural } from "@/components/ui";
 import { isActive } from "@/hooks/useActiveTasks";
 import { useModules } from "@/hooks/useModules";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { newVideoPath, projectPath } from "@/lib/paths";
 import { ago, mskTime, utcDate } from "@/lib/time";
 import { requestsWord, rub } from "@/lib/usage";
@@ -852,6 +853,68 @@ function Examples({ block }: { block: HomeSummary["examples"] }) {
   );
 }
 
+
+function WelcomeEmptyCabinet() {
+  const { openNewProject } = useShell();
+  const { user } = useCurrentUser();
+  return (
+    <section
+      className="home-sec home-span"
+      style={{
+        padding: 20,
+        borderRadius: 14,
+        border: "1px solid var(--border)",
+        background: "var(--surface-2, rgba(255,255,255,0.03))",
+        display: "grid",
+        gap: 14,
+      }}
+    >
+      <div>
+        <h2 style={{ margin: 0, fontSize: 18 }}>
+          {user && !user.is_owner_token ? `${user.display_name}, добро пожаловать в FABRIC` : "Добро пожаловать в FABRIC"}
+        </h2>
+        <p className="muted" style={{ margin: "6px 0 0", fontSize: 13.5, maxWidth: 680 }}>
+          Сервис ИИ-монтажа вертикальных роликов 9:16: загрузи запись или ссылку, ИИ найдёт лучшие моменты,
+          соберёт субтитры и опубликует в YouTube Shorts, TikTok и Instagram Reels.
+        </p>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>
+        <Link
+          to={newVideoPath(null, "link")}
+          className="panel"
+          style={{ display: "grid", gap: 6, textDecoration: "none", padding: 14 }}
+        >
+          <strong>1. Загрузить видео или ссылку</strong>
+          <span className="muted" style={{ fontSize: 12.5 }}>
+            Файл с ПК, Twitch VOD или YouTube — ИИ сам разметит моменты и предложит клипы.
+          </span>
+        </Link>
+        <button
+          type="button"
+          className="panel"
+          onClick={openNewProject}
+          style={{ display: "grid", gap: 6, textAlign: "left", padding: 14, cursor: "pointer" }}
+        >
+          <strong>2. Создать первый проект</strong>
+          <span className="muted" style={{ fontSize: 12.5 }}>
+            Проект объединяет записи, стиль субтитров, обложки и расписание одного канала.
+          </span>
+        </button>
+        <Link
+          to="/pubs?tab=accounts"
+          className="panel"
+          style={{ display: "grid", gap: 6, textDecoration: "none", padding: 14 }}
+        >
+          <strong>3. Подключить автопостинг</strong>
+          <span className="muted" style={{ fontSize: 12.5 }}>
+            Создай профиль браузера с прокси для YouTube, TikTok и Instagram — без ручного импорта куки.
+          </span>
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 /* ---------- страница ---------- */
 
 export function HomePage() {
@@ -860,6 +923,9 @@ export function HomePage() {
   const now = new Date();
   const date = now.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
   const waiting = q.data ? blockOk(q.data.waiting) : null;
+  const projectsData = q.data ? blockOk(q.data.projects) : null;
+  const recentData = q.data ? blockOk(q.data.recent_works) : null;
+  const isFreshCabinet = Boolean(q.data && (projectsData?.items?.length ?? 0) === 0 && (recentData?.items?.length ?? 0) === 0);
   return (
     <div className="home">
       <header className="home-hero">
@@ -889,7 +955,8 @@ export function HomePage() {
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : (
         <div className="home-grid">
-          {uiV2 && !prefs.guideDismissed ? <StepByStepGuide summary={q.data} /> : null}
+          {isFreshCabinet ? <WelcomeEmptyCabinet /> : null}
+          {uiV2 && !prefs.guideDismissed && !isFreshCabinet ? <StepByStepGuide summary={q.data} /> : null}
           <Waiting block={q.data.waiting} />
           <RecentWorks block={q.data.recent_works} />
           <Upcoming block={q.data.upcoming} />

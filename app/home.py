@@ -101,7 +101,15 @@ def _guard(name: str, fn: Callable[[], Any]) -> tuple[Any, str]:
 
 def _waiting(ctx: _Ctx) -> dict:
     """«Ждёт тебя»: что требует решения владельца. Внутри — свои предохранители: счётчик не валит соседей."""
+    from app.users import scoped_user_id
     store = ctx.store
+    if scoped_user_id() is not None:
+        counts = ctx.feed()["counts"]
+        return {
+            "feed": {"ready_unposted": int(counts.get("ready_unposted", 0)), "review": int(counts.get("review", 0))},
+            "approvals": None, "questions": None, "chat": None, "failed_pubs": [], "failed_renders": [],
+            "parts_failed": {},
+        }
     out: dict[str, Any] = {}
     parts_failed: dict[str, str] = {}
 
@@ -235,7 +243,14 @@ def _scheduled_rows(store: Any, limit: int | None) -> list[dict]:
 
 def _upcoming(ctx: _Ctx) -> dict:
     """«Скоро выйдет»: задания очереди публикаций со временем в будущем, площадки и аккаунты."""
+    from app.users import scoped_user_id
     store = ctx.store
+    uid = scoped_user_id()
+    if uid is not None:
+        now_s = _utc(_now())
+        jobs = [dict(r) for r in store.db.query_all("SELECT * FROM jobs WHERE owner_user_id = ? AND status = 'queued' AND scheduled_at IS NOT NULL AND scheduled_at != '' AND scheduled_at > ? ORDER BY scheduled_at LIMIT ?", (uid, now_s, UPCOMING_LIMIT))]
+        total = _count(store, "SELECT COUNT(*) FROM jobs WHERE owner_user_id = ? AND status = 'queued' AND scheduled_at IS NOT NULL AND scheduled_at != '' AND scheduled_at > ?", (uid, now_s))
+        return {"items": [{"job_id": int(j["id"]), "title": j["title"], "scheduled_at": j["scheduled_at"], "targets": [], "clip_plan_id": None, "project_id": None, "project_name": "", "to": f"/pubs/{j['id']}"} for j in jobs], "total": total}
     jobs = _scheduled_rows(store, UPCOMING_LIMIT)
     total = _count(store, "SELECT COUNT(*) FROM jobs WHERE status = 'queued' AND scheduled_at IS NOT NULL "
                           "AND scheduled_at != '' AND scheduled_at > ?", (_utc(_now()),))
@@ -261,6 +276,9 @@ def _upcoming(ctx: _Ctx) -> dict:
 
 def _top_week(ctx: _Ctx) -> dict:
     """«Что зашло»: публикации последних ``TOP_DAYS`` дней по просмотрам — сервиса и отмеченные вручную."""
+    from app.users import scoped_user_id
+    if scoped_user_id() is not None:
+        return {"items": [], "published": 0, "days": TOP_DAYS, "total_views": 0}
     from app.projects_stats import latest_manual_stats
 
     store = ctx.store
@@ -310,6 +328,9 @@ def _top_week(ctx: _Ctx) -> dict:
 def _working(ctx: _Ctx) -> dict:
     """«Работает сейчас»: очередь тяжёлых задач процесса и задания из базы. Скачивания и торренты живут в памяти
     процесса — их экран берёт из ``/api/tasks/active``."""
+    from app.users import scoped_user_id
+    if scoped_user_id() is not None:
+        return {"heavy": {"limit": None, "waiting": 0, "running": []}, "tasks": [], "active": 0}
     from app.heavy_queue import HEAVY
 
     heavy = HEAVY.status()
@@ -347,6 +368,13 @@ def _polza_balance() -> float | None:
 def _spend(ctx: _Ctx) -> dict:
     """Траты месяца (UTC, с первого числа): Gemini по журналу запросов, платные генерации Polza по журналу списаний
     и потолок месяца на все проекты (AIVIDEO_MONTH_CAP_RUB)."""
+    from app.users import current_user
+    u = current_user()
+    if u is not None and u.is_scoped:
+        cap = float((u.limits or {}).get("max_ai_rub_month") or 0)
+        return {"since": _utc(_now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)),
+                "gemini": {"calls": 0, "errors": 0, "cost_rub": 0.0, "cost_usd": 0.0, "unpriced": 0},
+                "polza": {"spent_rub": 0.0, "reserved_rub": 0.0, "cap_rub": cap, "enabled": False, "balance_rub": None}}
     from app import gemini_usage
     from app.settings import settings
 

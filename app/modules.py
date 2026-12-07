@@ -729,8 +729,17 @@ def _effective(own: dict[str, bool]) -> dict[str, bool]:
 
 
 def enabled_map(store: Any = None) -> dict[str, bool]:
-    """Работает ли модуль: свой флаг и все зависимости."""
-    return _effective(own_flags(store))
+    """Работает ли модуль: свой флаг, все зависимости и права текущего пользователя (RBAC)."""
+    eff = _effective(own_flags(store))
+    try:
+        from app.users import allowed_modules_for_current_user
+
+        allowed = allowed_modules_for_current_user()
+        if allowed is not None:
+            eff = {mid: bool(on and mid in allowed) for mid, on in eff.items()}
+    except Exception:
+        pass
+    return eff
 
 
 def is_enabled(module_id: str, store: Any = None) -> bool:

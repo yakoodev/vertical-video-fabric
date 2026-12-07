@@ -174,6 +174,9 @@ def _module_on(module_id: str, store: Any) -> bool:
 
 def nav_counts(store: Any) -> dict:
     """Всё для боковой панели одним ответом: проекты со счётчиком видео и бейдж «Входящие»."""
+    from app.users import accessible_project_ids, scoped_user_id
+    uid = scoped_user_id()
+    allowed_pids = set(accessible_project_ids(store, uid)) if uid is not None else None
     def grouped(sql: str) -> dict[int, int]:
         return {int(r["project_id"]): int(r["n"]) for r in store.db.query_all(sql)}
 
@@ -198,6 +201,8 @@ def nav_counts(store: Any) -> dict:
     projects = []
     for row in store.db.query_all("SELECT id, name, kind FROM projects ORDER BY id"):
         pid = int(row["id"])
+        if allowed_pids is not None and pid not in allowed_pids:
+            continue
         projects.append({
             "id": pid,
             "name": row["name"],
@@ -207,17 +212,29 @@ def nav_counts(store: Any) -> dict:
             "releases": releases.get(pid, {}).get("releases", 0),
             "open_questions": open_questions.get(pid, 0),
         })
-    no_project = store.db.query_one(
-        f"SELECT COUNT(*) AS n FROM sources WHERE project_id IS NULL AND source_type NOT IN {_HIDDEN}"
-    )
+    if uid is not None:
+        no_project = store.db.query_one(
+            f"SELECT COUNT(*) AS n FROM sources WHERE project_id IS NULL AND owner_user_id = ? AND source_type NOT IN {_HIDDEN}",
+            (uid,),
+        )
+    else:
+        no_project = store.db.query_one(
+            f"SELECT COUNT(*) AS n FROM sources WHERE project_id IS NULL AND source_type NOT IN {_HIDDEN}"
+        )
 
     approvals = questions = memes = 0
-    if _module_on("autopilot", store):
-        row = store.db.query_one("SELECT COUNT(*) AS n FROM approvals WHERE status = 'pending'")
-        approvals = int(row["n"]) if row else 0
-    if _module_on("stream_questions", store):
-        questions = int(store.db.query_one("SELECT COUNT(*) AS n FROM stream_questions WHERE status = 'open'")["n"])
-        memes = int(store.db.query_one("SELECT COUNT(*) AS n FROM meme_moments WHERE status = 'open'")["n"])
+    if uid is None:
+        if _module_on("autopilot", store):
+            row = store.db.query_one("SELECT COUNT(*) AS n FROM approvals WHERE status = 'pending'")
+            approvals = int(row["n"]) if row else 0
+        if _module_on("stream_questions", store):
+            questions = int(store.db.query_one("SELECT COUNT(*) AS n FROM stream_questions WHERE status = 'open'")["n"])
+            memes = int(store.db.query_one("SELECT COUNT(*) AS n FROM meme_moments WHERE status = 'open'")["n"])
+    else:
+        if _module_on("autopilot", store) and allowed_pids:
+            marks = ",".join("?" * len(allowed_pids))
+            row = store.db.query_one(f"SELECT COUNT(*) AS n FROM approvals WHERE status = 'pending' AND project_id IN ({marks})", list(allowed_pids))
+            approvals = int(row["n"]) if row else 0
     return {
         "projects": projects,
         "no_project_videos": int(no_project["n"]) if no_project else 0,
@@ -269,8 +286,16 @@ def _clip_formats(store: Any, source_ids: list[int]) -> dict[int, dict]:
 
 
 def _source_rows(store: Any, project_id: int | None) -> list[dict]:
-    where = "s.project_id IS NULL" if project_id is None else "s.project_id = ?"
-    args: tuple = () if project_id is None else (int(project_id),)
+    from app.users import scoped_user_id, user_can_access_project
+    uid = scoped_user_id()
+    if project_id is None:
+        where = "s.project_id IS NULL" + (" AND s.owner_user_id = ?" if uid is not None else "")
+        args: tuple = (uid,) if uid is not None else ()
+    else:
+        if uid is not None and not user_can_access_project(store, int(project_id), uid):
+            return []
+        where = "s.project_id = ?"
+        args = (int(project_id),)
     return [dict(r) for r in store.db.query_all(
         f"""
         SELECT s.id, s.status, s.source_type, s.original_filename, s.original_url, s.local_path, s.duration_sec,
