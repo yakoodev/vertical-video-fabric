@@ -78,7 +78,7 @@ CLAUDE_KEY = "voice_edit_claude_key"
 THINKING = ("low", "minimal", "medium", "high", "default")
 # Модели Gemini на выбор в настройках (сервис их уже зовёт): замер 29.11 — flash-lite с thinking low ~5 с на команду,
 # 3.8-flash без ограничения мысли — 15–56 с.
-GEMINI_MODELS = ("gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash")
+GEMINI_MODELS = ("gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash", "gemini-4-neon")
 # gemini_model пусто — settings.gemini_voice_model (быстрая модель, замер 29.11); gemini_thinking — уровень мысли Gemini.
 DEFAULT_SETTINGS = {"asr": "whisper", "brain": "gemini", "reply_voice": "off", "claude_model": "claude-opus-5-5",
                     "gemini_model": "", "gemini_thinking": "low"}

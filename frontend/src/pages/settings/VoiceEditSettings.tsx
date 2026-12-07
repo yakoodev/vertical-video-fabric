@@ -26,6 +26,7 @@ const MODEL_HINT: Record<string, string> = {
   "gemini-3.1-flash-lite": "быстрая: ~5 с на команду",
   "gemini-3.5-flash": "~7–9 с",
   "gemini-3.8-flash": "умнее, медленнее: ~8–15 с",
+  "gemini-4-neon": "Gemini 4 Neon (основная)",
 };
 const THINKING: { v: GeminiThinking; label: string }[] = [
   { v: "low", label: "мало (быстро)" },

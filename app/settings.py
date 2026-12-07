@@ -234,9 +234,9 @@ class Settings:
         self.gemini_base_url = os.getenv(
             "GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"
         ).strip()
-        self.gemini_video_model = os.getenv("GEMINI_VIDEO_MODEL", "gemini-3.5-flash").strip()
+        self.gemini_video_model = os.getenv("GEMINI_VIDEO_MODEL", "gemini-4-neon").strip()
         # Cheap text-only model for publishing metadata (title/description/hashtags).
-        self.gemini_text_model = os.getenv("GEMINI_TEXT_MODEL", "gemini-3.5-flash").strip()
+        self.gemini_text_model = os.getenv("GEMINI_TEXT_MODEL", "gemini-4-neon").strip()
         # Заголовок/описание/хэштеги сами после рендера клипа (app/ai/publish_meta.auto_meta_after_render),
         # если включено и в настройках (app_settings auto_publish_meta) и задан ключ Gemini. 0 — выключено
         # целиком (тесты: без сети).
@@ -250,12 +250,12 @@ class Settings:
         # 💬 ИИ-монтажёр в редакторе и чат агента (app/ai/editor_agent.py, project_chat). 13.11 владелец по итогам
         # слепого сравнения: gemini-3.1-pro «немощная» — ни в сервисе, ни в тестах её не используем; 3.8-flash
         # сделала на уровне Opus и дешевле.
-        self.gemini_agent_model = os.getenv("GEMINI_AGENT_MODEL", "gemini-3.8-flash").strip()
+        self.gemini_agent_model = os.getenv("GEMINI_AGENT_MODEL", "gemini-4-neon").strip()
         # Модели на выбор в шапке чата с агентом (GET /api/chat/models): «модель» или «модель=подпись» через запятую.
         # Модель агента и модели анализа/текста/монтажа добавляются к списку сами.
         self.gemini_chat_models = _csv(os.getenv(
             "GEMINI_CHAT_MODELS",
-            "gemini-3.8-flash=основная",
+            "gemini-4-neon=основная,gemini-3.8-flash=запасная",
         ))
         # Голосовой монтаж: команда — 1–5 вызовов, важна скорость (замер 29.11 в docs/specs/voice-editing.md).
         self.gemini_voice_model = os.getenv("GEMINI_VOICE_MODEL", "gemini-3.1-flash-lite").strip() or "gemini-3.1-flash-lite"

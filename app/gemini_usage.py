@@ -48,6 +48,7 @@ _FLASH_2027 = [{"from": "2027-01-01", "input": 1.50, "cached": 0.15, "output": 7
 DEFAULT_PRICES: dict[str, dict] = {
     "gemini-3.1-pro-preview": {"input": 2.00, "cached": 0.20, "output": 12.00, "long_threshold": 200_000,
                                "long": {"input": 4.00, "cached": 0.40, "output": 18.00}},
+    "gemini-4-neon": {"input": 0.75, "cached": 0.075, "output": 3.75, "verify": True},
     "gemini-3.8-flash": {"input": 0.75, "cached": 0.075, "output": 3.75, "changes": _FLASH_2027},
     "gemini-3.6-flash": {"input": 0.75, "cached": 0.075, "output": 3.75, "changes": _FLASH_2027},
     # Модель по умолчанию сервиса (GEMINI_VIDEO_MODEL/TEXT_MODEL), а на странице цен её нет: цена 3.6 Flash.
@@ -83,7 +84,7 @@ DEFAULT_PRICES: dict[str, dict] = {
 # Незнакомая модель: цена семейства по слову в имени (порядок важен: lite раньше flash). Помечается fallback.
 _FAMILY_FALLBACK = (("tts", "gemini-3.8-flash-tts"), ("image", "gemini-3.1-flash-image"),
                     ("flash-lite", "gemini-3.5-flash-lite"), ("pro", "gemini-3.1-pro-preview"),
-                    ("flash", "gemini-3.8-flash"))
+                    ("neon", "gemini-4-neon"), ("flash", "gemini-3.8-flash"))
 _PRICE_FIELDS = ("input", "cached", "output", "input_audio", "cached_audio", "output_image", "output_audio")
 
 # --------------------------------------------------------------------------- #
