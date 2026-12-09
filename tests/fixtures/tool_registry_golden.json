@@ -795,8 +795,8 @@
 {
 "name": "set_backdrop",
 "title": "Ставлю фон за персонажем",
-"description": "fbcb402e066b70cf",
-"parameters": "d910a565a4af3d00",
+"description": "493a03724eb1e209",
+"parameters": "921c6692bf162d50",
 "mutating": true,
 "scope": "clip",
 "module": null,

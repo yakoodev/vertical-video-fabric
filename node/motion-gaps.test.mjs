@@ -350,3 +350,51 @@ test("рендер: слой с двумя циклами рисуется, гр
   assert.ok(lost.some((s) => /петл|цикл/.test(s)), lost.join(";"));
 });
 
+/* ---------- 5. фон-полутон ---------- */
+
+function bgPixels(bg, t, w = 216, h = 384) {
+  const cv = createCanvas(w, h);
+  const ctx = cv.getContext("2d");
+  E.paintBackground(ctx, bg, t, w, h, { createCanvas: (a, b) => createCanvas(a, b) });
+  return ctx.getImageData(0, 0, w, h).data;
+}
+
+const diff = (a, b) => {
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - b[i]));
+  return d;
+};
+
+test("полутон: нормализация с умолчаниями и пределами, только у halftone; живой фон", () => {
+  const bg = E.normalizeBackground({ kind: "halftone", colors: ["#fff1d6", "#e63946"], halftone: { dot: 3, spacing: 5, angle: 200, motion: "boom" } });
+  assert.deepEqual(bg.halftone, { dot: 1, spacing: 12, angle: 90, motion: "both" });
+  assert.deepEqual(E.normalizeBackground({ kind: "halftone" }).halftone, E.HALFTONE_DEFAULTS);
+  assert.equal(E.normalizeBackground("halftone").kind, "halftone");
+  assert.equal(E.normalizeBackground({ kind: "grid", halftone: { dot: 0.5 } }).halftone, undefined);
+  assert.ok(E.isAnimatedBackground(bg) && E.BACKGROUND_KINDS.includes("halftone") && E.BACKGROUND_INFO.halftone.label === "Полутон");
+});
+
+test("полутон: точки нарисованы, цикл бесшовный (t и t + период — один кадр), движение есть внутри цикла", () => {
+  for (const motion of ["drift", "pulse", "both"]) {
+    const bg = E.normalizeBackground({ kind: "halftone", speed: 1.6, halftone: { motion } });
+    const period = E.backgroundLoop(bg);
+    const a = bgPixels(bg, 1.3);
+    const b = bgPixels(bg, 1.3 + period);
+    assert.ok(diff(a, b) <= 1, `${motion}: цикл не бесшовный (${diff(a, b)})`);
+    assert.ok(diff(a, bgPixels(bg, 1.3 + period / 7)) > 40, `${motion}: кадр стоит`);
+  }
+  // Есть и точки (яркие пиксели акцента), и просветы основы.
+  const px = bgPixels(E.normalizeBackground({ kind: "halftone", colors: ["#000000", "#ff0000", "#ff0000"] }), 0.5);
+  let red = 0;
+  let dark = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i] > 200 && px[i + 1] < 60) red++;
+    else if (px[i] < 50) dark++;
+  }
+  const all = px.length / 4;
+  assert.ok(red > all * 0.08 && dark > all * 0.15, `точек ${red / all}, просветов ${dark / all}`);
+  // Мелкий шаг — больше точек: у крупного шага пятна крупнее, но реже.
+  const fine = bgPixels(E.normalizeBackground({ kind: "halftone", halftone: { spacing: 14 } }), 0.5);
+  const coarse = bgPixels(E.normalizeBackground({ kind: "halftone", halftone: { spacing: 100 } }), 0.5);
+  assert.ok(diff(fine, coarse) > 60);
+});

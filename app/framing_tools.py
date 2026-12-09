@@ -31,7 +31,8 @@ from app.framing_tools_layout import (  # noqa: F401
 # Стили фона для подсказок инструментов (app/backgrounds.py).
 BG_KINDS_HINT = ("aurora (переливы, по умолчанию) | grid (неоновая перспективная сетка) | bokeh (блики) | "
                  "waves (светящиеся волны) | paper (лист бумаги, «дышит» покадрово) | blueprint (синий лист чертежа с "
-                 "сеткой) | gradient | solid (статичные)")
+                 "сеткой) | halftone (полутон из точек, как в комиксе; halftone {dot 0.2..1, spacing 12..120, angle, "
+                 "motion drift|pulse|both}) | gradient | solid (статичные)")
 
 
 def _format_view(render: dict) -> dict:

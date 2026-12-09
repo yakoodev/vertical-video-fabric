@@ -1303,7 +1303,16 @@ export type PinnedRect = PixelRect & { sy?: number };
 export type PixelRect = { x: number; y: number; w: number; h: number };
 
 /** Стиль фона: четыре анимированных (по умолчанию) и две статичные заливки. */
-export type BackgroundKind = "aurora" | "grid" | "bokeh" | "waves" | "paper" | "blueprint" | "gradient" | "solid";
+export type BackgroundKind = "aurora" | "grid" | "bokeh" | "waves" | "paper" | "blueprint" | "halftone" | "gradient" | "solid";
+
+/**
+ * Полутон (kind "halftone"): точки на повёрнутой сетке, размер точки — «тон» кадра.
+ * dot — диаметр самой крупной точки в долях шага (0.2..1); spacing — шаг сетки, опорн. px (12..120);
+ * angle — наклон сетки, ° (−90..90); motion — drift (сетка плывёт на клетку за цикл), pulse (по тону бегут
+ * волны — точки дышат), both — оба.
+ */
+export type HalftoneMotion = "drift" | "pulse" | "both";
+export type Halftone = { dot: number; spacing: number; angle: number; motion: HalftoneMotion };
 
 /** Процедурный фон (backgrounds.ts): цвета `[]` — «в цветах клипа» (тёмный + акцент). */
 export type Background = {
@@ -1314,6 +1323,8 @@ export type Background = {
   speed: number;
   /** Яркость свечения 0..1. */
   intensity: number;
+  /** Только у halftone: точки, шаг, угол, движение (нет — умолчания HALFTONE_DEFAULTS). */
+  halftone?: Halftone;
 };
 
 export type BackgroundZone = { t0: number; t1: number; bg: Background; hole?: PixelRect | null };

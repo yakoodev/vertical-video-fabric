@@ -10,10 +10,11 @@
 
 Фон::
 
-    {"kind": "aurora" | "grid" | "bokeh" | "waves" | "paper" | "blueprint" | "gradient" | "solid",
+    {"kind": "aurora" | "grid" | "bokeh" | "waves" | "paper" | "blueprint" | "halftone" | "gradient" | "solid",
      "colors": [...],       # до трёх #rrggbb: основа, акцент, второй акцент; [] — в цветах клипа
      "speed": 1.0,          # 0.1..4, цикл — 10 / speed секунд, бесшовный
-     "intensity": 0.7}      # яркость свечения 0..1
+     "intensity": 0.7,      # яркость свечения 0..1
+     "halftone": {...}}     # только у halftone: dot 0.2..1, spacing 12..120 px, angle −90..90°, motion drift|pulse|both
 
 Обратная совместимость: старый ``{color, color2}`` и строка ``#rrggbb`` — заливка и
 градиент как раньше; старый цвет по умолчанию (``#0b0d14`` без второго) — его никто
@@ -28,8 +29,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
-BACKGROUND_KINDS = ("aurora", "grid", "bokeh", "waves", "paper", "blueprint", "gradient", "solid")
-ANIMATED_KINDS = ("aurora", "grid", "bokeh", "waves", "paper", "blueprint")
+BACKGROUND_KINDS = ("aurora", "grid", "bokeh", "waves", "paper", "blueprint", "halftone", "gradient", "solid")
+ANIMATED_KINDS = ("aurora", "grid", "bokeh", "waves", "paper", "blueprint", "halftone")
+# Полутон (HALFTONE_DEFAULTS в backgrounds.ts): диаметр точки в долях шага, шаг сетки (опорн. px), наклон, движение.
+HALFTONE_DEFAULTS = {"dot": 0.8, "spacing": 36, "angle": 45, "motion": "both"}
+HALFTONE_MOTIONS = ("drift", "pulse", "both")
 # «Листы» (paper — бумага, blueprint — чертёж): свои цвета без заданных — [бумага, чернила, акцент].
 SHEET_DEFAULTS = {"paper": ("#f3ecdc", "#2b2722", "#e94f37"), "blueprint": ("#0e3a78", "#e8f1ff", "#7fb2ff")}
 BACKGROUND_PERIOD = 10.0
@@ -65,7 +69,19 @@ def default_background(colors: list[str] | None = None, kind: str = DEFAULT_KIND
     return _finish(kind, list(colors or []), None, None)
 
 
-def _finish(kind: str, colors: list[str], speed: Any, intensity: Any) -> dict:
+def _halftone(raw: Any) -> dict:
+    """Настройки полутона (зеркало normalizeHalftone в TS)."""
+    src = raw if isinstance(raw, dict) else {}
+    motion = src.get("motion") if src.get("motion") in HALFTONE_MOTIONS else HALFTONE_DEFAULTS["motion"]
+    return {
+        "dot": round(_num(src.get("dot"), HALFTONE_DEFAULTS["dot"], 0.2, 1.0), 2),
+        "spacing": round(_num(src.get("spacing"), HALFTONE_DEFAULTS["spacing"], 12, 120)),
+        "angle": round(_num(src.get("angle"), HALFTONE_DEFAULTS["angle"], -90, 90)),
+        "motion": motion,
+    }
+
+
+def _finish(kind: str, colors: list[str], speed: Any, intensity: Any, halftone: Any = None) -> dict:
     colors = colors[:3]
     if kind == "solid":
         colors = colors[:1] or [LEGACY_DEFAULT_COLOR]
@@ -74,12 +90,15 @@ def _finish(kind: str, colors: list[str], speed: Any, intensity: Any) -> dict:
             colors = [LEGACY_DEFAULT_COLOR, "#1a1f33"]
         elif len(colors) == 1:
             colors = [colors[0], LEGACY_DEFAULT_COLOR]
-    return {
+    out = {
         "kind": kind,
         "colors": colors,
         "speed": round(_num(speed, DEFAULT_SPEED, 0.1, 4.0), 2),
         "intensity": round(_num(intensity, DEFAULT_INTENSITY, 0.0, 1.0), 2),
     }
+    if kind == "halftone":
+        out["halftone"] = _halftone(halftone)
+    return out
 
 
 def normalize_background(raw: Any, fallback: dict | None = None) -> dict:
@@ -107,7 +126,7 @@ def normalize_background(raw: Any, fallback: dict | None = None) -> dict:
     if isinstance(kind, str) and kind in BACKGROUND_KINDS:
         colors_raw = raw.get("colors") if isinstance(raw.get("colors"), list) else []
         colors = [c for c in (_color(v) for v in colors_raw) if c]
-        return _finish(kind, colors, raw.get("speed"), raw.get("intensity"))
+        return _finish(kind, colors, raw.get("speed"), raw.get("intensity"), raw.get("halftone"))
     c1, c2 = _color(raw.get("color")), _color(raw.get("color2"))
     if not c1 or (c1 == LEGACY_DEFAULT_COLOR and not c2):
         return copy()
