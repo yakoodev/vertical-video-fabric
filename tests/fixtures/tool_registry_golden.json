@@ -1505,8 +1505,8 @@
 {
 "name": "page_to_layers",
 "title": "Разбираю страницу на слои",
-"description": "5b38cc4082717741",
-"parameters": "736d40354049d1e5",
+"description": "fc9c4b175bd48269",
+"parameters": "961e055632575d7b",
 "mutating": true,
 "scope": "clip",
 "module": "web_pages",

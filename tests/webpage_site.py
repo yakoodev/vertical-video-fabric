@@ -1,5 +1,6 @@
 """Маленький сайт для проверки снимка страницы (app/webpages.py) без интернета: магазин с ценой, кнопкой «Купить»,
-баннером cookie, ленивой картинкой, фоном из css и скриптом, который дописывает блок. Плюс страница-капча.
+баннером cookie, ленивой картинкой, фоном из css и скриптом, который дописывает блок. Плюс страница-капча,
+витрина для разбора на слои и лента с ленивыми картинками всех видов (lazy.html).
 
 ``build_site(dir)`` пишет файлы, ``serve(dir)`` — локальный HTTP-сервер в фоне (контекстный менеджер → базовый адрес).
 """
@@ -98,6 +99,53 @@ html, body { margin: 0; background: #f6f3ff; color: #1b1530; font-family: Arial,
 </body></html>
 """
 
+# Ленивые картинки всех видов ниже первого экрана (node/webpage/lazy-load.mjs) и бесконечная лента в конце:
+# loading="lazy"; заглушка + data-src без скрипта; data-src по прокрутке (своя «библиотека»); data-src по
+# IntersectionObserver; <picture> с data-srcset; фон из data-bg. Лента дописывает блоки при каждой прокрутке к низу.
+LAZY_STUB = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+LAZY_PICS = {  # id: (верх в CSS px, цвет BGR)
+    "native": (1500, (40, 200, 40)), "stub": (2100, (200, 40, 40)), "onscroll": (2700, (40, 40, 200)),
+    "io": (3300, (200, 200, 40)), "pic": (3900, (200, 40, 200)), "bg": (4500, (40, 200, 200)),
+}
+LAZY = f"""<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Лента — ленивые картинки</title>
+<style>
+html, body {{ margin: 0; background: #101014; color: #fff; font-family: Arial, sans-serif; }}
+.wrap {{ position: relative; height: 5000px; }}
+.pic, .bg {{ position: absolute; left: 20px; width: 300px; height: 200px; display: block; background-size: cover; }}
+#feed div {{ height: 600px; border-top: 2px solid #333; }}
+</style>
+</head><body>
+<div class="wrap">
+  <h1>Лента</h1>
+  <img class="pic" id="native" loading="lazy" src="/img/lazy_native.png" style="top:1500px" alt="">
+  <img class="pic" id="stub" src="{LAZY_STUB}" data-src="/img/lazy_stub.png" style="top:2100px" alt="">
+  <img class="pic" id="onscroll" src="{LAZY_STUB}" data-lazy-src="/img/lazy_onscroll.png" style="top:2700px" alt="">
+  <img class="pic" id="io" src="{LAZY_STUB}" data-original="/img/lazy_io.png" style="top:3300px" alt="">
+  <picture><source data-srcset="/img/lazy_pic.png"><img class="pic" id="pic" src="{LAZY_STUB}" style="top:3900px" alt=""></picture>
+  <div class="bg" id="bg" data-bg="/img/lazy_bg.png" style="top:4500px"></div>
+</div>
+<div id="feed"></div>
+<script>
+const onscroll = document.getElementById('onscroll');
+addEventListener('scroll', () => {{
+  if (onscroll.getBoundingClientRect().top < innerHeight + 200 && onscroll.dataset.lazySrc) {{
+    onscroll.src = onscroll.dataset.lazySrc; delete onscroll.dataset.lazySrc;
+  }}
+  const feed = document.getElementById('feed');
+  if (scrollY + innerHeight > document.documentElement.scrollHeight - 1500) {{
+    for (let k = 0; k < 3; k++) {{ const d = document.createElement('div'); d.textContent = 'пост ' + feed.children.length; feed.appendChild(d); }}
+  }}
+}});
+const io = document.getElementById('io');
+new IntersectionObserver((es, obs) => es.forEach((e) => {{
+  if (e.isIntersecting) {{ io.src = io.dataset.original; obs.unobserve(io); }}
+}})).observe(io);
+</script>
+</body></html>
+"""
+
 CAPTCHA = """<!doctype html><html><head><meta charset="utf-8"><title>Attention Required</title></head>
 <body><h1>Подтвердите, что вы не робот</h1><p>Нажмите на все светофоры.</p></body></html>
 """
@@ -109,6 +157,9 @@ def build_site(root: Path) -> Path:
     (root / "index.html").write_text(INDEX, encoding="utf-8")
     (root / "captcha.html").write_text(CAPTCHA, encoding="utf-8")
     (root / "layers.html").write_text(LAYERS, encoding="utf-8")
+    (root / "lazy.html").write_text(LAZY, encoding="utf-8")
+    for name, (_top, bgr) in LAZY_PICS.items():
+        _png(root / "img" / f"lazy_{name}.png", 300, 200, bgr)
     fonts = Path(__file__).parent.parent / "vendor" / "fonts"
     if (fonts / "Oswald-Bold.ttf").is_file():
         (root / "fonts").mkdir(exist_ok=True)

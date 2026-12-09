@@ -7,6 +7,11 @@
 Вход по умолчанию — лесенкой: сначала фон, затем блоки сверху вниз через ``stagger`` (0.1 с) — кнопки, цены и
 значки «выпрыгивают» (pop), остальное выезжает (slideUp), шапка — сверху. Ребёнок карточки входит после неё.
 
+Подложка (``backdrop``): блок сам по себе — прозрачная картинка элемента (прозрачная PNG героини — только героиня).
+Если под ним на видео не окажется того, что на сайте (фон страницы не ставится или родительская секция/карточка
+не ставится своим слоем), картинка блока по умолчанию берётся с подложкой — кроп отрисовки страницы по рамке
+блока: фон секции, плашки, градиенты, украшения под ним (``auto``). ``page`` — с подложкой всегда, ``none`` — никогда.
+
 Картинка блока — «Файлы для монтажа» (как у любой картинки слоя: ``props.asset_id``), файл проекта клипа;
 повторная вставка того же блока берёт уже заведённый файл. Простой текст можно поставить живым текстом
 (``as: text``): шрифт из библиотеки моушна или файл шрифта страницы (регистрируется своим шрифтом —
@@ -195,13 +200,19 @@ def _text_layer(blk: dict, family: str, s: float, ox: float, oy: float, ref: tup
 def build_layers(store: Any, page_id: int, dec: dict, *, project_id: int | None = None, blocks: Any = None,
                  as_text: Any = None, plate: bool = True, at_sec: float = 0.0, duration: float = DEFAULT_DURATION,
                  layout: str = "fit_width", stagger: float | None = None, track: int = 1,
-                 ref: tuple[int, int] = (1080, 1920), focus: Any = None) -> dict:
-    """Слои вставки: {layers, blocks: [{id, layer_id, name, kind, as}], notes, scale}.
+                 ref: tuple[int, int] = (1080, 1920), focus: Any = None, backdrop: str = "auto") -> dict:
+    """Слои вставки: {layers, blocks: [{id, layer_id, name, kind, as, backdrop}], notes, scale, backdrop}.
 
     ``as_text`` — какие блоки живым текстом: True — все, где можно; список id; dict {id: "text"|"image"};
     None — все картинками (по умолчанию: картинка точь-в-точь как на странице).
+    ``backdrop`` — подложка под картинкой блока (L.BACKDROPS): auto — сама, если под блоком на видео не будет того,
+    что на сайте (фона страницы нет или родительский блок не ставится); page — всегда кроп страницы по рамке блока
+    со всем, что под ним (и с его детьми, которые не ставятся своими слоями); none — только элемент, прозрачно.
     ``focus`` — наезд на блок вместе с его детьми (карточка товара): id блока или {block, at, zoom}; см. focus_keys."""
     layout = layout if layout in LAYOUTS else "fit_width"
+    mode = str(backdrop or "auto").strip().lower()
+    if mode not in L.BACKDROPS:
+        raise ClipLayersError(f"backdrop: {', '.join(L.BACKDROPS)} (auto — сама, page — как на сайте, none — прозрачно)")
     stagger = DEFAULT_STAGGER if stagger is None else max(0.0, min(1.0, float(stagger)))
     duration = max(0.5, min(120.0, float(duration or DEFAULT_DURATION)))
     at_sec = max(0.0, float(at_sec or 0))
@@ -243,6 +254,8 @@ def build_layers(store: Any, page_id: int, dec: dict, *, project_id: int | None 
     for k, blk in enumerate(timing):
         starts[blk["id"]] = first + k * stagger
     by_i = {b["i"]: b for b in chosen}
+    chosen_i = set(by_i)
+    boxes: dict[str, list[float]] = {}
     picked = {b["id"] for b in chosen}
     order = [b for b in L.paint_order(dec["blocks"]) if b["id"] in picked]
     for blk in order:
@@ -262,9 +275,15 @@ def build_layers(store: Any, page_id: int, dec: dict, *, project_id: int | None 
                 kind_as = "text" if layer else "image"
             elif blk["id"] in text_ids and isinstance(as_text, (dict, list, tuple, set)):
                 notes.append(f"{blk['name']}: {font.get('reason') or 'шрифт не подключить'} — картинкой")
+        backed = False
         if layer is None:
-            asset = _asset(store, page_id, dec, blk["file"], blk["name"], project_id, known)
-            bx, by, bw, bh = blk["box"]
+            backed = L.needs_backdrop(dec["blocks"], blk, chosen_i, plate, mode)
+            extra = L.descendants_left_out(dec["blocks"], blk, chosen_i) if backed else []
+            file, box = L.block_image(page_id, dec, blk, backed, extra)
+            label = blk["name"] + (" (с подложкой)" if backed else "")
+            asset = _asset(store, page_id, dec, file, label, project_id, known)
+            boxes[blk["id"]] = box
+            bx, by, bw, bh = box
             layer = {"type": "image", "x": round((ox + (bx + bw / 2) * s) / ref[0], 4),
                      "y": round((oy + (by + bh / 2) * s) / ref[1], 4),
                      "props": {"asset_id": str(asset["id"]), "w": round(max(10.0, min(4000.0, bw * s)), 1)}}
@@ -272,15 +291,15 @@ def build_layers(store: Any, page_id: int, dec: dict, *, project_id: int | None 
                       "in": _entrance(blk["kind"]), "out": {"type": "fade", "duration": 0.25}})
         layers.append(layer)
         report.append({"id": blk["id"], "layer_id": lid, "name": blk["name"], "kind": blk["kind"], "as": kind_as,
-                       "parent": f"b{blk['parent']}" if blk["parent"] >= 0 else None})
-    out = {"layers": layers, "blocks": report, "notes": notes, "scale": round(s, 4), "layout": layout}
+                       "parent": f"b{blk['parent']}" if blk["parent"] >= 0 else None, "backdrop": backed})
+    out = {"layers": layers, "blocks": report, "notes": notes, "scale": round(s, 4), "layout": layout, "backdrop": mode}
     if focus not in (None, "", False):
-        out["focus"] = focus_keys(layers, report, chosen, focus, ref)
+        out["focus"] = focus_keys(layers, report, chosen, focus, ref, boxes)
     return out
 
 
 def focus_keys(layers: list[dict], report: list[dict], chosen: list[dict], focus: Any,
-               ref: tuple[int, int] = (1080, 1920)) -> dict:
+               ref: tuple[int, int] = (1080, 1920), boxes: dict[str, list[float]] | None = None) -> dict:
     """Наезд на блок с детьми: блок и всё внутри него вместе едут в середину кадра и растут в ``zoom`` раз
     (ключи x, y, scale по времени слоя) дорожкой выше, остальные слои страницы притухают до 0.25. Групп нет — одни
     и те же ключи у каждого слоя блока, точка опоры — центр блока. Вернуть {block, at, zoom, layers}."""
@@ -303,7 +322,8 @@ def focus_keys(layers: list[dict], report: list[dict], chosen: list[dict], focus
     w, h = ref
     cx, cy = float(head["x"]) * w, float(head["y"]) * h
     bw = float(head["props"].get("w") or 400)
-    bh = bw * blk["box"][3] / max(1.0, blk["box"][2])
+    box = (boxes or {}).get(blk["id"]) or blk["box"]  # картинка с подложкой — рамка с полями
+    bh = bw * box[3] / max(1.0, box[2])
     zoom = float(spec.get("zoom") or min(w * 0.86 / bw, h * 0.78 / bh))
     zoom = max(1.05, min(4.0, zoom))
     entered = max(float(x["start"]) + float((x.get("in") or {}).get("duration") or 0.3) for x in layers)
@@ -370,10 +390,12 @@ def page_to_layers(store: Any, page_id: int, version: int | None = None, clip_id
                    region: Any = None, at_sec: float = 0.0, layout: str = "fit_width", stagger: float | None = None,
                    blocks: Any = None, as_text: Any = None, plate: bool = True, duration: float = DEFAULT_DURATION,
                    max_layers: int = L.DEFAULT_MAX_LAYERS, insert: bool = True, runner: W.Runner | None = None,
-                   focus: Any = None) -> dict:
+                   focus: Any = None, backdrop: str = "auto") -> dict:
     """Разобрать страницу (или взять готовый разбор) и собрать слои; ``insert`` и клип — дописать в клип.
 
     Вернуть {layers, blocks, notes, decomposition (view), inserted?}. Файлы картинок — проекта клипа."""
+    if str(backdrop or "auto").strip().lower() not in L.BACKDROPS:
+        raise ClipLayersError(f"backdrop: {', '.join(L.BACKDROPS)} (auto — сама, page — как на сайте, none — прозрачно)")
     dec = L.decompose(store, page_id, version, region, max_layers, runner=runner)
     if not dec["blocks"] and not plate:
         raise ClipLayersError("на странице не нашлось блоков — возьми другую область (region)")
@@ -384,7 +406,7 @@ def page_to_layers(store: Any, page_id: int, version: int | None = None, clip_id
         project_id = clip_project(store, int(clip_id))
     built = build_layers(store, page_id, dec, project_id=project_id, blocks=blocks, as_text=as_text, plate=plate,
                          at_sec=at_sec, duration=duration, layout=layout, stagger=stagger, ref=clip_ref(store, clip_id),
-                         focus=focus)
+                         focus=focus, backdrop=backdrop)
     out = {**built, "decomposition": L.view(dec)}
     if insert and clip_id is not None:
         out["inserted"] = insert_into_clip(store, int(clip_id), built["layers"])

@@ -49,7 +49,7 @@ def h_page_to_layers(ctx: ToolContext, args: dict) -> dict:
             args.get("region"), float(args.get("at_sec") or 0), str(args.get("layout") or "fit_width"),
             args.get("stagger"), args.get("blocks"), args.get("as_text"), bool(args.get("plate", True)),
             float(args.get("duration") or LC.DEFAULT_DURATION), int(args.get("max_layers") or 40), insert=False,
-            focus=args.get("focus"))
+            focus=args.get("focus"), backdrop=str(args.get("backdrop") or "auto"))
     except KeyError as exc:
         raise ToolError(str(exc)) from exc
     except (ValueError, W.WebPageError) as exc:
@@ -260,7 +260,12 @@ def tools() -> list[Tool]:
             "всю ширину кадра). blocks — только эти (id b3 из ответа или виды card/price/button…). as_text — простой "
             "текст живым текстом (true или список id), если шрифт подключается; иначе картинкой. focus — наезд на блок "
             "вместе с детьми (карточка товара): id блока или {block, at — секунда клипа, zoom}, остальное притухает. "
-            "Ответ: blocks [{id, layer_id, name, kind, as}]. / Decompose a page snapshot into per-block motion layers.",
+            "backdrop — подложка под картинкой блока: auto (по умолчанию) — сама, когда под блоком на видео не будет "
+            "того, что на сайте (plate:false или родительская секция/карточка не в blocks): тогда блок — кроп страницы "
+            "по его рамке с фоном секции, плашками и украшениями под ним, а не прозрачный арт на чёрном; page — так "
+            "всегда; none — только сам элемент, прозрачно вокруг (свой фон подложишь сам). "
+            "Ответ: blocks [{id, layer_id, name, kind, as, backdrop}]. / Decompose a page snapshot into per-block motion "
+            "layers.",
             _obj({"page_id": {"type": "integer"}, "version": {"type": "integer", "description": "нет — текущая"},
                   "region": {"description": "{x,y,w,h} CSS px | селектор | \"screen\" | \"page\""},
                   "at_sec": {"type": "number", "description": "секунда клипа, с которой входит фон"},
@@ -271,6 +276,8 @@ def tools() -> list[Tool]:
                   "as_text": {"description": "true | список id блоков"},
                   "plate": {"type": "boolean", "description": "ставить фон страницы (по умолчанию да)"},
                   "focus": {"description": "наезд на блок с детьми: id (b5) или {block, at, zoom}"},
+                  "backdrop": {"type": "string", "enum": ["auto", "page", "none"],
+                               "description": "подложка блока: auto — сама, page — как на сайте, none — прозрачно"},
                   "max_layers": {"type": "integer", "minimum": 1, "maximum": 80}}, ["page_id"]),
             h_page_to_layers, mutating=True, scope="clip",
             label=lambda a: f"Разбираю страницу {a.get('page_id')} на слои",

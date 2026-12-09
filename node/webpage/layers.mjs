@@ -9,8 +9,10 @@
  * Копия открывается без сети (файлы — из DIR через CDP Fetch), тем же экраном и DPR, что при снимке. Блок
  * снимается так: всё на странице visibility:hidden, кроме блока и его содержимого (дочерние блоки тоже скрыты —
  * они свои слои), фон окна прозрачный. Свои фон, скругление и тень блока остаются, предки не рисуются.
+ * Плюс подложка блока (under): та же рамка, страница целиком, но без блока и всего в нём — из неё и блока
+ * Python собирает картинку «с подложкой», как блок выглядит на сайте (фон секции, плашки, украшения под ним).
  *
- * stdout — одна строка JSON: {ok, dpr, page_width, page_height, region, blocks: [{..., clip, tiles}],
+ * stdout — одна строка JSON: {ok, dpr, page_width, page_height, region, blocks: [{..., clip, tiles, under}],
  * plate: {clip, tiles}, full: {clip, tiles}, font_faces}. Полосы кадров (≤ TILE_PX пикселей в высоту) склеивает
  * Python. Браузер один и закрывается в finally.
  */
@@ -129,18 +131,31 @@ async function decompose(opts) {
     await b.evaluate(`(${plateStyle})(${JSON.stringify(top)})`);
     const plate = { clip: region, tiles: await shoot(b, region, dpr, outDir, "plate") };
     await b.evaluate(`(${dropStyle})("vvf-plate")`);
-    // 3) Блоки: прозрачное окно, видно только блок без своих дочерних блоков.
+    // 3) Подложка каждого блока: та же рамка, страница как есть, но без самого блока и всего в нём — фон секции,
+    //    плашки, градиенты, украшения под ним. Блок «с подложкой» = подложка + блок (app/webpage_layers.py).
+    const clips = new Map();
+    for (const blk of picked.blocks) {
+      const clip = clipTo(blk.box, blk.pad, region);
+      if (clip) clips.set(blk.i, clip);
+    }
+    const under = new Map();
+    for (const [i, clip] of clips) {
+      await b.evaluate(`(${plateStyle})(${JSON.stringify([i])})`);
+      under.set(i, await shoot(b, clip, dpr, outDir, `u${i}`));
+      await b.evaluate(`(${dropStyle})("vvf-plate")`);
+    }
+    // 4) Блоки: прозрачное окно, видно только блок без своих дочерних блоков.
     await b.s("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
     await b.evaluate(`(${isolateStyle})()`);
     const kids = new Map();
     for (const x of picked.blocks) if (x.parent >= 0) kids.set(x.parent, [...(kids.get(x.parent) || []), x.i]);
     const blocks = [];
     for (const blk of picked.blocks) {
-      const clip = clipTo(blk.box, blk.pad, region);
+      const clip = clips.get(blk.i);
       if (!clip) continue;
       const ok = await b.evaluate(`(${focusBlock})(${JSON.stringify({ i: blk.i, children: kids.get(blk.i) || [] })})`);
       if (!ok) continue;
-      blocks.push({ ...blk, clip, tiles: await shoot(b, clip, dpr, outDir, `b${blk.i}`) });
+      blocks.push({ ...blk, clip, tiles: await shoot(b, clip, dpr, outDir, `b${blk.i}`), under: under.get(blk.i) });
     }
     return {
       ok: true, dpr, viewport: opts.viewport, page_width: picked.page_width, page_height: picked.page_height, region,

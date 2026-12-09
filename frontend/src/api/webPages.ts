@@ -77,12 +77,16 @@ export type PageBlocks = {
 /** Где разбирать: окно обрезки версии (auto), первый экран или вся страница. */
 export type PageRegion = "auto" | "screen" | "page";
 
+/** Подложка под картинкой блока: сама (auto), всегда как на сайте (page), только элемент, прозрачно (none). */
+export type PageBackdrop = "auto" | "page" | "none";
+
 export type PageToLayers = {
   layers: Layer[];
-  blocks: { id: string; layer_id: string; name: string; kind: string; as: "image" | "text" }[];
+  blocks: { id: string; layer_id: string; name: string; kind: string; as: "image" | "text"; backdrop?: boolean }[];
   notes: string[];
   scale: number;
   layout: "as_page" | "fit_width";
+  backdrop?: PageBackdrop;
 };
 
 export const webPagesApi = {
@@ -104,6 +108,7 @@ export const webPagesApi = {
       blocks: string[];
       layout: "as_page" | "fit_width";
       plate: boolean;
+      backdrop?: PageBackdrop;
       as_text: string[];
       clip_id?: number | null;
     },
