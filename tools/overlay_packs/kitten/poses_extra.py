@@ -116,26 +116,31 @@ def pose_perch(pen, M, P, key="k"):
     Mb = compose(M, affine(sy=1 + br * 0.016, pivot=(512, PERCH_Y)))
     kick = P.get("kick", 0.0)
     # хвост свисает за край
-    tc = K._bend([(640, 770), (716, 800), (742, 870), (726, 950), (690, 990)], 1, P["tail"] * 1.4 + P["tail_curl"])
+    tc = K._bend([(640, 770), (724, 800), (762, 870), (752, 950), (718, 992)], 1, P["tail"] * 1.4 + P["tail_curl"])
     K.tail_part(pen, Mb, key + "/tail", dict(P, tail=0.0, tail_curl=0.0), tc, w0=25, w1=19)
+    # задние лапы свисают из-под тела раздельно, с зазором (рисуются ДО тела); ступни — вытянутые овалы носками чуть врозь
+    for s, k in ((-1, "L"), (1, "R")):
+        sw = 16 * kick * s
+        hip = (512 + s * 104, 772)
+        foot = (512 + s * 112 + sw, 934 - abs(sw) * 0.3)
+        sil, _ = K.tube([hip, ((hip[0] + foot[0]) / 2 - s * 2, 856), (foot[0], foot[1] - 40)], 33, 30)
+        pen.part(f"{key}/leg{k}", outline=sil, m=M)
+        pen.part(f"{key}/foot{k}", outline=ellipse_pts(foot[0] + s * 4, foot[1], 37, 43, s * 16, 12), m=M)
+        pen.blot(f"{key}/pad{k}", ellipse_pts(foot[0] + s * 4, foot[1] + 11, 15, 12, s * 16, 8), "rose", m=M)
+        for j, dx in enumerate((-17, 0, 17)):
+            pen.blot(f"{key}/bean{k}{j}", ellipse_pts(foot[0] + s * 6 + dx, foot[1] - 13 + abs(dx) * 0.22, 6, 7, dx, 7),
+                     "rose", m=M)
     body = [(400, 540), (356, 630), (336, 720), (348, 786), (420, 810), (512, 814), (604, 810), (676, 786), (688, 720),
             (668, 630), (624, 540)]
     spot = [(344, 690), (380, 668), (410, 700), (408, 760), (372, 790), (346, 768)]
     pen.part(key + "/body", outline=body, m=Mb, extra_fills=[(spot, "rose", None)])
-    # задние лапки болтаются перед рамкой, подушечками к зрителю
+    # передние лапки — по бокам от тела, опираются на кромку (облокотилась); между ног ничего не лежит
     for s, k in ((-1, "L"), (1, "R")):
-        sw = 16 * kick * s
-        hip = (512 + s * 92, 772)
-        foot = (512 + s * 96 + sw, 936 - abs(sw) * 0.3)
-        sil, _ = K.tube([hip, ((hip[0] + foot[0]) / 2 - s * 4, 856), (foot[0], foot[1] - 40)], 36, 33)
-        pen.part(f"{key}/leg{k}", outline=sil, m=M)
-        pen.part(f"{key}/foot{k}", outline=ellipse_pts(foot[0], foot[1], 43, 37, s * 8, 12), m=M)
-        pen.blot(f"{key}/pad{k}", ellipse_pts(foot[0], foot[1] + 9, 17, 13, 0, 8), "rose", m=M)
-        for j, dx in enumerate((-20, 0, 20)):
-            pen.blot(f"{key}/bean{k}{j}", ellipse_pts(foot[0] + dx, foot[1] - 13 + abs(dx) * 0.22, 7, 8, dx, 7), "rose", m=M)
-    # передние лапки лежат на краю
-    K.paw(pen, M, key + "/pawL", 470, PERCH_Y + 2, 40, 25)
-    K.paw(pen, M, key + "/pawR", 554, PERCH_Y + 2, 40, 25)
+        sh = (512 + s * 100, 612)
+        hand = (512 + s * 214, PERCH_Y - 14)
+        sil, _ = K.tube([sh, (512 + s * 180, 700), hand], 31, 27, cap_start=True)
+        pen.part(f"{key}/arm{k}", outline=sil, m=Mb)
+        K.paw(pen, M, f"{key}/paw{k}", 512 + s * 220, PERCH_Y + 1, 42, 24, rot=s * 4)
     K.scarf(pen, Mb, key + "/scarf", swing=P.get("scarf_swing", 0.0), end_side=-1)
     Mh = compose(Mb, affine(tx=512 + P["head_dx"], ty=402 + P["head_dy"]), affine(rot=P["head_rot"], pivot=(0, 150)))
     K.head(pen, Mh, P, key + "/head")
