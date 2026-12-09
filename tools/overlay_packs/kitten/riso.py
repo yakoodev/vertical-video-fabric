@@ -320,6 +320,7 @@ class Canvas:
         H, W = tex.H, tex.W
         self.W, self.H = W, H
         self.inks = tex.pal.inks()
+        self.opaque = opaque
         if opaque:
             self.U = tex.paper.copy()
             self.A = np.ones((H, W), np.float32)
@@ -341,6 +342,17 @@ class Canvas:
         k = k[..., None]
         self.U[ys, xs] = self.U[ys, xs] * (1 - k) + self.tex.paper[ys, xs] * k
         self.A[ys, xs] = self.A[ys, xs] * (1 - m.arr) + m.arr
+
+    def erase(self, m: Mask | None):
+        """Вырезает дырку (альфа → 0): проём рамки под вебку/игру. На непрозрачном холсте вскрывает бумагу."""
+        if m is None:
+            return
+        ys, xs = self._sl(m)
+        k = m.arr if self.clip is None else m.arr * self.clip[ys, xs]
+        if self.opaque:
+            self.U[ys, xs] = self.U[ys, xs] * (1 - k[..., None]) + self.tex.paper[ys, xs] * k[..., None]
+        else:
+            self.A[ys, xs] = self.A[ys, xs] * (1 - k)
 
     def ink(self, m: Mask | None, ink: str, tint: float | None = None, grain=True, shift=(0.0, 0.0)):
         """tint=None — сплошная краска; 0..1 — растровый тинт той же краски."""

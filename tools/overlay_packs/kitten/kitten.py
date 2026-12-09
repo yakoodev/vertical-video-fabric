@@ -6,7 +6,10 @@
 - шарфик из той же бирюзовой пряжи, что и клубок в сцене (единственный акцент на персонаже);
 - кончик хвоста «обмакнут» в розовое, пятно на левом бедре.
 
-kitten(pen, M, pose, P): pose — 'sit' | 'wave' | 'sleep' | 'joy'; P — параметры кадра (см. DEFAULT).
+kitten(pen, M, pose, P): pose — 'sit' | 'wave' | 'sleep' | 'joy' и позы из poses_extra.py
+('raid' | 'donate' | 'perch' | 'peek' | 'sleep_monitor' | 'face'); P — параметры кадра (см. DEFAULT).
+Глаза: open, half, closed, sleep, happy, squeeze, wide, heart, teary, angry.
+Рот: w, smile, open, yawn, sleep, o, frown, pout.
 """
 from __future__ import annotations
 
@@ -118,6 +121,28 @@ def face(pen, Mh, P, key):
             pen.stroke(k + "/lash", [(ex - 22, ey + 15), (ex - 32, ey + 24)], m=Mh)
         elif eyes == "happy":
             pen.stroke(k, [(ex - 26, ey + 14), (ex, ey - 8), (ex + 26, ey + 14)], m=Mh)
+        elif eyes == "wide":
+            pen.part(k, outline=ellipse_pts(ex, ey - 2, 31, 34, 0, 12), m=Mh, knock=True)
+            pen.blot(k + "/i", ellipse_pts(ex + lx, ey - 2 + ly, 10, 11, 0, 8), "line", m=Mh, solid_line=True)
+        elif eyes == "heart":
+            hp = [(ex + px * 31, ey + 2 + py * 31) + tuple(r_) for px, py, *r_ in _HEART]
+            pen.blot(k + "/i", hp, "line", m=Mh, solid_line=True)
+            pen.stroke(k, hp, closed=True, m=Mh)
+            pen.cv.paper(_rast(pen, [ellipse_pts(ex - 12, ey - 9, 6.5, 5.5, -30, 7)], Mh))
+        elif eyes == "teary":
+            so = -1 if side == "L" else 1
+            e = ellipse_pts(ex, ey + 4, 27, 31, 0, 12)
+            pen.blot(k + "/i", e, "line", m=Mh, solid_line=True)
+            pen.cv.paper(_rast(pen, [ellipse_pts(ex - 8, ey - 9, 10, 11, 0, 8), ellipse_pts(ex + 10, ey + 14, 5.5, 5.5, 0, 6),
+                                     ellipse_pts(ex - 6, ey + 22, 9, 4.5, 8, 7)], Mh))
+            pen.stroke(k + "/brow", [(ex + so * 32, ey - 46), (ex + so * 6, ey - 56), (ex - so * 20, ey - 66)], m=Mh)
+        elif eyes == "angry":
+            so = -1 if side == "L" else 1
+            lid = [(ex + so * 30, ey - 20, "c"), (ex - so * 24, ey - 2, "c"), (ex - so * 20, ey + 20), (ex, ey + 30),
+                   (ex + so * 24, ey + 16)]
+            pen.blot(k + "/i", lid, "line", m=Mh, solid_line=True)
+            pen.cv.paper(_rast(pen, [ellipse_pts(ex + so * 6, ey + 8, 6, 6, 0, 7)], Mh))
+            pen.stroke(k + "/brow", [(ex + so * 40, ey - 44), (ex + so * 6, ey - 26), (ex - so * 30, ey - 10)], m=Mh)
         elif eyes == "squeeze":
             s = 1 if side == "L" else -1
             pen.stroke(k, [(ex - 22 * s, ey - 14), (ex + 18 * s, ey + 4, "c"), (ex - 22 * s, ey + 22)], m=Mh)
@@ -144,12 +169,25 @@ def face(pen, Mh, P, key):
                   (-12, 70 + hgt * 0.92)]
         pen.blot(key + "/tg", tongue, "rose", m=Mh)
         pen.part(key + "/mo2", outline=o, m=Mh, knock=False)
+    elif mouth == "o":
+        pen.stroke(key + "/m0", [(0, 58), (0, 66)], m=Mh)
+        pen.part(key + "/mo", outline=ellipse_pts(0, 84, 13, 17, 0, 9), m=Mh, knock=True)
+    elif mouth == "frown":
+        pen.stroke(key + "/m0", [(0, 58), (0, 72)], m=Mh)
+        pen.stroke(key + "/m1", [(-24, 88), (-12, 76), (0, 72), (12, 76), (24, 88)], m=Mh)
+    elif mouth == "pout":
+        pen.stroke(key + "/m0", [(0, 58), (0, 68)], m=Mh)
+        pen.stroke(key + "/m1", [(-26, 82), (-13, 70), (0, 80, "c"), (13, 70), (26, 82)], m=Mh)
     elif mouth == "sleep":
         pen.stroke(key + "/m1", [(-14, 70), (0, 76), (14, 70)], m=Mh)
     # усы — выходят за силуэт
     for s in (-1, 1):
         pen.stroke(f"{key}/wh{s}a", [(s * 176, 44), (s * 214, 36), (s * 258, 34)], m=Mh)
         pen.stroke(f"{key}/wh{s}b", [(s * 178, 66), (s * 220, 70), (s * 254, 80)], m=Mh)
+
+
+_HEART = [(0, -0.42, "c"), (0.42, -0.86), (0.92, -0.58), (0.96, -0.02), (0.52, 0.5), (0, 0.94, "c"), (-0.52, 0.5),
+          (-0.96, -0.02), (-0.92, -0.58), (-0.42, -0.86)]
 
 
 def _rast(pen, polys, m):
@@ -389,4 +427,7 @@ def kitten(pen, M, pose, P=None, key="k"):
     elif pose == "joy":
         pose_joy(pen, M, Q, key)
     else:
-        raise ValueError(pose)
+        import poses_extra  # позы шага 2 набора: raid, donate, perch, peek, sleep_monitor, face
+        if pose not in poses_extra.POSES:
+            raise ValueError(pose)
+        poses_extra.POSES[pose](pen, M, Q, key)

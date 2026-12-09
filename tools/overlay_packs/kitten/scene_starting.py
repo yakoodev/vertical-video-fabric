@@ -26,10 +26,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from riso import (PALETTES, Canvas, Pen, Textures, affine, draw_text, ellipse_pts, raster, spline,  # noqa: E402
                   text_mask, xf_points, boil, key_seed)
 from kitten import kitten  # noqa: E402
+from kit import fish, label, paw_print, snowflake, stitched_heart  # noqa: E402
+from lettering import fit_size, letter  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-FONT_TITLE = os.path.join(REPO, "vendor", "fonts", "Nunito-Black.ttf")
 FONT_HAND = os.path.join(REPO, "vendor", "fonts", "Caveat-Bold.ttf")
 
 W, H = 1920, 1080
@@ -77,7 +78,7 @@ def wall(pen: Pen):
     for row, y in enumerate(range(40, WAINSCOT_Y - 30, 92)):
         for col, x in enumerate(range(40 + (48 if row % 2 else 0), W, 96)):
             # возле текста крестиков нет — у надписи свой воздух
-            if 90 < x < 900 and 170 < y < 900:
+            if (90 < x < 960 and 250 < y < 930) or (x < WIN[0] and y < 250):
                 continue
             s = 7 + rng.uniform(-1, 1.5)
             a = rng.uniform(-12, 12)
@@ -340,75 +341,65 @@ def bat_hit(t: float):
     return math.exp(-(t - 7.65) * 1.4)
 
 
-# ---------------------------------------------------------------- текст и плашка
+# ---------------------------------------------------------------- гирлянда, текст и плашка
+
+TEXT_X = 118          # левый край текстового блока
+TITLE_W = 800         # ширина, в которую вписывается самая длинная строка заголовка
+
+
+def garland(pen: Pen, t: float):
+    """Нитка той же пряжи от левого края до рамы окна, на ней фетровые фигурки — держит верх левой половины."""
+    x0, y0, x1, y1, sag = -30, 50, WIN[0] + 6, 92, 70
+    n = 24
+
+    def pt(u):
+        return (x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + sag * 4 * u * (1 - u) + 2.5 * math.sin(2 * math.pi * t / 5 + u * 5))
+
+    pen.stroke("garl/str", [pt(i / n) for i in range(n + 1)], ink="accent", lw=LW * 0.9)
+    items = [(0.10, "heart"), (0.25, "fish"), (0.40, "flake"), (0.55, "heart2"), (0.70, "fish"), (0.86, "heart")]
+    for i, (u, kind) in enumerate(items):
+        ax, ay = pt(u)
+        sw = 5.0 * math.sin(2 * math.pi * t / 5 + i * 1.3) + 2.0 * math.sin(2 * math.pi * t / 2.5 + i)
+        drop = 24 + (i % 2) * 10
+        a = math.radians(sw)
+        cx, cy = ax + math.sin(a) * (drop + 34), ay + math.cos(a) * (drop + 34)
+        pen.stroke(f"garl/s{i}", [(ax, ay), (ax + math.sin(a) * drop, ay + math.cos(a) * drop)])
+        if kind == "heart":
+            stitched_heart(pen, cx, cy, 70, key=f"garl/{i}", rot=-sw)
+        elif kind == "heart2":
+            stitched_heart(pen, cx, cy, 62, key=f"garl/{i}", rot=-sw, tint=0.4, cross=False)
+        elif kind == "fish":
+            fish(pen, cx, cy + 4, 0.82, key=f"garl/{i}", rot=90 - sw)
+        else:
+            pen.part(f"garl/{i}", outline=ellipse_pts(cx, cy, 36, 35, 0, 12), fill_ink="rose", fill_tint=0.3)
+            snowflake(pen, cx, cy, 44, key=f"garl/{i}/f", rot=-sw, ink="line")
 
 
 def text_block(pen: Pen, cfg, t: float):
-    cv = pen.cv
     lines = cfg.title.split("|")
-    x = 120
-    y = 214
-    # рукописная подводка
-    draw_text(cv, cfg.note, FONT_HAND, 66, x + 6, y, pen.drawing, LW, "note", mode="solid", line_ink="line", amp=0.9)
-    y += 86
-    size = 200
-    # подобрать кегль, чтобы строка влезла в 800 px
+    x = TEXT_X
+    # рукописная подводка одной линией
+    letter(pen, cfg.note, x + 8, 326, 36, style="pen", key="note", lw=LW * 1.05)
+    size = 132.0
     for ln in lines:
-        m, pad = text_mask(ln, FONT_TITLE, size)
-        wpx = (m.shape[1] - 2 * pad) / 2
-        if wpx > 800:
-            size = int(size * 800 / wpx)
-    font = ImageFont.truetype(FONT_TITLE, size)
-    n = 0
+        size = min(size, fit_size(ln, TITLE_W, size, "fat", 0.30))
+    y = 326 + 40 + size * 1.75
+    n0 = 0
     for i, ln in enumerate(lines):
-        cx = x + i * 70
-        for j, ch in enumerate(ln):
-            adv = font.getlength(ch) - 2
-            if ch.strip():
-                # буквы от руки: свой наклон и посадка у каждой + волна «на двойках» бежит по слову
-                rng = np.random.default_rng(key_seed("ch", i, j))
-                rot = rng.uniform(-4, 4)
-                dy = rng.uniform(-6, 6) + 7 * math.sin(2 * math.pi * (t / 2.5) - n * 0.55)
-                draw_text(cv, ch, FONT_TITLE, size, cx, y + i * size * 0.86 + dy, pen.drawing, LW, f"title{i}/{j}",
-                          mode="outline", fill_ink="rose", amp=1.3, rot=rot)
-            cx += adv
-            n += 1
-    y += size * 0.86 * (len(lines) - 1) + size * 1.12 + 40
+        def bounce(j, n0=n0):
+            return 6 * math.sin(2 * math.pi * t / 2.5 - (n0 + j) * 0.55)
+        letter(pen, ln, x + i * 64, y + i * size * 1.42, size, key=f"title{i}", fill="rose", bounce=bounce,
+               shadow=("line", 0.28))
+        n0 += len(ln)
+    y += size * 1.42 * (len(lines) - 1) + size * 0.62 + 50
     # «загрузка» — лапки ступают по одной (петля)
-    for i in range(6):
-        appear = 0.9 + i * 1.05
+    for i in range(7):
+        appear = 0.9 + i * 0.95
         if appear <= t < 8.9:
-            px = x + 30 + i * 74
-            py = y + (16 if i % 2 else 0)
             pop = 1.25 if t - appear < 0.17 else 1.0
-            paw_print(pen, f"print{i}", px, py, pop)
-    y += 92
-    plate(pen, cfg, x + 10, y)
-
-
-def paw_print(pen, key, x, y, s=1.0):
-    pad = [(x - 17 * s, y + 4 * s), (x, y - 6 * s), (x + 17 * s, y + 4 * s), (x + 13 * s, y + 20 * s), (x, y + 24 * s),
-           (x - 13 * s, y + 20 * s)]
-    pen.blot(key, pad, "rose")
-    for j, (dx, dy) in enumerate(((-21, -14), (-7, -25), (8, -25), (22, -14))):
-        pen.blot(f"{key}/t{j}", ellipse_pts(x + dx * s, y + dy * s, 6.5 * s, 8 * s, dx, 7), "rose")
-
-
-def plate(pen: Pen, cfg, x, y):
-    """Плашка-билетик с ником: бумага, контур, бирюзовый кусочек скотча."""
-    cv = pen.cv
-    m, pad = text_mask(cfg.username, FONT_TITLE, 58)
-    tw = (m.shape[1] - 2 * pad) / 2
-    w = max(300, tw + 84)
-    h = 92
-    tick = [(x, y, "c"), (x + w, y + 4, "c"), (x + w - 2, y + h * 0.35), (x + w - 14, y + h * 0.5, "c"),
-            (x + w - 1, y + h * 0.65), (x + w + 2, y + h, "c"), (x + 2, y + h - 2, "c"), (x + 1, y + h * 0.65),
-            (x + 13, y + h * 0.5, "c"), (x - 1, y + h * 0.35)]
-    pen.part("plate", outline=tick, fill_ink="rose", fill_tint=0.22)
-    tape = [(x - 26, y - 12, "c"), (x + 50, y - 26, "c"), (x + 60, y + 14, "c"), (x - 16, y + 28, "c")]
-    cv.ink(raster(W, H, fills=[boil(spline(tape, True), True, "tape", pen.drawing, AMP * 0.6)]), "accent", tint=0.8)
-    draw_text(cv, cfg.username, FONT_TITLE, 58, x + 42, y + 8, pen.drawing, LW, "uname", mode="solid",
-              line_ink="line", amp=0.8)
+            paw_print(pen, f"print{i}", x + 34 + i * 76, y + (16 if i % 2 else 0), pop, rot=-8 + (i % 2) * 14)
+    y += 78
+    label(pen, x + 12, y, cfg.username, key="plate", h=96, font=True)
 
 
 # ---------------------------------------------------------------- рисунок
@@ -420,6 +411,7 @@ def draw(d: int, cfg, tex: Textures):
     cv = Canvas(tex, opaque=True)
     pen = Pen(cv, d, LW, amp=AMP)
     wall(pen)
+    garland(pen, t)
     window(pen, t)
     mug(pen, t)
     sill_and_blanket(pen, t)
