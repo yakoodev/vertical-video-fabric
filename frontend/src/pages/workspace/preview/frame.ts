@@ -18,7 +18,7 @@ import {
   has3dCamera,
   holdFinalLayers,
   isLandscape,
-  layerBox,
+  groupedLayerBox,
   layerUnit,
   paintEndScreen,
   paintLayerBlur,
@@ -704,7 +704,8 @@ export function composeFrame(input: ComposeInput): void {
   let selBox: LayerBox | null = null;
   if (sel && sel.type !== "audio") {
     const env = browserEnv(ov.width, ov.height, format);
-    const box = layerBox(octx, sel, clipT, env, { words: motion?.words, chat: motion?.chat, voice: motion?.voice, levels: motion?.levels }, followCam);
+    // В группе — с матрицей группы; у самой группы — общая рамка её слоёв.
+    const box = groupedLayerBox(octx, shownLayers, sel, clipT, env, { words: motion?.words, chat: motion?.chat, voice: motion?.voice, levels: motion?.levels }, followCam);
     const cssScale = ov.width / (ov.getBoundingClientRect().width || ov.width);
     if (box) {
       drawSelection(octx, box, cssScale, Boolean(sel.locked));

@@ -155,6 +155,10 @@ export function useDraftsEditorState(sourceId: string) {
     y: number;
     scale: number;
     rotation: number;
+    /** Слой в группе: обратная линейная часть матрицы групп над ним — сдвиг мыши в систему слоя. */
+    inv?: [number, number, number, number] | null;
+    /** Тянут группу без ключей x/y: едет вся группа (база и ключи детей), снимок слоёв до начала. */
+    groupShift?: Layer[] | null;
   } | null>(null);
   const panelSettingsState = useClipPanelSettings({
     sourceId, query, plans, subs, view, editorPlanId, layerDragRef, setTlSelected,

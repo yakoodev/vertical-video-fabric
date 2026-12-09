@@ -47,9 +47,13 @@ type Props = {
   onPickPoint?: (cb: ((p: PickedPoint) => void) | null) => void;
   /** Слова субтитров клипа как они сохранены (номера — как у якоря at_word на бэкенде). */
   transcript?: TranscriptWord[];
+  /** Группы: сколько слоёв в выделенной группе и в какой группе сам слой. */
+  group?: { size: number; parent: { id: string; title: string } | null };
+  onUngroup?: () => void;
+  onSelectLayer?: (id: string) => void;
 };
 
-export function LayerInspector({ layer, words = [], fonts, now, clipDuration, onChange, onDelete, onDuplicate, onSeek, keyed = false, hasCamera = false, refWidth = 1080, planId, onPickPoint, transcript = [] }: Props) {
+export function LayerInspector({ layer, words = [], fonts, now, clipDuration, onChange, onDelete, onDuplicate, onSeek, keyed = false, hasCamera = false, refWidth = 1080, planId, onPickPoint, transcript = [], group, onUngroup, onSelectLayer }: Props) {
   // Время перечитываем несколько раз в секунду: от него зависят ◆ и значения
   // анимированных свойств, а весь редактор ради этого перерисовывать не нужно.
   const [t, setT] = useState(now());
@@ -82,6 +86,32 @@ export function LayerInspector({ layer, words = [], fonts, now, clipDuration, on
           🗑
         </button>
       </div>
+
+      {layer.type === "group" ? (
+        <Section title="Группа">
+          <p className="muted li-note">
+            {group?.size ?? 0} сл. внутри. Положение, масштаб, поворот, прозрачность, ключи, вход и выход группы
+            действуют на все её слои сразу, свои анимации у слоёв остаются. Масштаб и поворот — вокруг точки группы (X/Y).
+          </p>
+          {onUngroup ? (
+            <button type="button" className="btn sm" title="Убрать группу, слои останутся на своих местах" onClick={onUngroup}>
+              Разгруппировать
+            </button>
+          ) : null}
+        </Section>
+      ) : null}
+
+      {group?.parent ? (
+        <p className="muted li-note">
+          В группе{" "}
+          <button type="button" className="btn ghost sm" title="Выделить группу" onClick={() => onSelectLayer?.(group.parent!.id)}>
+            ⊞ {group.parent.title}
+          </button>{" "}
+          <button type="button" className="btn ghost sm" title="Вынуть слой из группы" onClick={() => onChange({ ...layer, parent: undefined })}>
+            вынуть
+          </button>
+        </p>
+      ) : null}
 
       {layer.type === "text" ? <TextSection layer={layer} fonts={fonts} refWidth={refWidth} patchProps={patchProps} /> : null}
 
@@ -133,7 +163,7 @@ export function LayerInspector({ layer, words = [], fonts, now, clipDuration, on
 
       {layer.type !== "audio" ? <AnimationSection layer={layer} onChange={onChange} /> : null}
 
-      {layer.type !== "audio" && layer.type !== "fx" ? <ShadowSection layer={layer} onChange={onChange} /> : null}
+      {layer.type !== "audio" && layer.type !== "fx" && layer.type !== "group" ? <ShadowSection layer={layer} onChange={onChange} /> : null}
     </div>
   );
 }

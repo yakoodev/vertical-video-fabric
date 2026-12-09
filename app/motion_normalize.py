@@ -502,7 +502,42 @@ def _normalize_layers(raw: Any, rep: _Report) -> list[tuple[int, dict]]:
         layer = _normalize_layer(item, index, taken, rep)
         if layer is not None:
             out.append((index, layer))
+    _check_parents(out, rep)
     return out
+
+
+def _check_parents(items: list[tuple[int, dict]], rep: _Report) -> None:
+    """``parent`` — id слоя-группы. Пустой, сам слой, слой этого списка не типа group или цикл — поле убирается
+    (слой остаётся сам по себе, как его и нарисует движок). Группы нет в этом списке — поле остаётся: правку
+    одного слоя (update_layer) нормализуют без соседей; пропавшую группу ловит проверка клипа (layer_lint)."""
+    types = {layer["id"]: layer["type"] for _, layer in items}
+    parents = {layer["id"]: layer.get("parent") for _, layer in items}
+    for index, layer in items:
+        if "parent" not in layer:
+            continue
+        parent = layer["parent"]
+        where = f"{_label(index, layer)}.parent"
+        problem = None
+        if not parent:
+            problem = ""
+        elif parent == layer["id"]:
+            problem = "слой не может быть группой самому себе"
+        elif parent not in types:
+            continue
+        elif types[parent] != "group":
+            problem = f"{parent!r} — слой {types[parent]}, а не group"
+        else:
+            seen, cur = {layer["id"]}, parent
+            while cur and cur not in seen:
+                seen.add(cur)
+                cur = parents.get(cur)
+            if cur:
+                problem = "группы вложены по кругу"
+        if problem is not None:
+            if problem:
+                rep(where, f"{problem} — слой вынут из группы")
+            del layer["parent"]
+            parents[layer["id"]] = None
 
 
 def _norm_shot(item: dict, key: dict, rep: _Report, where: str) -> None:

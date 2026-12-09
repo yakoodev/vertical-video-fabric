@@ -1032,6 +1032,20 @@ export type LayerPropsMap = {
   logo_reveal: LogoRevealProps;
   /** Перетекающий переход между сценами (flow.ts): сам не рисуется, ведёт группы слоёв A и B. */
   transition: TransitionProps;
+  /**
+   * Группа слоёв (groups.ts): сама не рисуется, двигает своих детей (слои с `parent` = id группы) общим
+   * трансформом — позиция, масштаб, поворот, прозрачность, ключи, вход/выход, петли.
+   */
+  group: GroupProps;
+};
+
+/**
+ * Группа: точка группы — её x/y (центр, вокруг него масштаб и поворот). В покое (scale 1, rotation 0,
+ * без ключей и анимаций) дети стоят на своих местах; ключи x/y и входы двигают группу от точки покоя.
+ */
+export type GroupProps = {
+  /** Свёрнута ли группа в списке слоёв редактора (на кадр не влияет). */
+  collapsed?: boolean;
 };
 
 export type LayerType = keyof LayerPropsMap;
@@ -1088,6 +1102,11 @@ export type LayerBase = {
   at_word?: WordAnchor | null;
   /** Конец — на слове речи (держать до слова). */
   until_word?: WordAnchor | null;
+  /**
+   * Группа, в которой слой (id слоя `group`): слой рисуется вместе с группой, её трансформ — поверх своего.
+   * Видно, пока видна группа. Нет, или такой группы нет — слой сам по себе.
+   */
+  parent?: string | null;
 };
 
 /** За чем следует слой: лицо, объект класса COCO или точка/область кадра. */
@@ -1148,6 +1167,7 @@ export type FlowDiagramLayer = LayerOf<"flow_diagram">;
 export type UiLayer = LayerOf<"ui">;
 export type LogoRevealLayer = LayerOf<"logo_reveal">;
 export type TransitionLayerOf = LayerOf<"transition">;
+export type GroupLayer = LayerOf<"group">;
 
 export type Layer =
   | TextLayer
@@ -1180,7 +1200,8 @@ export type Layer =
   | FlowDiagramLayer
   | UiLayer
   | LogoRevealLayer
-  | TransitionLayerOf;
+  | TransitionLayerOf
+  | GroupLayer;
 
 /**
  * Как ключ камеры понимает свои x/y: `"center"` (по умолчанию) — центр окна камеры

@@ -191,6 +191,10 @@
 .ed-layer-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-layer-time { font-size: 10.5px; }
 .ed-layer-row .btn.ghost { padding: 0 4px; min-width: 24px; height: 22px; }
+.ed-layer-row.grp .ed-layer-name { font-weight: 600; }
+.ed-layer-check { margin: 0 6px 0 0; vertical-align: -2px; }
+.ed-layer-fold { border: 0; background: none; color: inherit; cursor: pointer; padding: 0; width: 18px; font-size: 12px; }
+.ed-layer-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 11.5px; }
 .lib-tpl { position: relative; }
 .lib-tpl-tune { position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: rgba(10, 8, 20, 0.75); color: #fff; font-size: 14px; opacity: 0; transition: opacity 0.15s; }
 .lib-tpl:hover .lib-tpl-tune { opacity: 1; }

@@ -9,6 +9,25 @@ export { EASINGS, EASING_NAMES, EASING_LABELS, DEFAULT_EASE, GSAP_EASE_ALIASES, 
 export { MEASURED_EASING_NAMES, MEASURED_FRAMES_AT_30, MEASURED_LABELS, MEDIAN_MOVE_FRAMES, type MeasuredEasing } from "./measuredEasings";
 export { interpolateKeys, noise1, hashString, rand01 } from "./keys";
 export {
+  GROUP_MAX_DEPTH,
+  IDENTITY,
+  applyAffine,
+  drawLayerGroup,
+  groupAffine,
+  groupChain,
+  groupDescendants,
+  groupWorldAffine,
+  hasGroups,
+  invertAffine,
+  isGroup,
+  mulAffine,
+  planGroups,
+  type Affine,
+  type GroupPlan,
+} from "./groups";
+export { drawOrder, groupedLayerBox, pickTarget, transformBox } from "./groupbox";
+export { canGroup, groupLayers, removeGroupDeep, shiftGroup, ungroupLayer } from "./groupedit";
+export {
   resolveLayer,
   layerProgress,
   clampCrop,

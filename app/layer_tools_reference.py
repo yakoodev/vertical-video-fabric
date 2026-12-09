@@ -216,6 +216,11 @@ react {{source voice|music|mix, prop scale|glow|opacity|y|shake, band full|bass|
   screen_tilt (группа layer_ids / layer_prefix — блоки страницы «wp<id>_»: наклон экрана + наезд в точку x/y).
   pivot {{x, y}} (доли кадра) у слоя — rotX/rotY и ключи scale вокруг этой точки: одинаковые pivot и ключи у группы
   слоёв — наклон и наезд группы как одного экрана
+ГРУППА: слой {{type: group, x, y, start, end, keys?, in?, out?, loop?, scale?, rotation?, opacity?}} сам не рисуется,
+  у детей parent: <id группы> — группа двигает их целиком (её трансформ поверх их собственного, их анимации остаются).
+  x/y группы — её точка: вокруг неё масштаб и поворот; в покое (без ключей, scale 1, rotation 0) дети стоят на своих
+  местах, ключи x/y, slide*/pop/fade группы двигают всех разом; opacity и blur — для всей группы без швов. Дети видны,
+  пока видна группа. Вложенность до 8. Проще: group_layers(ids, patch?) / ungroup_layers(id)
 ease: {', '.join(enums['easings'])} или bezier(x1,y1,x2,y2)
 {pointer_line()}
 ДВИЖЕНИЕ ГРУППЫ (подробно — docs/motion/spec.md, «Как ставить движение»): ведущий слой движется первым и дальше всех,

@@ -1,11 +1,11 @@
 import { type MontageInsert } from "@/api/types";
 import { Group } from "@/pages/workspace/InspectorParts";
 import { type SubtitleWord } from "@/pages/workspace/subtitlePreview";
-import { formatRefSize, type Layer } from "@/motion";
+import { formatRefSize, groupChain, isGroup, removeGroupDeep, ungroupLayer, type Layer } from "@/motion";
 import { duplicateLayer, layerIcon, layerTitle } from "@/pages/workspace/motion/edit";
+import { LayerTreeList } from "@/pages/workspace/editor/inspector/LayerTreeList";
 import { LayerInspector } from "@/pages/workspace/motion/LayerInspector";
 import { CameraPanel } from "@/pages/workspace/motion/CameraPanel";
-import { formatDuration } from "@/components/ui";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
 import { addComposerRef } from "@/lib/agentPointers";
 import "@/styles/agent-pointers.css";
@@ -45,6 +45,18 @@ function LayerCrumbs({ session, layer }: { session: DraftsEditorSession; layer: 
       ) : null}
     </nav>
   );
+}
+
+/** Что инспектору знать о группах выделенного слоя: сколько слоёв в группе и в какой группе он сам. */
+function groupInfo(layers: Layer[], id: string) {
+  const layer = layers.find((l) => l.id === id);
+  if (!layer) return undefined;
+  const chain = groupChain(layer, layers);
+  const parent = chain.length ? chain[chain.length - 1] : null;
+  return {
+    size: isGroup(layer) ? layers.filter((l) => l.parent === layer.id).length : 0,
+    parent: parent ? { id: parent.id, title: layerTitle(parent) } : null,
+  };
 }
 
 /** Вкладка «Слои»: выбранный слой, все слои клипа, вставки, камера. */
@@ -89,9 +101,13 @@ export function InspectorLayersPane({ session }: { session: DraftsEditorSession 
           refWidth={formatRefSize(layersFmt).w}
           onChange={(next) => setLayers((prev) => prev.map((l) => (l.id === next.id ? next : l)))}
           onDelete={() => {
-            setLayers((prev) => prev.filter((l) => l.id !== selectedLayerId));
+            // Группа удаляется вместе со своими слоями (как в Figma); разгруппировать — отдельной кнопкой.
+            setLayers((prev) => removeGroupDeep(prev, selectedLayerId));
             setTlSelected(null);
           }}
+          group={groupInfo(layers, selectedLayerId)}
+          onUngroup={() => setLayers((prev) => ungroupLayer(prev, selectedLayerId).layers)}
+          onSelectLayer={(id) => setTlSelected({ kind: "layer", id })}
           onDuplicate={() => {
             const r = duplicateLayer(layers, selectedLayerId, clipDuration);
             setLayers(r.layers);
@@ -109,39 +125,18 @@ export function InspectorLayersPane({ session }: { session: DraftsEditorSession 
       ) : null}
       <Group title="Слои клипа" badge={layers.length ? String(layers.length) : "нет"} defaultOpen={layers.length > 0}>
         {layers.length ? (
-          <div className="ed-layer-list">
-            {[...layers]
-              .sort((a, b) => a.start - b.start)
-              .map((l) => (
-                <div
-                  key={l.id}
-                  className={`ed-layer-row${selectedLayerId === l.id ? " on" : ""}${l.hidden ? " off" : ""}`}
-                  onClick={() => {
-                    setTlSelected({ kind: "layer", id: l.id });
-                    const now = clipTimeExact();
-                    if (now < l.start || now > l.end) seekClipTime(l.start + Math.min(0.6, (l.end - l.start) / 2), false);
-                  }}
-                >
-                  <span className="ed-layer-ico">{layerIcon(l)}</span>
-                  <span className="ed-layer-name">{layerTitle(l)}</span>
-                  <span className="mono muted ed-layer-time">
-                    {layerAgentLocked(agentGuard.guard, l) ? <span title="Заперт для агентов">🔒 </span> : null}
-                    {formatDuration(l.start)}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn ghost sm"
-                    title={l.hidden ? "Показать" : "Скрыть"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setLayers((prev) => prev.map((x) => (x.id === l.id ? ({ ...x, hidden: !x.hidden } as Layer) : x)));
-                    }}
-                  >
-                    {l.hidden ? "🙈" : "👁"}
-                  </button>
-                </div>
-              ))}
-          </div>
+          <LayerTreeList
+            layers={layers}
+            setLayers={setLayers}
+            selectedId={selectedLayerId}
+            lockedMark={(l) => Boolean(layerAgentLocked(agentGuard.guard, l))}
+            onSelect={(id, l) => {
+              setTlSelected({ kind: "layer", id });
+              if (!l) return;
+              const now = clipTimeExact();
+              if (now < l.start || now > l.end) seekClipTime(l.start + Math.min(0.6, (l.end - l.start) / 2), false);
+            }}
+          />
         ) : (
           <div className="muted li-note">Слоёв пока нет — возьмите шаблон, текст или стикер в библиотеке слева, или попросите ИИ.</div>
         )}

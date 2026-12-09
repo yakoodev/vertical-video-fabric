@@ -1,4 +1,4 @@
-import { frameCameraMatrix, interpolateKeys, layerBox, resolveShots, type Layer } from "@/motion";
+import { frameCameraMatrix, groupWorldAffine, groupedLayerBox, interpolateKeys, invertAffine, isGroup, resolveShots, shiftGroup, type Layer } from "@/motion";
 import { browserEnv } from "@/pages/workspace/motion/runtime";
 import { handleAt, layerAt, setAnimated, type TransformHandle } from "@/pages/workspace/motion/edit";
 import { INSERT_GEOM, LEGACY_W, legacyCv } from "@/pages/workspace/preview/frame";
@@ -63,16 +63,24 @@ export function layerCanvasHandlers({
     const own = (l: Layer): Layer => motionViewRef.current.layers.find((o) => o.id === l.id) ?? l;
     // Слои followCamera нарисованы через камеру — рамка и попадание тоже.
     const cam = view.camera?.length ? frameCameraMatrix(view.camera, t, cv.width, cv.height) : null;
+    const data = { words: view.words, chat: view.chat, voice: view.voice, levels: view.levels };
+    // Слой в группе: сдвиг мыши переводится в систему слоя обратной матрицей групп над ним.
+    const invOf = (l: Layer): [number, number, number, number] | null => {
+      const m = groupWorldAffine(l, view.layers, t, env, view.levels);
+      if (!m || (m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1)) return null;
+      const iv = invertAffine(m);
+      return [iv[0], iv[1], iv[2], iv[3]];
+    };
     const sel = view.selected ? view.layers.find((l) => l.id === view.selected) : null;
     if (sel && !sel.locked && sel.type !== "audio") {
-      const box = layerBox(ctx, sel, t, env, { words: view.words, chat: view.chat, voice: view.voice, levels: view.levels }, cam);
+      const box = groupedLayerBox(ctx, view.layers, sel, t, env, data, cam);
       const handle = box ? handleAt(box, px, py, cssScale) : null;
-      if (box && handle) return { layer: own(sel), handle, box, t, camScale: cam?.scale ?? 1 };
+      if (box && handle) return { layer: own(sel), handle, box, t, camScale: cam?.scale ?? 1, inv: invOf(sel) };
     }
-    const hit = layerAt(ctx, view.layers, t, env, px, py, view.words, cam);
+    const hit = layerAt(ctx, view.layers, t, env, px, py, view.words, cam, view.selected);
     if (!hit) return null;
-    const box = layerBox(ctx, hit, t, env, { words: view.words, chat: view.chat, voice: view.voice, levels: view.levels }, cam);
-    return box ? { layer: own(hit), handle: "move" as TransformHandle, box, t, camScale: cam?.scale ?? 1 } : null;
+    const box = groupedLayerBox(ctx, view.layers, hit, t, env, data, cam);
+    return box ? { layer: own(hit), handle: "move" as TransformHandle, box, t, camScale: cam?.scale ?? 1, inv: invOf(hit) } : null;
   };
 
   const onInsertPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -88,7 +96,7 @@ export function layerCanvasHandlers({
     }
     const picked = pickLayer(cv, px, py);
     if (picked) {
-      const { layer, handle, box, t, camScale } = picked;
+      const { layer, handle, box, t, camScale, inv } = picked;
       setTlSelected({ kind: "layer", id: layer.id });
       motionViewRef.current = { ...motionViewRef.current, selected: layer.id };
       if (layer.locked) return;
@@ -116,6 +124,9 @@ export function layerCanvasHandlers({
         y: interpolateKeys(layer.keys?.y, localT, layer.y ?? 0.5),
         scale: interpolateKeys(layer.keys?.scale, localT, layer.scale ?? 1),
         rotation: interpolateKeys(layer.keys?.rotation, localT, layer.rotation ?? 0),
+        inv,
+        // Группа без ключей x/y едет целиком (с детьми); с ключами — ставится ключ, как у слоя.
+        groupShift: isGroup(layer) && !layer.keys?.x?.length && !layer.keys?.y?.length ? motionViewRef.current.layers : null,
       };
       cv.setPointerCapture?.(e.pointerId);
       e.preventDefault();
@@ -146,13 +157,21 @@ export function layerCanvasHandlers({
     if (ld) {
       let next = ld.from;
       if (ld.handle === "move") {
-        let nx = ld.x + (px - ld.startX) / cv.width / ld.zoom;
-        let ny = ld.y + (py - ld.startY) / cv.height / ld.zoom;
+        let dx = (px - ld.startX) / ld.zoom;
+        let dy = (py - ld.startY) / ld.zoom;
+        if (ld.inv) [dx, dy] = [ld.inv[0] * dx + ld.inv[2] * dy, ld.inv[1] * dx + ld.inv[3] * dy];
+        let nx = ld.x + dx / cv.width;
+        let ny = ld.y + dy / cv.height;
         // Прилипание к центру кадра — самое частое место для титра.
         if (Math.abs(nx - 0.5) < 0.012) nx = 0.5;
         if (Math.abs(ny - 0.5) < 0.008) ny = 0.5;
-        next = setAnimated(setAnimated(next, "x", nx, ld.localT), "y", ny, ld.localT);
         motionViewRef.current = { ...motionViewRef.current, guides: { v: nx === 0.5, h: ny === 0.5 } };
+        if (ld.groupShift) {
+          motionViewRef.current = { ...motionViewRef.current, layers: shiftGroup(ld.groupShift, ld.id, nx - ld.x, ny - ld.y) };
+          e.preventDefault();
+          return;
+        }
+        next = setAnimated(setAnimated(next, "x", nx, ld.localT), "y", ny, ld.localT);
       } else if (ld.handle === "scale") {
         const d0 = Math.hypot(ld.startX - ld.cx, ld.startY - ld.cy) || 1;
         const d1 = Math.hypot(px - ld.cx, py - ld.cy);

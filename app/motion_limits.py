@@ -47,8 +47,11 @@ LAYER_TYPES = (
     "physics",
     # Формула / график / схема для объяснялок (frontend/src/motion/layers/figure.ts; app/motion_schema_figure.py).
     "figure",
+    # Группа слоёв (frontend/src/motion/groups.ts, app/layer_groups.py): сама не рисуется, двигает детей
+    # (слои с parent = id группы) общим трансформом.
+    "group",
 )
-VISUAL_TYPES = tuple(t for t in LAYER_TYPES if t not in ("audio", "transition"))
+VISUAL_TYPES = tuple(t for t in LAYER_TYPES if t not in ("audio", "transition", "group"))
 # logo_reveal: как открывается логотип и как уходит (LOGO_REVEALS / LOGO_EXITS в logoreveal.ts).
 LOGO_REVEALS = ("brush", "sweep", "ink")
 LOGO_EXITS = ("none", "fade", "wipe", "slash", "scratch")
