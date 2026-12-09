@@ -140,7 +140,7 @@ def build_webpages_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRou
                     payload.get("blocks"), payload.get("as_text"), bool(payload.get("plate", True)),
                     float(payload.get("duration") or LC.DEFAULT_DURATION),
                     int(payload.get("max_layers") or L.DEFAULT_MAX_LAYERS), bool(payload.get("insert", True)),
-                    focus=payload.get("focus")))
+                    focus=payload.get("focus"), backdrop=str(payload.get("backdrop") or "auto")))
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:

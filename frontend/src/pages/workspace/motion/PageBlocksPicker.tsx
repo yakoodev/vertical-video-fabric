@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
-import { webPagesApi, type PageBlocks, type PageRegion } from "@/api/webPages";
+import { webPagesApi, type PageBackdrop, type PageBlocks, type PageRegion } from "@/api/webPages";
 import { useToast } from "@/components/Toast";
 import type { AddLayers } from "@/pages/workspace/motion/LibraryPanels";
 
@@ -17,6 +17,13 @@ const REGIONS: { value: PageRegion; label: string }[] = [
   { value: "auto", label: "обрезанное окно (или вся)" },
   { value: "screen", label: "первый экран" },
   { value: "page", label: "вся страница" },
+];
+
+// Что под картинкой блока: прозрачная картинка героини без фона сайта на видео лежит на чёрном.
+const BACKDROPS: { value: PageBackdrop; label: string; hint: string }[] = [
+  { value: "auto", label: "фон под блоком: сам", hint: "Если фон страницы или блок вокруг не ставится, блок берётся вместе с тем, что под ним на сайте" },
+  { value: "page", label: "фон под блоком: как на сайте", hint: "Каждый блок — кусок страницы по его рамке, со всем, что под ним видно" },
+  { value: "none", label: "фон под блоком: прозрачный", hint: "Только сам блок, вокруг прозрачно — свой фон подложите сами" },
 ];
 
 export function PageBlocksPicker({
@@ -36,6 +43,7 @@ export function PageBlocksPicker({
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [asText, setAsText] = useState<Set<string>>(new Set());
   const [plate, setPlate] = useState(true);
+  const [backdrop, setBackdrop] = useState<PageBackdrop>("auto");
   const [layout, setLayout] = useState<"fit_width" | "as_page">("fit_width");
   const scan = useMutation({
     mutationFn: () => webPagesApi.blocks(pageId, version, region),
@@ -55,13 +63,17 @@ export function PageBlocksPicker({
         blocks: [...picked],
         layout,
         plate,
+        backdrop,
         as_text: [...asText].filter((id) => picked.has(id)),
         clip_id: clipId ?? null,
       }),
     onSuccess: (r) => {
       onAdd(r.layers);
       const texts = r.blocks.filter((b) => b.as === "text").length;
-      toast.success(`На таймлайне: ${r.layers.length} ${plural(r.layers.length)}${texts ? `, текстом — ${texts}` : ""}`);
+      const backed = r.blocks.filter((b) => b.backdrop).length;
+      toast.success(
+        `На таймлайне: ${r.layers.length} ${plural(r.layers.length)}${texts ? `, текстом — ${texts}` : ""}${backed ? `, с фоном сайта — ${backed}` : ""}`,
+      );
       for (const note of r.notes) toast.push(note, "info");
     },
     onError: (e) => toast.error(errText(e, "Не получилось поставить слои")),
@@ -125,6 +137,20 @@ export function PageBlocksPicker({
             <span className="switch-track" />
             <span>фон страницы под блоками</span>
           </label>
+          <div className="lib-row">
+            <select
+              className="input"
+              value={backdrop}
+              onChange={(e) => setBackdrop(e.target.value as PageBackdrop)}
+              title={BACKDROPS.find((b) => b.value === backdrop)?.hint}
+            >
+              {BACKDROPS.map((b) => (
+                <option key={b.value} value={b.value} title={b.hint}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="lib-row">
             <select className="input" value={layout} onChange={(e) => setLayout(e.target.value as "fit_width" | "as_page")} title="Как разложить блоки в кадре">
               <option value="fit_width">вписать в кадр</option>

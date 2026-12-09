@@ -143,6 +143,36 @@ def test_agent_tools_snapshot_and_edit(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------- #
 
 
+@needs_browser
+def test_snapshot_lazy_images_and_endless_feed(tmp_path, monkeypatch):
+    """Ленивые картинки ниже первого экрана — на кадре и в копии; бесконечная лента не вешает снимок."""
+    import time
+
+    import cv2
+    import numpy as np
+
+    from webpage_site import LAZY_PICS, LAZY_STUB
+
+    _c, store = _client(tmp_path, monkeypatch)
+    site = build_site(tmp_path / "site")
+    t0 = time.monotonic()
+    with serve(site) as base:
+        page = W.snapshot(store, f"{base}/lazy.html")
+    assert page["status"] == "ok", page
+    assert time.monotonic() - t0 < 120
+    v1 = page["current"]
+    assert v1["shot_height"] <= W.MAX_PAGE_HEIGHT["mobile"]  # лента росла, снимок упёрся в предел высоты
+    root = W.page_dir(page["id"])
+    shot = cv2.imread(str(root / "v1" / "page.png"), cv2.IMREAD_COLOR)
+    dpr = v1["dpr"]
+    for name, (top, bgr) in LAZY_PICS.items():
+        px = shot[int((top + 100) * dpr), int(170 * dpr)].astype(int)
+        assert np.abs(px - np.array(bgr)).max() <= 30, (name, px.tolist(), bgr)
+    html = (root / "v1" / "index.html").read_text(encoding="utf-8")
+    assert LAZY_STUB not in html and html.count("../assets/") >= len(LAZY_PICS)
+    assert len(list((root / "assets").glob("*.png"))) >= len(LAZY_PICS)
+
+
 def test_validate_ops_aliases_and_safety():
     clean, problems = O.validate_ops([
         {"op": "highlight", "selector": ".buy", "color": "red"},

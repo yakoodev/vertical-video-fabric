@@ -90,6 +90,23 @@ def test_decompose_recompose_text_and_insert(tmp_path, monkeypatch):
     assert diff.mean() < 1.0 and np.percentile(diff, 99.9) <= 32, (diff.mean(), np.percentile(diff, 99.9))
     plate = cv2.imread(str(folder / dec["plate"]), cv2.IMREAD_COLOR)
     assert np.abs(plate.astype(np.int16) - full.astype(np.int16)).mean() > 5  # без блоков фон другой
+    # Блок с подложкой = кусок полного кадра по рамке блока: заголовок — на градиенте секции, карточка — со всем,
+    # что в ней (дети, которые не стоят своими слоями), и с фоном страницы под тенью.
+    for name in ("Заголовок: Модели для витубера", "Карточка: Ferret"):
+        blk = next(b for b in dec["blocks"] if b["name"] == name)
+        inside = L.descendants_left_out(dec["blocks"], blk, {blk["i"]})
+        file, box = L.block_image(page["id"], dec, blk, True, inside)
+        got = cv2.imread(str(folder / file), cv2.IMREAD_UNCHANGED)
+        x, y, w, h = L._backdrop_rect(blk, inside)
+        assert blk["clip_px"][0] <= x and x + w <= blk["clip_px"][0] + blk["clip_px"][2]
+        want = full[y:y + h, x:x + w]
+        assert got.shape[:2] == want.shape[:2] and got[:, :, 3].min() == 255, name
+        d = np.abs(got[:, :, :3].astype(np.int16) - want.astype(np.int16))
+        assert d.mean() < 1.5 and np.percentile(d, 99.5) <= 40, (name, d.mean(), np.percentile(d, 99.5))
+        assert box[2] == pytest.approx(w / dec["dpr"], abs=0.01)
+    title_png = cv2.imread(str(folder / next(b for b in dec["blocks"] if b["name"].startswith("Заголовок: Модели"))["file"]),
+                           cv2.IMREAD_UNCHANGED)
+    assert title_png[:, :, 3].min() == 0  # без подложки — буквы на прозрачном
     # Второй разбор с теми же параметрами — из кэша, без браузера.
     assert L.decompose(store, page["id"], region="page", runner=lambda *_a: pytest.fail("браузер не нужен")) == dec
 
@@ -170,8 +187,10 @@ def _fake_page(store) -> int:
     return page_id
 
 
-def _fake_runner(calls: list):
-    """Как node/webpage/layers.mjs: область 300×400, карточка с кнопкой внутри, пустой блок (выпадет)."""
+def _fake_runner(calls: list, under: bool = False):
+    """Как node/webpage/layers.mjs: область 300×400, карточка с кнопкой внутри, пустой блок (выпадет).
+
+    ``under`` — и подложки блоков: под карточкой оранжевый фон секции, под кнопкой — белая карточка."""
 
     def run(args, timeout):
         calls.append(args)
@@ -208,6 +227,17 @@ def _fake_runner(calls: list):
             ],
             "font_faces": [],
         }
+        if under:
+            cv2.imwrite(str(out / "u0_0.png"), np.full((220, 260, 4), (0, 128, 255, 255), np.uint8))
+            cv2.imwrite(str(out / "u1_0.png"), np.full((60, 200, 4), 255, np.uint8))
+            cv2.imwrite(str(out / "u2_0.png"), np.full((20, 20, 4), 255, np.uint8))
+            for blk in res["blocks"]:
+                blk["under"] = [{"file": f"u{blk['i']}_0.png", "y": 0, "h": blk["clip"]["h"]}]
+            # Скруглённые углы: угловой пиксель карточки и кнопки прозрачный — под ним видна подложка.
+            card[10, 10] = 0
+            button[5, 5] = 0
+            cv2.imwrite(str(out / "b0_0.png"), card)
+            cv2.imwrite(str(out / "b1_0.png"), button)
         return subprocess.CompletedProcess(args, 0, json.dumps(res, ensure_ascii=False) + "\n", "")
 
     return run
@@ -259,6 +289,74 @@ def test_fake_decompose_names_trim_and_api_insert(tmp_path, monkeypatch):
     assert bad.status_code == 400 and "b0" in bad.json()["detail"]
     assert client.get(f"/api/web-pages/{page_id}/versions/1/layers/{dec['key']}/b0.png").status_code == 200
     assert client.get(f"/api/web-pages/{page_id}/versions/1/layers/{dec['key']}/..%2Fpage.png").status_code == 404
+
+
+def test_fake_backdrop_auto_page_none(tmp_path, monkeypatch):
+    """Подложка блока: auto — когда под блоком на видео не будет того, что на сайте; page — всегда; none — никогда."""
+    client, store = _client(tmp_path, monkeypatch)
+    page_id = _fake_page(store)
+    dec = L.decompose(store, page_id, region={"x": 0, "y": 0, "w": 300, "h": 400}, runner=_fake_runner([], under=True))
+    card, button = dec["blocks"]
+    folder = L.layers_dir(page_id, 1, dec["key"])
+    assert card["under"] == "u0.png" and card["clip_px"] == [20, 50, 260, 220] and (folder / "u0.png").is_file()
+    assert not (folder / "u2.png").exists()  # пустой блок выпал вместе с подложкой
+
+    def png(built, block_id):
+        row = next(b for b in built["blocks"] if b["id"] == block_id)
+        layer = next(x for x in built["layers"] if x["id"] == row["layer_id"])
+        path = store.get_montage_asset(int(layer["props"]["asset_id"]))["file_path"]
+        return row, layer, cv2.imread(path, cv2.IMREAD_UNCHANGED)
+
+    # Всё на своих местах поверх фона страницы — как раньше, прозрачные картинки.
+    every = LC.build_layers(store, page_id, dec)
+    assert every["backdrop"] == "auto" and not any(b.get("backdrop") for b in every["blocks"][1:])
+    # Только кнопка, карточки под ней нет: кнопка с подложкой — в скруглённом углу белая карточка, а не пустота.
+    alone = LC.build_layers(store, page_id, dec, blocks=["b1"])
+    row, layer, img = png(alone, "b1")
+    assert row["backdrop"] is True and img.shape[:2] == (50, 190) and img[:, :, 3].min() == 255
+    assert tuple(img[0, 0, :3]) == (255, 255, 255) and tuple(img[25, 95, :3]) == (80, 40, 250)
+    assert layer["props"]["w"] == pytest.approx(190 * alone["scale"], abs=0.2)
+    # Без фона страницы: карточка — на оранжевом фоне секции, со своей кнопкой (она своим слоем не ставится).
+    bare = LC.build_layers(store, page_id, dec, blocks=["b0"], plate=False)
+    row, _layer, img = png(bare, "b0")
+    assert row["backdrop"] is True and img.shape[:2] == (200, 240)
+    assert tuple(img[0, 0, :3]) == (0, 128, 255)  # скруглённый угол: фон секции, не чёрная пустота
+    assert tuple(img[60, 130, :3]) == (255, 255, 255)  # сама карточка
+    assert tuple(img[145, 120, :3]) == (80, 40, 250)  # кнопка внутри (180 − 60 + 25)
+    # page: всегда с подложкой, но поставленная своим слоем кнопка в карточку не впечатывается.
+    always = LC.build_layers(store, page_id, dec, backdrop="page")
+    _row, _layer, img = png(always, "b0")
+    assert all(b["backdrop"] for b in always["blocks"][1:]) and tuple(img[145, 120, :3]) == (255, 255, 255)
+    # none: только сам элемент, прозрачно вокруг, даже без фона страницы.
+    clear = LC.build_layers(store, page_id, dec, blocks=["b0"], plate=False, backdrop="none")
+    row, layer, img = png(clear, "b0")
+    assert row["backdrop"] is False and img.shape[:2] == (200, 240) and img[:, :, 3].max() == 255
+    with pytest.raises(LC.ClipLayersError):
+        LC.build_layers(store, page_id, dec, backdrop="orange")
+    # Файл с подложкой отдаётся API разбора; по API выбор — тем же полем.
+    name = next(p.name for p in folder.glob("b0k*.png"))
+    assert client.get(f"/api/web-pages/{page_id}/versions/1/layers/{dec['key']}/{name}").status_code == 200
+    monkeypatch.setattr(L, "decompose", lambda *a, **k: dec)
+    resp = client.post(f"/api/web-pages/{page_id}/to-layers", json={"insert": False, "backdrop": "none", "plate": False})
+    assert resp.status_code == 200 and not any(b["backdrop"] for b in resp.json()["blocks"])
+    assert client.post(f"/api/web-pages/{page_id}/to-layers", json={"insert": False, "backdrop": "x"}).status_code == 400
+
+
+def test_backdrop_rules_without_files():
+    blocks = [{"i": 0, "parent": -1}, {"i": 1, "parent": 0}, {"i": 2, "parent": 1}, {"i": 3, "parent": 0}, {"i": 4, "parent": -1}]
+    assert not L.needs_backdrop(blocks, blocks[2], {0, 1, 2}, plate=True, mode="auto")
+    assert L.needs_backdrop(blocks, blocks[2], {1, 2}, plate=True, mode="auto")  # секции 0 на видео нет
+    assert L.needs_backdrop(blocks, blocks[4], {4}, plate=False, mode="auto")
+    assert not L.needs_backdrop(blocks, blocks[4], {4}, plate=True, mode="auto")
+    assert L.needs_backdrop(blocks, blocks[4], {4}, plate=True, mode="page")
+    assert not L.needs_backdrop(blocks, blocks[2], {2}, plate=False, mode="none")
+    # Не поставленные потомки впечатываются в ближайший поставленный блок.
+    assert [b["i"] for b in L.descendants_left_out(blocks, blocks[0], {0})] == [1, 2, 3]
+    assert [b["i"] for b in L.descendants_left_out(blocks, blocks[0], {0, 1})] == [3]
+    assert [b["i"] for b in L.descendants_left_out(blocks, blocks[1], {0, 1})] == [2]
+    dst = np.zeros((2, 2, 4), np.float32)
+    L._over(dst, np.array([[[0, 0, 255, 128]]], np.uint8), 1, 1)
+    assert dst[1, 1, 3] == pytest.approx(128 / 255) and dst[1, 1, 2] == pytest.approx(255) and dst[0, 0, 3] == 0
 
 
 def test_region_spec_mapping_names_and_fonts(tmp_path, monkeypatch):
