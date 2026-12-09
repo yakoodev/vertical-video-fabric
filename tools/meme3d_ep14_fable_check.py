@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools"))
 
+import meme3d_ep14 as E  # noqa: E402
 import meme3d_ep14_anim as A  # noqa: E402
 import meme3d_pilot as P1  # noqa: E402
 
@@ -79,7 +80,7 @@ def write_glb(parts: list[dict], out: Path) -> dict:
             idx = idx[:, ::-1]
         if not len(idx):
             continue
-        lay = layer_of(p["material"], p["name"])
+        lay = p.get("layer") or layer_of(p["material"], p["name"])
         if lay == "ignore":
             continue
         stats[lay] = stats.get(lay, 0) + 1
@@ -143,6 +144,50 @@ def export(work: Path, char: str = "fable") -> list[Path]:
     return out
 
 
+USERS = {  # моти-юзеры ролика: обычный (утро), в шоке (2+2), фанат на сцене
+    "user_normal": {"size": 0.3, "hoodie": None, "mood": "type", "eyes": "normal"},
+    "user_shock": {"size": 0.3, "hoodie": None, "mood": "rage", "eyes": "shock"},
+    "user_fan": {"size": None, "hoodie": "#f2b5c8", "mood": "rage", "eyes": "happy"},
+}
+
+
+def export_users(work: Path) -> list[Path]:
+    """Моти — вещи сцены, не герои: выгружаем их тем же mesh_dump (obj=id). Слой по размеру части: корпус/капюшон/лицо-шар
+    (больше четверти габарита) — skin, глаза/рот/брови/румянец — face_detail (наклейки на шаре)."""
+    import numpy as np
+
+    objs = []
+    for oid, prm in USERS.items():
+        params = {"size": prm["size"] or E.FAN_SIZE, "hoodie": prm["hoodie"] or E.USER_HOODIE, "mood": prm["mood"], "eyes": prm["eyes"],
+                  "laptop": False, "phase": 0.4}
+        objs.append({"id": oid, "primitive": "mochi_user", "params": params, "position": [0, 0, 0]})
+        objs.append({"id": f"dump_{oid}", "primitive": "mesh_dump", "params": {"obj": oid}, "position": [0, 0, 0]})
+    spec = {"width": 512, "height": 512, "fps": 30, "duration": 5.0, "environment": {"background": "#808080"},
+            "lights": [{"type": "ambient", "intensity": 1.0}], "characters": [], "objects": objs,
+            "camera": {"fov": 34, "keys": [{"t": 0, "position": [0, 0.15, 1.2], "target": [0, 0.1, 0]}]}}
+    sp = work / "users_glb_spec.json"
+    sp.write_text(json.dumps(spec, ensure_ascii=False), "utf-8")
+    mjs = work / "fable_glb_export.mjs"
+    mjs.write_text(EXPORT_MJS, "utf-8")
+    env = {**os.environ, "POSES": json.dumps([["users", 0.5]])}
+    P1._run(["node", str(mjs), str(ROOT / "node" / "scene3d" / "render.mjs"), str(sp), str(work), str(P1.PACKS)], "выгрузка моти", env=env)
+    dump = json.loads((work / "dump_users.json").read_text("utf-8"))
+    out = []
+    for oid in USERS:
+        parts = dump.get(oid) or []
+        allp = np.concatenate([np.asarray(x["positions"], np.float32).reshape(-1, 3) for x in parts])
+        diag = float(np.linalg.norm(allp.max(0) - allp.min(0)))
+        for x in parts:
+            q = np.asarray(x["positions"], np.float32).reshape(-1, 3)
+            x["layer"] = "skin" if float(np.linalg.norm(q.max(0) - q.min(0))) > 0.25 * diag else "face_detail"
+            x["name"] = x["name"] if x["name"] != "part" else ""
+        glb = work / f"{oid}.glb"
+        st = write_glb(parts, glb)
+        print(f"{glb}: частей {len(parts)}, слои {st}")
+        out.append(glb)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("out_dir")
@@ -152,7 +197,10 @@ def main() -> int:
     a = ap.parse_args()
     work = Path(a.out_dir).resolve() / "work"
     work.mkdir(parents=True, exist_ok=True)
-    glbs = [work / f"{a.char}_{n}.glb" for n in ("rest", "tada", "hips")] if a.skip_export else export(work, a.char)
+    if a.char == "users":
+        glbs = [work / f"{oid}.glb" for oid in USERS] if a.skip_export else export_users(work)
+    else:
+        glbs = [work / f"{a.char}_{n}.glb" for n in ("rest", "tada", "hips")] if a.skip_export else export(work, a.char)
     if a.glb_only:
         return 0
     hints = work / "fable_hints.json"

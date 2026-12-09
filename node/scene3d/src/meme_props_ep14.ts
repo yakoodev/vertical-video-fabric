@@ -168,9 +168,32 @@ function brainDial(p: Record<string, any>): Prop {
   slot.position.z = kr * 0.7 + 0.0002;
   slot.userData.outline = false;
   knobG.add(slot);
+  // Отвёртка, забытая в шлице («меня ж вчера отвёрткой»): ``driver: [t0, t1]`` — когда торчит; крутится с ручкой.
+  let driver: THREE.Group | null = null;
+  if (Array.isArray(p.driver)) {
+    driver = new THREE.Group();
+    const shaftL = p.driverShaft ?? 0.06;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0032, 0.0032, shaftL, 12), std("#c7ccd6", { roughness: 0.25, metalness: 0.6 }));
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.z = shaftL / 2;
+    driver.add(shaft);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.07, 18), std("#e8b52c", { roughness: 0.35 }));
+    handle.rotation.x = Math.PI / 2;
+    handle.position.z = shaftL + 0.035;
+    driver.add(handle);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0128, 0.0128, 0.026, 18), std("#2b2b33", { roughness: 0.8 }));
+    grip.rotation.x = Math.PI / 2;
+    grip.position.z = shaftL + 0.052;
+    driver.add(grip);
+    driver.position.z = kr * 0.7 - 0.002;
+    driver.rotation.x = p.driverDroop ?? 0.12;
+    driver.visible = false;
+    knobG.add(driver);
+  }
   const keys: Key[] = p.value || [{ t: 0, v: 100 }];
   let last = -999;
   const update = (t: number) => {
+    if (driver) driver.visible = t >= p.driver[0] && t < p.driver[1];
     const v = sampleNum(keys, t, "v", 100);
     // Ручка крутится вместе со стрелкой (на 100 — шлиц горизонтально).
     knobG.rotation.z = ((100 - v) / 100) * Math.PI * 1.5;
@@ -431,9 +454,21 @@ function paintSlide(g: CanvasRenderingContext2D, W: number, H: number, t: number
     g.fillRect(r() * W, r() * H, s, s);
   }
   const show = clamp01((t - (p.at ?? 0)) / 0.35);
-  g.globalAlpha = show;
   g.textAlign = "center";
   g.textBaseline = "middle";
+  if (p.pre && show < 1) {
+    // До показа — заставка презентации (``pre``), гаснет на показе слайда.
+    g.globalAlpha = 1 - show;
+    g.fillStyle = "#fff3e6";
+    fitFont(g, String(p.pre), 900, u * 12, W * 0.84);
+    g.fillText(String(p.pre), W / 2, H * 0.36);
+    if (p.preSub) {
+      g.fillStyle = "#c9b8ff";
+      fitFont(g, String(p.preSub), 800, u * 7, W * 0.8);
+      g.fillText(String(p.preSub), W / 2, H * 0.48);
+    }
+  }
+  g.globalAlpha = show;
   // Заголовок: имя модели перламутровым градиентом.
   const title = p.title || "Fable 5.2";
   fitFont(g, title, 900, u * 17, W * 0.9);
@@ -731,8 +766,11 @@ function meshDump(p: Record<string, any>): Prop {
   let done = false;
   const link = (chars: Record<string, any>) => {
     if (done) return;
-    const ch = chars[p.char || "fable"];
-    if (!ch) return;
+    // ``obj`` — вместо героя выгрузить вещь сцены (например моти-юзера) по её id.
+    let top: any = grp;
+    while (top.parent) top = top.parent;
+    const ch = p.obj ? { root: top.getObjectByName(`obj:${p.obj}`) } : chars[p.char || "fable"];
+    if (!ch?.root) return;
     ch.root.updateMatrixWorld(true);
     const parts: any[] = [];
     const v = new THREE.Vector3();
@@ -751,7 +789,7 @@ function meshDump(p: Record<string, any>): Prop {
       parts.push({ name: o.name || "part", material: m?.name || "mat", color: m?.color ? `#${m.color.getHexString()}` : "#cccccc",
         flip: o.matrixWorld.determinant() < 0, positions: out, indices: idx });
     });
-    (window as any).__meshDump = { ...((window as any).__meshDump || {}), [p.char || "fable"]: parts };
+    (window as any).__meshDump = { ...((window as any).__meshDump || {}), [p.obj || p.char || "fable"]: parts };
     done = true;
   };
   return { object: grp, link } as Prop;

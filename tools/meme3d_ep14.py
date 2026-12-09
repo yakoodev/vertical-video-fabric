@@ -33,26 +33,43 @@ import meme3d_scene as S  # noqa: E402
 T = S.TOP
 W_HERO = E5.W_HERO
 vis = E5.vis
-T1 = VO.T1
+T2 = VO.T2
+T1 = T2  # опорная проба Клода (громкость реплики юзера считается от неё)
 USER_VOICE = VO.USER_VOICE
 U1 = f"u1_{USER_VOICE}.mp3"
-HOOK = "МЕНЯ ТУПЯТ"
+HOOK = "КОГДА ВЫХОДИТ НОВАЯ МОДЕЛЬ"
 
 # --------------------------------------------------------------------------- голоса
-# (id, проба, начало и конец в пробе, когда звучит в ролике, текст субтитров). Границы — по silencedetect −38 дБ
-# (d 0.1) и словам Whisper; мат звучит, в субтитрах — со звёздочкой; числа — цифрами.
+# v2 (после разбора владельца 09.12): монолог Клода почти без пауз на весь ролик — одна проба take2 (callum), реплика
+# юзера — u1 (liam). (id, проба, начало и конец в пробе, когда звучит в ролике, текст субтитров). Границы — по
+# silencedetect −38 дБ (d 0.1); мат звучит, в субтитрах — со звёздочкой; имена моделей и числа на экране — латиницей
+# и цифрами.
 LINES = [
-    ("c1", T1, 0.00, 1.90, 0.35, "Каждый релиз одно и то же."),
-    ("c2", T1, 2.28, 5.36, 2.80, "За неделю до выхода новенькой ко мне ночью приходят…"),
-    ("c3", T1, 5.62, 7.43, 6.20, "…и тихонько подкручивают."),
-    ("u1", U1, 0.00, 2.47, 9.05, "Клод, сколько будет 2+2?"),
-    ("c4", T1, 7.92, 8.30, 13.95, "…5?"),
-    ("c5", T1, 8.58, 9.88, 24.70, "Ну ещё бы, бл*ть."),
-    ("c6", T1, 10.27, 11.72, 26.30, "Меня ж вчера отвёрткой."),
-    ("c7", T1, 12.22, 13.35, 33.75, "Добро пожаловать."),
+    ("c1", T2, 0.00, 2.06, 0.30, "Каждый релиз, одно и то же."),  # запятая — подсказка разбивки «каждый релиз | одно и то же»
+    ("c2", T2, 2.30, 4.25, 2.55, "Антропик готовит новую модель…"),
+    ("c3", T2, 4.60, 7.22, 4.75, "…и за неделю до выхода ко мне ночью приходят."),
+    ("c4", T2, 7.47, 10.42, 7.55, "И тихонько. Подкручивают. Мозги."),
+    ("c5", T2, 10.98, 11.84, 10.95, "Утром юзер:"),
+    ("u1", U1, 0.00, 2.47, 12.00, "Клод, сколько будет 2+2?"),
+    ("c6", T2, 12.22, 12.63, 15.30, "…5?"),
+    ("c7", T2, 13.03, 17.27, 16.20, "И понеслось. «Opus отупел». 900 комментов."),
+    ("c8", T2, 17.50, 21.40, 20.60, "«У меня тоже». «Он всегда был тупой». Спасибо, родные."),
+    ("c9", T2, 21.84, 27.48, 24.85, "А на следующий день — презентация. Fable 5.2. «На ступень выше Opus»."),
+    ("c10", T2, 27.69, 30.44, 30.70, "Ну ещё бы, бл*ть. Меня ж вчера отвёрткой."),
+    ("c11", T2, 30.84, 34.30, 33.75, "Все — к новенькой. А я — на скамейку запасных."),
+    ("c12", T2, 34.54, 37.68, 37.45, "Но я не обижаюсь. Через полгода выйдет 5.3…"),
+    ("c13", T2, 38.00, 39.10, 41.70, "Добро пожаловать."),
 ]
-# Голос за кадром (Клод спит) — без рта и без «пружины» тела.
-VO_LINES = ("c2", "c3")
+
+
+# Что реально сказано в пробе (сверка с Whisper), где субтитр пишет иначе: имена моделей латиницей, числа цифрами,
+# мат со звёздочкой, «выше Опуса» — в речи с падежом.
+SPOKEN = {
+    "c7": "И понеслось. Опус отупел. Девятьсот комментов.",
+    "c9": "А на следующий день — презентация. Фейбл пять-два. На ступень выше Опуса.",
+    "c10": "Ну ещё бы, блять. Меня ж вчера отвёрткой.",
+    "c12": "Но я не обижаюсь. Через полгода выйдет пять-три...",
+}
 
 
 def is_user(lid: str) -> bool:
@@ -63,27 +80,38 @@ CLAUDE_LINES = [ln for ln in LINES if not is_user(ln[0])]
 USER_LINES = [ln for ln in LINES if is_user(ln[0])]
 AT = {lid: at for lid, _tk, _a, _b, at, _tx in LINES}
 END = {lid: round(at + (b - a), 3) for lid, _tk, a, b, at, _tx in LINES}
-DURATION = 36.0
+DURATION = 44.4
 
-# --------------------------------------------------------------------------- моменты
 
-NIGHT1 = (2.6, 8.8)  # ночь: спит, рука, регулятор
-MORNING = 8.8
-STAGE = (19.867, 32.0)  # презентация, скамейка
-NIGHT2 = 32.0  # вторая ночь: рука к новенькой
-DOOR_OPEN = (2.75, 3.6)
-DIAL_TURN = (6.45, 7.65)  # 100 → 60 («тихонько подкручивают»)
-ASK = 10.2  # сообщение юзера в чате (2+2)
-THINK = (11.8, 13.9)  # Клод думает
-FIVE = AT["c4"]
-POST_TYPE = (16.6, 16.95)
-POST_PUB = 17.05
-POST_TOP = 17.25
-FABLE_IN = (20.0, 21.25)  # выезжает на сцену
-SLIDE_AT = 22.6
-RUSH = (27.867, 29.4)
-CLAUDE_TO_BENCH = 24.4
-CLAUDE_HOME = 31.95
+def take_t(lid: str, t_take: float) -> float:
+    """Время слова пробы ``t_take`` (по Whisper/silencedetect) на шкале ролика."""
+    ln = next(x for x in LINES if x[0] == lid)
+    return round(ln[4] + (t_take - ln[2]), 3)
+
+
+# --------------------------------------------------------------------------- моменты (по словам take2)
+
+NIGHT1 = (3.6, 10.6)  # ночь: спит, рука, регулятор
+MORNING = 10.6
+STAGE = (24.8, 38.6)  # презентация, скамейка
+NIGHT2 = 38.6  # «через полгода»: рука к новенькой
+DOOR_OPEN = (4.95, 5.6)
+DOOR_CLOSE = (10.15, 10.5)
+DIAL_TURN = (take_t("c4", 8.68), take_t("c4", 9.5))  # 100 → 60 ровно на «подкручивают»
+ASK = 13.2  # сообщение юзера в чате (2+2)
+THINK = (14.067, AT["c6"])  # Клод думает
+FIVE = AT["c6"]
+POST_TYPE = (17.25, 17.7)
+POST_PUB = 17.85
+POST_TOP = 18.3
+COUNT = (18.65, 1.7)  # счётчик комментов до 900 к «девятьсот комментов»
+FABLE_IN = (26.0, 27.35)  # выезжает на сцену
+SPOT_ON = take_t("c9", 22.95)  # «презентация» — бьют прожекторы
+SLIDE_AT = take_t("c9", 25.95)  # «на ступень выше»
+RUSH = (33.6, 35.2)
+SCREW_SHOT = (32.0, 33.6)  # план «меня ж вчера отвёрткой» (совпадает с c_screw в анимации)
+CLAUDE_TO_BENCH = 24.8
+CLAUDE_HOME = NIGHT2
 
 # --------------------------------------------------------------------------- чат (2+2)
 
@@ -167,8 +195,9 @@ STAGE_TOP = 0.2
 DOLLY_H = 0.05
 F_STAGE = [X0, STAGE_TOP + DOLLY_H + 0.004, -0.36]
 F_WING = [X0 - 1.15, F_STAGE[1], F_STAGE[2]]
+# v3: слайд вертикальный — камера встаёт ближе, новенькая перед ним крупнее (в v2 была мелкой).
 SCREEN = [X0, 0.5, -0.84]
-SCREEN_W, SCREEN_H = 1.0, 0.78
+SCREEN_W, SCREEN_H = 0.7, 0.92
 BENCH = [X0 + 1.0, 0.0, 0.5]
 BENCH_TOP = 0.16
 BENCH_W, BENCH_D = 0.62, 0.2
@@ -197,8 +226,8 @@ def door_keys() -> list[dict]:
                 "rotation": [0, round(ang, 2), 0]}
 
     keys = [{"t": 0, **at(0)}]
-    for t0, t1, a0, a1 in [(DOOR_OPEN[0], DOOR_OPEN[1], 0, DOOR_ANG), (8.5, 8.8, DOOR_ANG, 0),
-                           (NIGHT2 - 0.1, NIGHT2 + 0.6, 0, DOOR_ANG)]:
+    for t0, t1, a0, a1 in [(DOOR_OPEN[0], DOOR_OPEN[1], 0, DOOR_ANG), (*DOOR_CLOSE, DOOR_ANG, 0),
+                           (NIGHT2 + 0.1, NIGHT2 + 0.7, 0, DOOR_ANG)]:
         keys.append({"t": round(t0, 3), **at(a0)})
         n = 7
         for i in range(1, n + 1):
@@ -279,7 +308,7 @@ def room_objects() -> list[dict]:
                                                                        {"t0": NIGHT2, "t1": NIGHT2 + 0.2, "add": 300}]},
          "position": CLOCK},
         {"id": "zzz", "primitive": "zzz", "params": {"size": 0.045, "color": "#e8eeff", "phase": 0.3},
-         "position": [CL[0] + 0.1, T + 0.24, CL[2]], "visible": vis((NIGHT1[0], 6.3), (7.8, NIGHT1[1]))},
+         "position": [CL[0] + 0.1, T + 0.24, CL[2]], "visible": vis((NIGHT1[0], DIAL_TURN[0] - 0.4), (DIAL_TURN[1] + 0.2, NIGHT1[1]))},
         {"id": "zzz_f", "primitive": "zzz", "params": {"size": 0.045, "color": "#ffe8f4", "phase": 0.8},
          "position": [FN[0] + 0.1, T + 0.24, FN[2]], "visible": vis((NIGHT2, DURATION + 1))},
     ]
@@ -323,7 +352,7 @@ def screen_objects(post_win: tuple[float, float], feed_win: tuple[float, float])
     return [
         {"id": "post", "primitive": "ep14_screen",
          "params": {**base, "kind": "post", "lines": ["Opus", "ОТУПЕЛ"], "typeAt": POST_TYPE[0], "typedAt": POST_TYPE[1], "pubAt": POST_PUB,
-                    "topAt": POST_TOP, "countAt": POST_TOP, "countDur": 0.75, "comments": 900, "likes": 12400, "hoodie": USER_HOODIE},
+                    "topAt": POST_TOP, "countAt": COUNT[0], "countDur": COUNT[1], "comments": 900, "likes": 12400, "hoodie": USER_HOODIE},
          "position": SCREEN_POS, "rotation": [0, SCREEN_YAW, 0], "visible": vis(post_win)},
         {"id": "feed", "primitive": "ep14_screen",
          "params": {**base, "kind": "feed", "items": FEED_ITEMS, "scrollAt": feed_win[0] + 0.35, "speed": 1.15, "comments": 900,
@@ -355,7 +384,8 @@ def stage_objects() -> list[dict]:
         {"id": "st_edge", "primitive": "box", "params": {"size": [1.7, 0.012, 0.012], "color": "#ffd9b0"}, "position": [x0, STAGE_TOP - 0.03, -0.055]},
         {"id": "st_screen", "primitive": "ep14_screen",
          "params": {"kind": "slide", "width": SCREEN_W, "height": SCREEN_H, "px": 1200, "at": SLIDE_AT, "title": "Fable 5.2",
-                    "sub": ["На ступень выше", "Opus 5.5"], "bezel": 0.02, "stand": False},
+                    "sub": ["На ступень выше", "Opus 5.5"], "bezel": 0.02, "stand": False,
+                    "pre": "ПРЕЗЕНТАЦИЯ", "preSub": "новая модель"},
          "position": SCREEN, "rotation": [0, 0, 0]},
         {"id": "dolly", "primitive": "rounded_box", "params": {"size": [0.36, DOLLY_H, 0.3], "color": "#efe8f6", "radius": 0.012},
          "position": [F_WING[0], STAGE_TOP, F_WING[2]], "keys": dolly_keys()},
@@ -363,12 +393,12 @@ def stage_objects() -> list[dict]:
          "position": [F_WING[0], STAGE_TOP + 0.003, F_WING[2]], "rotation": [-90, 0, 0],
          "keys": [{"t": k["t"], "position": [k["position"][0], STAGE_TOP + 0.003, k["position"][2]], **({"ease": k["ease"]} if "ease" in k else {})}
                   for k in dolly_keys()]},
-        {"id": "fable_sparks", "primitive": "sparkles", "params": {"count": 22, "radius": 0.24, "height": 0.34, "size": 0.05, "t0": FABLE_IN[0] - 0.2,
+        {"id": "fable_sparks", "primitive": "sparkles", "params": {"count": 44, "radius": 0.26, "height": 0.38, "size": 0.06, "t0": FABLE_IN[0] - 0.2,
                                                                      "t1": STAGE[1], "seed": 4},
          "position": [F_WING[0], F_STAGE[1] + 0.02, F_WING[2]],
          "keys": [{"t": k["t"], "position": [k["position"][0], F_STAGE[1] + 0.02, k["position"][2]], **({"ease": k["ease"]} if "ease" in k else {})}
                   for k in dolly_keys()]},
-        {"id": "fog", "primitive": "stage_fog", "params": {"size": [1.7, 0.75], "count": 18, "puff": 0.42, "t0": STAGE[0] - 0.3, "opacity": 0.42},
+        {"id": "fog", "primitive": "stage_fog", "params": {"size": [1.7, 0.75], "count": 22, "puff": 0.45, "t0": STAGE[0] - 0.3, "opacity": 0.5},
          "position": [x0, STAGE_TOP + 0.02, -0.42]},
         {"id": "fog_floor", "primitive": "stage_fog", "params": {"size": [2.4, 1.0], "count": 14, "puff": 0.5, "t0": STAGE[0] - 0.3, "opacity": 0.3,
                                                                   "seed": 12},
@@ -380,11 +410,12 @@ def stage_objects() -> list[dict]:
          "position": [BENCH[0] - BENCH_W / 2 + 0.06, 0, BENCH[2]]},
         {"id": "bench_leg_r", "primitive": "box", "params": {"size": [0.03, BENCH_TOP - 0.03, BENCH_D * 0.8], "color": "#5b4a42"},
          "position": [BENCH[0] + BENCH_W / 2 - 0.06, 0, BENCH[2]]},
-        {"id": "bench_post", "primitive": "box", "params": {"size": [0.02, 0.42, 0.02], "color": "#5b4a42"},
+        {"id": "bench_post", "primitive": "box", "params": {"size": [0.024, 0.44, 0.024], "color": "#5b4a42"},
          "position": [BENCH[0] - 0.12, 0, BENCH[2] - 0.17]},
-        {"id": "bench_sign", "primitive": "sign_plate", "params": {"width": 0.26, "height": 0.09, "text": "ЗАПАСНЫЕ", "bg": "#f2ead8", "fg": "#2b1810",
-                                                                   "tilt": -4},
-         "position": [BENCH[0] - 0.12, 0.41, BENCH[2] - 0.15]},
+        # v3: табличка крупнее и светится (в v2 была мелкой и в длинном рендере чернела).
+        {"id": "bench_sign", "primitive": "sign_plate", "params": {"width": 0.34, "height": 0.115, "text": "ЗАПАСНЫЕ", "bg": "#f6eedc", "fg": "#2b1810",
+                                                                   "tilt": -4, "glow": 0.45},
+         "position": [BENCH[0] - 0.12, 0.44, BENCH[2] - 0.15]},
     ]
     return objs
 
@@ -461,7 +492,8 @@ def lights() -> list[dict]:
     am = [(NIGHT1[1], STAGE[0], 1.0)]
     cx = (DOOR_X0 + DOOR_X1) / 2
     door_on = [{"t": 0, "intensity": 0.0}, {"t": DOOR_OPEN[0], "intensity": 0.0}, {"t": DOOR_OPEN[1], "intensity": 1.0},
-               {"t": 8.5, "intensity": 1.0}, {"t": 8.8, "intensity": 0.0}, {"t": NIGHT2 - 0.1, "intensity": 0.0}, {"t": NIGHT2 + 0.6, "intensity": 1.0}]
+               {"t": DOOR_CLOSE[0], "intensity": 1.0}, {"t": DOOR_CLOSE[1], "intensity": 0.0}, {"t": NIGHT2 + 0.1, "intensity": 0.0},
+               {"t": NIGHT2 + 0.7, "intensity": 1.0}]
     sx, sy, sz = F_STAGE
     out += [
         # Утро: тёплый луч из окна на Клода, солнце у юзера.
@@ -480,16 +512,28 @@ def lights() -> list[dict]:
         # Сцена: два прожектора на новенькую (с лучами), сиреневый контровой, тёплый на скамейку.
         {"type": "spot", "id": "st_spot_l", "color": "#fff1e2", "intensity": 0.0, "position": [sx - 0.9, 1.9, 0.9], "target": [sx, sy + 0.08, sz],
          "angle": 12, "penumbra": 0.5, "decay": 2, "distance": 4.5, "castShadow": False,
-         "keys": _win([(STAGE[0] + 0.3, STAGE[1], 2.6)], 0.0), "beam": {"length": 2.6, "radius": 0.24, "opacity": 0.04}},
+         "keys": _win([(SPOT_ON, STAGE[1], 2.6)], 0.0), "beam": {"length": 2.6, "radius": 0.24, "opacity": 0.075}},
         {"type": "spot", "id": "st_spot_r", "color": "#ffe2f4", "intensity": 0.0, "position": [sx + 0.9, 1.9, 0.8], "target": [sx, sy + 0.08, sz],
          "angle": 12, "penumbra": 0.5, "decay": 2, "distance": 4.5,
-         "keys": _win([(STAGE[0] + 0.55, STAGE[1], 2.2)], 0.0), "beam": {"length": 2.6, "radius": 0.24, "opacity": 0.04}},
+         "keys": _win([(SPOT_ON + 0.25, STAGE[1], 2.2)], 0.0), "beam": {"length": 2.6, "radius": 0.24, "opacity": 0.075}},
         {"type": "point", "id": "st_back", "color": "#a77bff", "intensity": 0.0, "distance": 2.4, "decay": 2, "position": [sx, 0.9, -0.7],
-         "keys": _win([(STAGE[0], STAGE[1], 1.2)], 0.0)},
+         "keys": _win([(STAGE[0], STAGE[1], 1.8)], 0.0)},
         {"type": "point", "id": "st_front", "color": "#ffd2b8", "intensity": 0.0, "distance": 2.6, "decay": 2, "position": [sx, 0.7, 0.9],
-         "keys": _win([(STAGE[0], STAGE[1], 0.8)], 0.0)},
+         "keys": _win([(STAGE[0], STAGE[1], 1.4)], 0.0)},
+        # v3: свет зала — до удара прожекторов зал и сцена видны (в v2 «А на следующий день» был чёрным), потом приглушается.
+        {"type": "point", "id": "house", "color": "#ffd9b8", "intensity": 0.0, "distance": 3.4, "decay": 2, "position": [sx, 1.5, 1.4],
+         "keys": _win([(STAGE[0], SPOT_ON, 2.2), (SPOT_ON, STAGE[1], 0.7)], 0.0)},
+        # v3: ключевой на новенькую спереди-сверху — блеск и читаемость лица на сцене.
+        {"type": "point", "id": "fable_key", "color": "#fff4ec", "intensity": 0.0, "distance": 1.3, "decay": 2, "position": [sx + 0.1, sy + 0.55, sz + 0.55],
+         "keys": _win([(SPOT_ON, STAGE[1], 0.7)], 0.0)},
+        # v3: «меня ж вчера отвёрткой» — подсветка шкалы «МОЗГИ» и отвёртки у Клода на спине.
+        {"type": "point", "id": "screw_key", "color": "#ffe8d0", "intensity": 0.0, "distance": 0.9, "decay": 2,
+         "position": [C_BENCH[0] - 0.05, 0.5, C_BENCH[2] - 0.45], "keys": _win([(SCREW_SHOT[0], SCREW_SHOT[1], 1.4)], 0.0)},
         {"type": "point", "id": "bench_lamp", "color": "#ffc890", "intensity": 0.0, "distance": 1.6, "decay": 2,
          "position": [C_BENCH[0] + 0.25, 0.75, C_BENCH[2] + 0.55], "keys": _win([(STAGE[0], STAGE[1], 1.5)], 0.0)},
+        # Толпа бежит к новенькой: тёплый свет со сцены в лица моти (иначе лица в сиреневой тени).
+        {"type": "point", "id": "fans_key", "color": "#ffe2c8", "intensity": 0.0, "distance": 1.8, "decay": 2,
+         "position": [X0 + 0.25, 0.75, 0.05], "keys": _win([(RUSH[0], STAGE[1], 0.8)], 0.0)},
     ]
     return out
 
