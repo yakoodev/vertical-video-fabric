@@ -953,12 +953,14 @@ def get_video_provider(name: str) -> Any:
     return catalog(name).video_adapter()
 
 
-def get_tts(name: str, model: str | None = None, voice: str | None = None, style: str | None = None) -> Any:
+def get_tts(name: str, model: str | None = None, voice: str | None = None, style: str | None = None,
+            language: str | None = None) -> Any:
     """Озвучка реплики — машинерия ``app/dubbing.py`` (GeminiTTS бесплатно / PolzaTTS платно /
-    DryRunTTS). Тесты подменяют."""
+    DryRunTTS). ``language`` — язык речи Polza (auto | ru | en, app/tts_language.py). Тесты подменяют."""
     from app.dubbing import get_tts_provider
 
-    return get_tts_provider(name or "none", model=model or None, voice=voice or None, style=style or None)
+    return get_tts_provider(name or "none", model=model or None, voice=voice or None, style=style or None,
+                            **({"language": language} if language else {}))
 
 
 def tts_paid(name: str | None) -> bool:

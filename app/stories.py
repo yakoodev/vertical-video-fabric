@@ -40,6 +40,7 @@ from app import aivideo as V
 from app import explainer as E
 from app import projects as P
 from app.settings import settings
+from app.tts_language import voice_kw as _lang
 
 from app.stories_library import (  # noqa: F401
     STYLE_KIND, SHEET_KIND, PLATE_KIND, SCENE_KIND, T_WORLD, T_CHAR, T_LOC, T_SCENE, T_EP, ACTIVE_STATUSES, DRAFT_STATUS, ORIGINS,
@@ -729,7 +730,7 @@ class _Extension:
         if not regenerate and narration_ref(store, ep) is not None:
             return None
         voice = world_voice(store, get_world(store, int(ep["world_id"])), is_dry(ep))
-        tts = get_tts(voice["provider"], voice["model"], voice["voice"], voice.get("style"))
+        tts = get_tts(voice["provider"], voice["model"], voice["voice"], voice.get("style"), **_lang(voice))
         price = tts.price_rub_per_char() if getattr(tts, "paid", False) else 0.0
         note = {"gemini": "Gemini TTS, бесплатно", "none": "сухой прогон"}.get(voice["provider"],
                                                                               "цена TTS из app/dubbing.py")
@@ -754,7 +755,7 @@ class _Extension:
         return {"stage": STAGE, "kind": "tts", "target_type": T_EP, "target_id": int(ep["id"]),
                 "ref_kind": NARRATION_KIND, "slot": "", "label": f"озвучка «{P._text(ep['title'] or ep['premise'], 60)}»",
                 "provider": voice["provider"], "model": voice["model"], "voice": voice["voice"],
-                **({"style": voice["style"]} if voice.get("style") else {}), **dialog,
+                **({"style": voice["style"]} if voice.get("style") else {}), **dialog, **({"language": voice["language"]} if voice.get("language") else {}),
                 "text": text, "chars": len(text), "estimate_rub": round(len(text) * price, 2), "price_note": note,
                 "regenerate": bool(regenerate)}
 

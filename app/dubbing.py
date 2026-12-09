@@ -117,7 +117,7 @@ DEFAULT_BUDGET_RUB = 200.0
 PRICE_CHECKED = "2026-11-01"
 PRICE_MARKUP = 2.05
 PRICES_RUB_PER_CHAR: dict[str, float] = {
-    "elevenlabs/eleven-v4": 0.4193 / 90,  # замер
+    "elevenlabs/eleven-v4": 0.16293888 / 34,  # замер 2026-12-09: 4 792 ₽/1 млн (прайс /models — 9 584)
     "openai/tts-1": 1745.22 / 1e6 * PRICE_MARKUP,
     "openai/tts-1-hd": 3490.44 / 1e6 * PRICE_MARKUP,
     "microsoft/mai-voice-2": 2506.70 / 1e6 * PRICE_MARKUP,
@@ -197,34 +197,59 @@ class PolzaTTS:
     paid = True
 
     def __init__(self, model: str | None = None, voice: str | None = None, api_key: str | None = None,
-                 base_url: str | None = None, timeout: float = 120) -> None:
+                 base_url: str | None = None, timeout: float = 120, language: str | None = None) -> None:
+        from app import tts_language as TL
+
         self.model = (model or settings.polza_tts_model).strip()
         self.voice = (voice or settings.polza_tts_voice).strip()
         self.api_key = (api_key if api_key is not None else settings.polza_api_key).strip()
         self.base_url = (base_url or settings.polza_base_url).rstrip("/")
         self.timeout = timeout
+        # Язык речи (language_code): auto — по тексту фразы; шлём только моделям, которые его принимают.
+        try:
+            self.language = TL.normalize(language or settings.polza_tts_language)
+        except ValueError as exc:
+            raise DubError(str(exc)) from None
+        self.last_language = ""
 
     def price_rub_per_char(self) -> float:
         return PRICES_RUB_PER_CHAR.get(self.model, FALLBACK_PRICE_RUB_PER_CHAR)
+
+    def language_for(self, text: str) -> str:
+        """Что уйдёт в ``language_code`` для этой фразы ("" — параметр не шлём)."""
+        from app.tts_language import code_for
+
+        return code_for(self.model, self.language, text)
+
+    def pinned(self, text: str) -> "PolzaTTS":
+        """Копия с языком, решённым по всей реплике (разметка режет её на куски — «Live2D» отдельно не en)."""
+        code = self.language_for(text)
+        return type(self)(self.model, self.voice, self.api_key, self.base_url, self.timeout, code) if code else self
 
     def synthesize(self, text: str, out_path: Path) -> Speech:
         import httpx
 
         if not self.api_key:
             raise DubError("POLZA_API_KEY не настроен")
-        response = httpx.post(
-            f"{self.base_url}/audio/speech",
-            headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
-            json={"model": self.model, "input": text[:MAX_PHRASE_CHARS], "voice": self.voice,
-                  "response_format": "mp3"},
-            timeout=self.timeout,
-        )
+        body = {"model": self.model, "input": text[:MAX_PHRASE_CHARS], "voice": self.voice, "response_format": "mp3"}
+        code = self.language_for(text)
+        if code:
+            body["language_code"] = code
+        headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
+        response = httpx.post(f"{self.base_url}/audio/speech", headers=headers, json=body, timeout=self.timeout)
+        if code and response.status_code in (400, 422) and "language" in _error_detail(response).lower():
+            # Модель перестала принимать язык (прайс Polza меняется) — тот же запрос без него, не ломаем озвучку.
+            _log.warning("Polza TTS %s: language_code не принят, повтор без него", self.model)
+            body.pop("language_code")
+            code = ""
+            response = httpx.post(f"{self.base_url}/audio/speech", headers=headers, json=body, timeout=self.timeout)
+        self.last_language = code
         if response.status_code >= 400:
             raise RuntimeError(f"Polza TTS {response.status_code}: {_error_detail(response)}")
         ctype = response.headers.get("content-type", "")
         if ctype.startswith("audio/") or ctype.startswith("application/octet-stream"):
             out_path.write_bytes(response.content)
-            return Speech(out_path, None)
+            return Speech(out_path, None, {"language_code": code} if code else {})
         data = response.json()
         audio = data.get("audio") if isinstance(data, dict) else None
         if not audio:
@@ -236,7 +261,8 @@ class PolzaTTS:
             cost = float(cost) if cost is not None else None
         except (TypeError, ValueError):
             cost = None
-        return Speech(out_path, cost, {k: usage[k] for k in ("characters", "cost_rub", "cost") if k in usage})
+        return Speech(out_path, cost, {**{k: usage[k] for k in ("characters", "cost_rub", "cost") if k in usage},
+                                         **({"language_code": code} if code else {})})
 
 
 class GeminiTTS:
@@ -523,21 +549,24 @@ def provider_paid(name: str | None) -> bool:
 
 
 def get_tts_provider(name: str | None, model: str | None = None, voice: str | None = None,
-                     style: str | None = None) -> TTSProvider:
+                     style: str | None = None, language: str | None = None) -> TTSProvider:
+    """Провайдер TTS. ``language`` (auto | ru | en) — язык речи Polza (language_code; Gemini определяет сам)."""
     key = provider_key(name)
     if key == "none":
         return DryRunTTS()
     if key == "polza":
-        return PolzaTTS(model=model, voice=voice)
+        return PolzaTTS(model=model, voice=voice, language=language)
     if key == "gemini":
         return GeminiTTS(model=model, voice=voice, style=style)
     raise DubError(f"provider: {', '.join(PROVIDERS)}")
 
 
 def voice_catalog() -> dict:
-    """Что можно выбрать: провайдеры, модели и голоса (для UI и агентов)."""
+    """Что можно выбрать: провайдеры, модели, голоса и язык речи (для UI и агентов)."""
+    from app import tts_language as TL
+
     return {
-        "default_provider": DEFAULT_PROVIDER,
+        "default_provider": DEFAULT_PROVIDER, "language": TL.catalog(),
         "providers": [
             {"id": "gemini", "label": "Gemini TTS (бесплатно)", "paid": False,
              "model": settings.gemini_tts_model, "models": list(GEMINI_TTS_MODELS),
@@ -547,7 +576,9 @@ def voice_catalog() -> dict:
              "style": False, "configured": bool(settings.gemini_api_key)},
             {"id": "polza", "label": "Polza TTS (платно)", "paid": True, "model": settings.polza_tts_model,
              "models": list(PRICES_RUB_PER_CHAR), "voice": settings.polza_tts_voice, "voices": [],
-             "style": False, "configured": bool(settings.polza_api_key)},
+             "style": False, "configured": bool(settings.polza_api_key),
+             # Язык речи (language_code): только моделям из language.models, остальным не шлём.
+             "language": settings.polza_tts_language, "language_models": list(TL.MODEL_LANGUAGES)},
             {"id": "none", "label": "Сухой прогон (тон)", "paid": False, "model": "dry-run", "models": [],
              "voice": "tone", "voices": [], "style": False, "configured": True},
         ],
@@ -765,12 +796,13 @@ def is_dub_layer(layer: Any) -> bool:
 def dub_clip(store: Any, clip_plan_id: int, provider: str | None = None, voice: str | None = None,
              model: str | None = None, confirm: bool = False, budget_rub: float | None = None,
              stretch: bool = False, remove: bool = False, tts: TTSProvider | None = None,
-             style: str | None = None) -> dict:
+             style: str | None = None, language: str | None = None) -> dict:
     """Оценить или сделать озвучку RU клипа. Платный провайдер без ``confirm`` — ТОЛЬКО оценка
     (ничего не платим); бесплатный (``gemini``, ``none``) — синтез сразу, confirm не нужен.
 
     ``tts`` — готовый провайдер (тесты подменяют). ``remove`` — снять слои озвучки. ``style`` — НЕ передаётся
-    (Gemini читает его вслух): в отчёте ``style_ignored``."""
+    (Gemini читает его вслух): в отчёте ``style_ignored``. ``language`` — язык речи Polza (auto | ru | en,
+    app/tts_language.py); перевод всегда русский, так что auto и так шлёт ru."""
     from app import modules
     from app.timebase import ClipClock
 
@@ -790,7 +822,7 @@ def dub_clip(store: Any, clip_plan_id: int, provider: str | None = None, voice: 
         return {"ok": True, "status": "removed", "layers_removed": removed}
 
     phrases = dub_phrases(payload)
-    tts = tts or get_tts_provider(provider, model=model, voice=voice, style=style)
+    tts = tts or get_tts_provider(provider, model=model, voice=voice, style=style, language=language)
     estimate = estimate_cost(phrases, tts, budget_rub)
     if not confirm and tts.paid:
         note = (f"оценка: {estimate['chars']} символов ≈ {estimate['rub']:.2f} ₽ ({tts.model}, цена от "
@@ -836,6 +868,7 @@ def dub_clip(store: Any, clip_plan_id: int, provider: str | None = None, voice: 
     overflows = [r for r in report if r["action"] == "trim"]
     dub = {
         "provider": tts.name, "model": tts.model, "voice": tts.voice, "asset_id": int(asset["id"]),
+        **({"language": tts.last_language} if getattr(tts, "last_language", "") else {}),
         **({"style_ignored": tts.style_ignored} if getattr(tts, "style_ignored", "") else {}), "paid": bool(tts.paid),
         "layers": [l["id"] for l in layers], "chars": estimate["chars"],
         "estimate_rub": estimate["rub"], "cost_rub": spent if spent is not None else estimate["rub"],
@@ -859,7 +892,7 @@ def dub_clip(store: Any, clip_plan_id: int, provider: str | None = None, voice: 
 
 def tts_preview(store: Any, provider: str | None = None, voice: str | None = None, model: str | None = None,
                 style: str | None = None, text: str | None = None, confirm: bool = False,
-                tts: TTSProvider | None = None) -> dict:
+                tts: TTSProvider | None = None, language: str | None = None) -> dict:
     """Проба голоса: короткая фраза → mp3 в библиотеке (audio, тег «проба голоса») → ``url``,
     чтобы владелец прослушал голос до выбора. Бесплатный провайдер (``gemini``, ``none``) — сразу;
     платный — без ``confirm`` только оценка, с confirm — при DUBBING_ENABLED=1 и не дороже
@@ -872,20 +905,23 @@ def tts_preview(store: Any, provider: str | None = None, voice: str | None = Non
         raise DubError(f"текст {len(phrase)} знаков — больше {PREVIEW_MAX_CHARS}: не режу молча. Раздели на фразы "
                        "(до ~200 знаков): add_voiceover(lines) озвучит по фразам и разложит их по клипу, или "
                        "tts_preview на каждую фразу")
-    tts = tts or get_tts_provider(provider, model=model, voice=voice, style=style)
+    tts = tts or get_tts_provider(provider, model=model, voice=voice, style=style, language=language)
     ignored = " ".join(str(style or getattr(tts, "style_ignored", "") or "").split())
     style_text = str(getattr(tts, "style", "") or "")
     from app import voice_markup as VM  # разметка реплики ([пауза], +слово, [шёпотом]…) — диалект движка
 
+    from app import tts_language as TL
+
     marked, rendered = VM.render_for(tts, phrase)
     spoken = marked.plain() if marked.marked else phrase
+    lang = getattr(tts, "language_for", lambda _t: "")(spoken)
     rub = round(rendered.chars * tts.price_rub_per_char(), 2)
     cap = min(PREVIEW_BUDGET_RUB, budget_cap(None))
     info = {"provider": tts.name, "model": tts.model, "voice": tts.voice, "text": phrase, "chars": len(phrase),
             "truncated": False, "paid": bool(tts.paid), "estimate_rub": rub,
             **({"style": style_text} if style_text else {}),
             **({"style_ignored": ignored, "style_note": STYLE_IGNORED_NOTE} if ignored else {}),
-            **({"spoken": spoken} if spoken != phrase else {}),
+            **({"spoken": spoken} if spoken != phrase else {}), **({"language": lang} if lang else {}),
             **({"markup_warnings": rendered.warnings} if rendered.warnings else {})}
     if tts.paid:
         if not confirm:
@@ -896,7 +932,7 @@ def tts_preview(store: Any, provider: str | None = None, voice: str | None = Non
             raise DubError("озвучка выключена (DUBBING_ENABLED=0): платную пробу включает только владелец")
         if rub > cap:
             raise DubError(f"проба ≈ {rub:.2f} ₽ дороже потолка пробы {cap:.2f} ₽ — сократи фразу")
-    key = "|".join([tts.name, tts.model, tts.voice, style_text, rendered.signature()])
+    key = "|".join([tts.name, tts.model, tts.voice, style_text, rendered.signature()]) + TL.cache_tag(tts, spoken)
     filename = f"tts-preview-{hashlib.sha1(key.encode('utf-8')).hexdigest()[:16]}.mp3"
     row = store.db.query_one("SELECT id FROM montage_assets WHERE original_filename = ? ORDER BY id DESC LIMIT 1",
                              (filename,))

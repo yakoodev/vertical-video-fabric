@@ -7,6 +7,7 @@ from typing import Any
 
 from app import s3d_plan as SP
 from app import s3d_store as D
+from app.tts_language import voice_kw as _lang
 
 DOCS_IMG = "/api/series3d/preset-thumb"
 
@@ -139,7 +140,7 @@ def estimate(store: Any, episode_id: int, dry: bool = False) -> dict:
             ready += 1
             continue
         if PR.tts_paid(voice["provider"]):
-            tts = PR.get_tts(voice["provider"], voice["model"], voice["voice"], None)
+            tts = PR.get_tts(voice["provider"], voice["model"], voice["voice"], None, **_lang(voice))
             total += len(text) * tts.price_rub_per_char()
             paid_lines += 1
     total = round(total, 2)

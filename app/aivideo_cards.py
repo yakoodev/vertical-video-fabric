@@ -182,6 +182,7 @@ def _insert_job(store: Any, project_id: int, item: dict, status: str, approval_i
                 requested_by: str) -> int:
     params = {"resolution": item.get("resolution"), "aspect": item.get("aspect"), "voice": item.get("voice"),
               "text": item.get("text"), "style": item.get("style"), "regenerate": item.get("regenerate", False),
+              "language": item.get("language"),  # язык речи Polza (app/tts_language.py), выбран у голоса
               "seconds": item.get("seconds"),
               "start": item.get("start"), "mode": item.get("mode"), "group": item.get("group"),
               **({"dialog": item["dialog"], "hero_voice": item.get("hero_voice")} if item.get("dialog") else {}),

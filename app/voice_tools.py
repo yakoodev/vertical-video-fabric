@@ -7,6 +7,7 @@ app/voice_check.py), ``voice_takes`` (дубли реплики, app/voice_takes
 from __future__ import annotations
 
 from app.tool_core import Tool, ToolContext, ToolError, _obj
+from app.tts_language import TOOL_ARG as TTS_LANGUAGE_ARG
 from app.voice_markup import markup_help
 
 
@@ -103,7 +104,7 @@ def tools() -> list[Tool]:
                   "provider": {"type": "string", "enum": ["gemini", "polza", "none"],
                                "description": "gemini — бесплатно (по умолчанию), polza — платно (оценка/confirm), "
                                               "none — сухой прогон тоном"},
-                  "model": {"type": "string"},
+                  "model": {"type": "string"}, "language": TTS_LANGUAGE_ARG,
                   "replace": {"type": "boolean", "description": "заменить прежние слои vo_* этого клипа"},
                   "subtitles": {"type": ["boolean", "string"],
                                 "description": "auto (по умолчанию) | true — субтитры = текст озвучки | false"},

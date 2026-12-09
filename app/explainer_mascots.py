@@ -65,12 +65,21 @@ def _voice(value: Any) -> dict:
     if not isinstance(value, dict):
         return {}
     out = {}
-    for key in ("provider", "model", "voice", "style"):
+    for key in ("provider", "model", "voice", "style", "language"):
         text = P._text(value.get(key), 200)
         if text:
             out[key] = text
     if out.get("provider") and out["provider"] not in ("gemini", "polza"):
         raise ExplError("voice.provider: gemini (бесплатно) | polza (платно)")
+    if out.get("language"):  # язык речи Polza (language_code): auto — по тексту, как без выбора
+        from app import tts_language as TL
+
+        try:
+            out["language"] = TL.normalize(out["language"])
+        except ValueError as exc:
+            raise ExplError(f"voice.{exc}") from None
+        if out["language"] == "auto":
+            out.pop("language")
     return out
 
 
@@ -213,7 +222,8 @@ def mascot_voice(store: Any, mascot: dict, dry_run: bool = False) -> dict:
                "voice": voice.get("voice") or settings.gemini_tts_voice}
         return {**out, "style": voice["style"]} if voice.get("style") else out
     return {"provider": provider, "model": voice.get("model") or settings.polza_tts_model,
-            "voice": voice.get("voice") or settings.polza_tts_voice}
+            "voice": voice.get("voice") or settings.polza_tts_voice,
+            **({"language": voice["language"]} if voice.get("language") else {})}
 
 
 def describe_voice(voice: dict, cost_rub: float | None = None, estimate_rub: float | None = None) -> dict:

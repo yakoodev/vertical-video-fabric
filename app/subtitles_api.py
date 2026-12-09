@@ -58,6 +58,9 @@ class DubRequest(BaseModel):
     budget_rub: float | None = Field(default=None, ge=0, description="потолок этого запуска, ₽ (по умолчанию 200)")
     stretch: bool = Field(default=False, description="замедлять короткие фразы до ×0.8 вместо тишины")
     remove: bool = Field(default=False, description="снять слои озвучки")
+    language: Literal["auto", "ru", "en"] | None = Field(
+        default=None, description="язык речи polza (language_code; принимает elevenlabs/eleven-v4): auto — по тексту "
+                                  "(кириллица → ru), ru, en; не задан — POLZA_TTS_LANGUAGE (auto)")
 
 
 class TtsPreviewRequest(BaseModel):
@@ -70,6 +73,9 @@ class TtsPreviewRequest(BaseModel):
     text: str | None = Field(default=None, max_length=5000, description="фраза пробы до 1000 знаков (по умолчанию "
                                                                         "приветствие)")
     confirm: bool = Field(default=False, description="платный провайдер: без него — только оценка")
+    language: Literal["auto", "ru", "en"] | None = Field(
+        default=None, description="язык речи polza (language_code; принимает elevenlabs/eleven-v4): auto — по тексту "
+                                  "(кириллица → ru), ru, en; не задан — POLZA_TTS_LANGUAGE (auto)")
 
 
 class CensorRequest(BaseModel):
@@ -223,7 +229,7 @@ def build_subtitles_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRo
                 snapshot_clip(get_store(), clip_plan_id, "озвучка RU")
             return dub_clip(get_store(), clip_plan_id, provider=body.provider, voice=body.voice, model=body.model,
                             confirm=body.confirm, budget_rub=body.budget_rub, stretch=body.stretch, remove=body.remove,
-                            style=body.style)
+                            style=body.style, language=body.language)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except DubError as exc:
@@ -245,7 +251,7 @@ def build_subtitles_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRo
         body = payload or TtsPreviewRequest()
         try:
             return tts_preview(get_store(), provider=body.provider, voice=body.voice, model=body.model, style=body.style,
-                               text=body.text, confirm=body.confirm)
+                               text=body.text, confirm=body.confirm, language=body.language)
         except DubError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except (ValueError, RuntimeError) as exc:
