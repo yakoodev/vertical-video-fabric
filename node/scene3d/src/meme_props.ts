@@ -28,6 +28,7 @@ import { NIGHT_PROPS } from "./meme_props_night.ts";
 import { KITCHEN_PROPS } from "./meme_props_kitchen.ts";
 import { APACHE_PROPS } from "./meme_props_apache.ts";
 import { NOTICE_PROPS } from "./meme_props_notice.ts";
+import { EP14_PROPS } from "./meme_props_ep14.ts";
 
 const std = (color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0, ...extra });
@@ -576,4 +577,6 @@ export const MEME_PROPS: Record<string, (p: Record<string, any>) => Prop> = {
   ...APACHE_PROPS,
   // «Апач» v2: карточки «лимиты кончились» / «аккаунт заблокирован» с таймером, счётчиком 429 и печатью (meme_props_notice.ts).
   ...NOTICE_PROPS,
+  // Серия 14 «Меня тупят»: регулятор «МОЗГИ», рука с отвёрткой, экраны поста/ленты/слайда, искры, сердечки, дым, перламутр.
+  ...EP14_PROPS,
 };
