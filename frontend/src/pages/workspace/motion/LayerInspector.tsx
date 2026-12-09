@@ -21,6 +21,7 @@ import { MediaSection, PageSection, ProgressSection, ShapeSection } from "./insp
 import { PositionSection } from "./inspector/PositionSection";
 import { CounterSection, EmojiSection, TextSection } from "./inspector/TextSections";
 import { AnimationSection, ShadowSection, TimeSection } from "./inspector/TimingSections";
+import { VoiceSpliceSection, isVoiceLayer } from "./inspector/VoiceSpliceSection";
 import { WordAnchorSection, type TranscriptWord } from "./inspector/WordAnchorSection";
 
 type Props = {
@@ -122,6 +123,8 @@ export function LayerInspector({ layer, words = [], fonts, now, clipDuration, on
       {layer.type === "social" ? <SocialSection layer={layer} refWidth={refWidth} patchProps={patchProps} /> : null}
 
       {layer.type === "audio" ? <AudioSection layer={layer} patchProps={patchProps} /> : null}
+
+      {layer.type === "audio" && isVoiceLayer(layer) ? <VoiceSpliceSection key={layer.id} layer={layer} onChange={onChange} /> : null}
 
       {layer.type !== "audio" ? (
         <PositionSection layer={layer} t={t} now={now} keyed={keyed} hasCamera={hasCamera} planId={planId} onChange={onChange} onPickPoint={onPickPoint} />

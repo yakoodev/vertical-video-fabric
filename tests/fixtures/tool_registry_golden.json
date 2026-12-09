@@ -961,7 +961,7 @@
 "name": "dub_clip",
 "title": "Озвучка RU",
 "description": "51b30417a3fda354",
-"parameters": "68e44388a9b71b29",
+"parameters": "8f4e6983eb60a076",
 "mutating": true,
 "scope": "clip",
 "module": "dubbing",
@@ -1539,7 +1539,7 @@
 "name": "add_voiceover",
 "title": "Озвучиваю клип",
 "description": "0ece089b5ee7c00f",
-"parameters": "eecfc2519981c88d",
+"parameters": "f1153e2f3d1528e6",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -1598,6 +1598,34 @@
 "scope": "global",
 "module": null,
 "handler": "h_widen_voice_sample",
+"label": true,
+"cost": [
+"cpu"
+]
+},
+{
+"name": "voice_splice",
+"title": "Склеиваю голос",
+"description": "f9610b866a7976f4",
+"parameters": "93e5bec25b3e8b9d",
+"mutating": true,
+"scope": "global",
+"module": null,
+"handler": "h_voice_splice",
+"label": true,
+"cost": [
+"cpu"
+]
+},
+{
+"name": "voice_words",
+"title": "Слова в голосе",
+"description": "88b6a7ba4f5b08eb",
+"parameters": "71eea9cb5d6e5bbd",
+"mutating": false,
+"scope": "global",
+"module": null,
+"handler": "h_voice_words",
 "label": true,
 "cost": [
 "cpu"
@@ -2089,7 +2117,7 @@
 "name": "tts_preview",
 "title": "Проба голоса",
 "description": "146d1ded8ddd32e4",
-"parameters": "cb3153eb3ab79e41",
+"parameters": "655e6eb5aab1b455",
 "mutating": true,
 "scope": "global",
 "module": null,
