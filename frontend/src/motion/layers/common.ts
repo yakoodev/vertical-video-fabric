@@ -221,26 +221,47 @@ export function drawImageLike(
   env?: RenderEnv,
 ): void {
   if (env?.createCanvas && hasShadow(ctx)) {
-    const m = ctx.getTransform();
-    const scale = Math.hypot(m.a, m.b) || 1;
-    const devSize = Math.max(Math.abs(dw), Math.abs(dh)) * scale;
-    // Размытие относительно размера картинки, с шагом 1% — спрайт переиспользуется на «pop».
-    const rel = Math.round((ctx.shadowBlur / Math.max(devSize, 1)) * 100) / 100;
-    const sp = shadowSprite(env, img, sx, sy, sw, sh, ctx.shadowColor, rel);
-    // Смещение тени задано в пикселях экрана — переводим в локальные координаты слоя.
-    const det = m.a * m.d - m.b * m.c || 1;
-    const ox = (m.d * ctx.shadowOffsetX - m.c * ctx.shadowOffsetY) / det;
-    const oy = (-m.b * ctx.shadowOffsetX + m.a * ctx.shadowOffsetY) / det;
-    const kx = dw / sp.w;
-    const ky = dh / sp.h;
     ctx.save();
-    clearShadow(ctx);
-    ctx.drawImage(sp.canvas as unknown as CanvasImageSource, dx - sp.pad * kx + ox, dy - sp.pad * ky + oy, (sp.w + sp.pad * 2) * kx, (sp.h + sp.pad * 2) * ky);
+    drawShadowOnly(ctx, img, sx, sy, sw, sh, dx, dy, dw, dh, env);
     ctx.drawImage(img as unknown as CanvasImageSource, sx, sy, sw, sh, dx, dy, dw, dh);
     ctx.restore();
     return;
   }
   ctx.drawImage(img as unknown as CanvasImageSource, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
+/**
+ * Только тень картинки (спрайт силуэта по альфе) текущими shadow* контекста; после вызова тень
+ * погашена. Без фабрики холстов или без тени — ничего не рисует.
+ */
+export function drawShadowOnly(
+  ctx: Ctx2D,
+  img: ImageLike,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  env: RenderEnv,
+): void {
+  if (!env.createCanvas || !hasShadow(ctx)) return;
+  const m = ctx.getTransform();
+  const scale = Math.hypot(m.a, m.b) || 1;
+  const devSize = Math.max(Math.abs(dw), Math.abs(dh)) * scale;
+  // Размытие относительно размера картинки, с шагом 1% — спрайт переиспользуется на «pop».
+  const rel = Math.round((ctx.shadowBlur / Math.max(devSize, 1)) * 100) / 100;
+  const sp = shadowSprite(env, img, sx, sy, sw, sh, ctx.shadowColor, rel);
+  // Смещение тени задано в пикселях экрана — переводим в локальные координаты слоя.
+  const det = m.a * m.d - m.b * m.c || 1;
+  const ox = (m.d * ctx.shadowOffsetX - m.c * ctx.shadowOffsetY) / det;
+  const oy = (-m.b * ctx.shadowOffsetX + m.a * ctx.shadowOffsetY) / det;
+  const kx = dw / sp.w;
+  const ky = dh / sp.h;
+  clearShadow(ctx);
+  ctx.drawImage(sp.canvas as unknown as CanvasImageSource, dx - sp.pad * kx + ox, dy - sp.pad * ky + oy, (sp.w + sp.pad * 2) * kx, (sp.h + sp.pad * 2) * ky);
 }
 
 export function imageSize(img: ImageLike): { w: number; h: number } {
