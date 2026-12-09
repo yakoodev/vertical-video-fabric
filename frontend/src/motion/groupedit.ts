@@ -58,9 +58,18 @@ function mapPositionKeys(layer: Layer, map: (x: number, y: number) => [number, n
   const kx = layer.keys?.x;
   const ky = layer.keys?.y;
   const keys = { ...(layer.keys ?? {}) };
+  // Путь дугой (bend) при повороте и масштабе не меняется; ручки Безье — векторы, их ведёт та же матрица.
+  const [zx, zy] = map(0, 0);
+  const vec = (h: [number, number, number, number]): [number, number, number, number] => {
+    const [ax, ay] = map(h[0], h[1]);
+    const [bx2, by2] = map(h[2], h[3]);
+    return [round(ax - zx), round(ay - zy), round(bx2 - zx), round(by2 - zy)];
+  };
+  const path = (p: KeyPoint | undefined) =>
+    p ? { ...(p.bend ? { bend: p.bend } : {}), ...(p.handles ? { handles: vec(p.handles) } : {}) } : {};
   if (kx?.length || ky?.length) {
     if (!mixes) {
-      if (kx?.length) keys.x = kx.map((p) => ({ ...p, v: round(map(p.v, by)[0]) }));
+      if (kx?.length) keys.x = kx.map((p) => ({ ...p, v: round(map(p.v, by)[0]), ...path(p) }));
       if (ky?.length) keys.y = ky.map((p) => ({ ...p, v: round(map(bx, p.v)[1]) }));
     } else {
       const times = [...new Set([...(kx ?? []), ...(ky ?? [])].map((p) => p.t))].sort((a, b) => a - b);
@@ -71,7 +80,7 @@ function mapPositionKeys(layer: Layer, map: (x: number, y: number) => [number, n
         const [x, y] = map(interpolateKeys(kx, t, bx), interpolateKeys(ky, t, by));
         const ex = easeAt(kx, t) ?? easeAt(ky, t);
         const ey = easeAt(ky, t) ?? easeAt(kx, t);
-        nxk.push({ t, v: round(x), ...(ex ? { ease: ex } : {}) });
+        nxk.push({ t, v: round(x), ...(ex ? { ease: ex } : {}), ...path(kx?.find((p) => p.t === t)) });
         nyk.push({ t, v: round(y), ...(ey ? { ease: ey } : {}) });
       }
       keys.x = nxk;

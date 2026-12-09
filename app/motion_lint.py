@@ -128,11 +128,14 @@ def layer_motion(layer: dict) -> dict:
             fades = True
         else:
             other = True
-    loop = layer.get("loop") if isinstance(layer.get("loop"), dict) else {}
-    if loop.get("type") in MOVING_LOOPS and _num(loop.get("amount"), 1.0) > 0:
-        moves.append(_move(start, end, f"цикл {loop['type']} у {name}", layer=layer, source="loop"))
-    elif loop.get("type") == "blink":
-        fades = True
+    raw_loop = layer.get("loop")
+    for loop in raw_loop if isinstance(raw_loop, list) else [raw_loop]:  # loop — объект или список циклов
+        if not isinstance(loop, dict):
+            continue
+        if loop.get("type") in MOVING_LOOPS and _num(loop.get("amount"), 1.0) > 0:
+            moves.append(_move(start, end, f"цикл {loop['type']} у {name}", layer=layer, source="loop"))
+        elif loop.get("type") == "blink":
+            fades = True
     react = layer.get("react") if isinstance(layer.get("react"), dict) else {}
     if react.get("prop") in MOVING_REACT and _num(react.get("amount"), 1.0) > 0:
         moves.append(_move(start, end, f"реакция на звук ({react['prop']}) у {name}", layer=layer, source="react"))

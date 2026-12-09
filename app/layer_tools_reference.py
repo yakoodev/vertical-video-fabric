@@ -190,7 +190,9 @@ def _motion_reference_text() -> str:
 Слой: {{id?, type, name?, start, end, track 0..7 (выше = поверх), behind (за персонажем, только при хромакее),
   followCamera (едет и зумится вместе с видео по ключам камеры — фон/скрин за персонажем, рамка у объекта; по умолчанию слой стоит), x, y, scale, rotation, opacity,
   keys {{prop: [{{t (от start слоя), v, ease?}}]}} — prop: x,y,scale,rotation,opacity,progress, cropX,cropY,cropW,cropH (image/video: окно crop в долях — скролл экрана в неподвижном телефоне),
-  in {{type, duration}}, out {{type, duration}} (null или duration 0 — без анимации; у слоя до конца клипа out не играет), loop {{type, speed 0.1..5, amount 0..3}},
+  in {{type, duration, ease?}}, out {{type, duration, ease?}} (null или duration 0 — без анимации; у слоя до конца клипа out не играет;
+  ease — своя кривая хода: "spring(0.5)" — въезд/pop с пружиной), loop {{type, speed 0.1..5, amount 0..3}} или список
+  до 4 циклов разом ([{{type: float}}, {{type: wiggle, amount: 0.25}}] — парит и покачивается),
   shadow {{color, blur, x, y, opacity}}, blend normal|multiply|screen|overlay|add, props {{...}}}}
 type: {', '.join(enums['types'])}
 in/out: {', '.join(enums['anims'])} (typewriter/words/rise — только text; draw — shape line/arrow/ellipse/scribble)
@@ -221,7 +223,11 @@ react {{source voice|music|mix, prop scale|glow|opacity|y|shake, band full|bass|
   x/y группы — её точка: вокруг неё масштаб и поворот; в покое (без ключей, scale 1, rotation 0) дети стоят на своих
   местах, ключи x/y, slide*/pop/fade группы двигают всех разом; opacity и blur — для всей группы без швов. Дети видны,
   пока видна группа. Вложенность до 8. Проще: group_layers(ids, patch?) / ungroup_layers(id)
-ease: {', '.join(enums['easings'])} или bezier(x1,y1,x2,y2)
+ease: {', '.join(enums['easings'])}, bezier(x1,y1,x2,y2) или spring(отскок 0..0.9) / spring(stiffness,damping) —
+  пружина, укладывается в отрезок: отскок 0.2 — перелёт 1.4 %, 0.35 (spring) — 7 %, 0.5 — 16 %
+ПУТЬ ДУГОЙ: у точки ключа x bend −1..1 (прогиб = bend·хорда; + влево от движения, 0.5 — полукруг) или handles
+  [ox,oy,ix,iy] (Безье, ручки в долях кадра от начала и конца) — отрезок до следующей точки x идёт кривой по x и y
+  вместе (y — в моменты этих точек; y-ключи внутри отрезка не читаются): прилёт по дуге, бросок, облёт
 {pointer_line()}
 ДВИЖЕНИЕ ГРУППЫ (подробно — docs/motion/spec.md, «Как ставить движение»): ведущий слой движется первым и дальше всех,
   второстепенные меньше, декор только проявляется (fade); шаг задержек к концу короче (0, 0.12, 0.21, 0.27), не
@@ -381,12 +387,18 @@ _AT_WORD_SCHEMA = {
 
 def _layer_schema() -> dict:
     enums = motion_enums()
-    anim = {**_obj({"type": {"type": "string", "enum": enums["anims"]}, "duration": {"type": "number"}}),
+    anim = {**_obj({"type": {"type": "string", "enum": enums["anims"]}, "duration": {"type": "number"},
+                    "ease": {"type": "string", "description": "своя кривая хода: имя, bezier(...), spring(0.5)"}}),
             "description": "null, type none или duration 0 — без анимации"}
     key_point = _obj({"t": {"type": "number"}, "v": {"type": "number"},
                       "ease": {"type": "string", "enum": enums["easings"]},
-                      "at_word": {"type": "object", "description": "t по слову: {text, nth?} или {index}, offset?"}},
+                      "at_word": {"type": "object", "description": "t по слову: {text, nth?} или {index}, offset?"},
+                      "bend": {"type": "number", "description": "только у ключей x: путь дугой до следующей точки, −1..1"},
+                      "handles": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
+                                  "description": "только у ключей x: Безье [ox, oy, ix, iy], доли кадра"}},
                      ["t", "v"])
+    loop_one = _obj({"type": {"type": "string", "enum": enums["loops"]}, "speed": {"type": "number"},
+                     "amount": {"type": "number"}})
     return _obj(
         {
             "id": {"type": "string", "description": "необязательно; ^[A-Za-z0-9_-]{1,32}$"},
@@ -410,8 +422,8 @@ def _layer_schema() -> dict:
             },
             "in": anim,
             "out": anim,
-            "loop": _obj({"type": {"type": "string", "enum": enums["loops"]}, "speed": {"type": "number"},
-                          "amount": {"type": "number"}}),
+            "loop": {"description": "цикл {type, speed, amount} или список до 4 циклов разом (float + wiggle)",
+                     "anyOf": [loop_one, {"type": "array", "items": loop_one, "maxItems": 4}]},
             "shadow": {"type": "object"},
             "blend": {"type": "string", "enum": ["normal", "multiply", "screen", "overlay", "add"]},
             "props": {"type": "object", "description": "свои поля у каждого типа — см. get_motion_reference"},

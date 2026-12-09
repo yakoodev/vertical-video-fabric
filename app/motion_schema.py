@@ -573,7 +573,8 @@ PROPS["transition"] = FLOW_TRANSITION
 # у неё как у любого слоя; collapsed — свёрнута ли в списке слоёв редактора.
 PROPS["group"] = {"collapsed": Opt(Flag(False))}
 
-ANIM = {"type": Choice("none", ANIMATIONS), "duration": Num(0.3, MIN_ANIM_SEC, MAX_ANIM_SEC, 3)}
+# ease — своя кривая хода входа/выхода (сдвиг, масштаб, поворот; прозрачность — своя): имя, bezier(...), spring(...).
+ANIM = {"type": Choice("none", ANIMATIONS), "duration": Num(0.3, MIN_ANIM_SEC, MAX_ANIM_SEC, 3), "ease": Opt(Text("", 48))}
 LOOP = {"type": Choice("none", LOOPS), "speed": Num(1, 0.1, 5, 3), "amount": Num(1, 0, 3, 3)}
 # Реакция на громкость клипа: source — чья огибающая, prop — что «дышит», amount 0..3, smooth 0..1
 # (окно сглаживания до 0.5 с назад), color — цвет свечения (prop glow).

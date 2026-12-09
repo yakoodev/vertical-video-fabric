@@ -67,10 +67,12 @@ export type NamedEasing =
   | "softInOut"
   | "gentleIn"
   | "accelExit"
-  | "crashOut";
+  | "crashOut"
+  // Физическая пружина (easing.ts springCurve); свой отскок — строкой "spring(0.5)" / "spring(170,12)".
+  | "spring";
 
 /** Имя кривой или CSS cubic-bezier строкой: "bezier(x1,y1,x2,y2)", x ∈ [0,1], y — любые (перелёт). */
-export type Easing = NamedEasing | `bezier(${string})`;
+export type Easing = NamedEasing | `bezier(${string})` | `spring(${string})`;
 
 /**
  * Якорь «на слове» (app/word_anchor.py): время слоя/ключа — по слову речи клипа. index — номер в словах субтитров,
@@ -80,7 +82,12 @@ export type Easing = NamedEasing | `bezier(${string})`;
 export type WordAnchor = { index?: number; text?: string; nth?: number; edge?: "start" | "end"; offset?: number; t?: number; word?: string; lost?: boolean };
 
 /** Точка ключа: `t` — локальное время слоя (0 = `start`), ease действует до следующей точки; at_word — t по слову. */
-export type KeyPoint = { t: number; v: number; ease?: Easing; at_word?: WordAnchor };
+/**
+ * Траектория позиции (только у ключей x, действует на отрезок до следующего ключа x — вместе с y):
+ * `bend` — дуга окружности, прогиб = bend · длина хорды (−1..1; + — влево от направления движения, − — вправо);
+ * `handles` — кривая Безье [выходX, выходY, входX, входY]: ручки в долях кадра от начала и от конца отрезка.
+ */
+export type KeyPoint = { t: number; v: number; ease?: Easing; at_word?: WordAnchor; bend?: number; handles?: [number, number, number, number] };
 
 /**
  * cropX/cropY/cropW/cropH — окно `crop` картинки (image) и видео (video) в долях: скролл
@@ -127,7 +134,8 @@ export type InOutType =
   /** Только text: буквы падают по одной с «пружинкой» — для имени, ника, бренда. */
   | "letters";
 
-export type InOut = { type: InOutType; duration?: number };
+/** `ease` — своя кривая движения входа/выхода (сдвиг, масштаб, поворот; прозрачность — своя): "spring(0.5)", "outBack"… */
+export type InOut = { type: InOutType; duration?: number; ease?: Easing };
 
 /** glitch и wave — только text (у остальных: glitch → shake, wave → float). */
 export type LoopType = "none" | "pulse" | "float" | "shake" | "wiggle" | "spin" | "blink" | "glitch" | "wave" | "drift";
@@ -1066,7 +1074,8 @@ export type LayerBase = {
   keys?: LayerKeys;
   in?: InOut | null;
   out?: InOut | null;
-  loop?: Loop | null;
+  /** Постоянное движение: один цикл или список до 4, идущих разом (float + wiggle); см. layerLoops (animate.ts). */
+  loop?: Loop | Loop[] | null;
   shadow?: Shadow | null;
   blend?: BlendMode;
   /** Под вырезанной основой — «за персонажем» (у источника есть хромакей). */

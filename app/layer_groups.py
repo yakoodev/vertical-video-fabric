@@ -104,6 +104,18 @@ def ungroup_layer(layers: list[dict], group_id: str, ref: tuple[float, float] = 
         dx, dy = (x - gx) * w, (y - gy) * h
         return gx + (cos * dx - sin * dy) / w, gy + (sin * dx + cos * dy) / h
 
+    def path(p: dict | None) -> dict:
+        """Путь дугой (bend) поворот и масштаб не меняют; ручки Безье — векторы, их ведёт та же матрица."""
+        if not p:
+            return {}
+        out = {"bend": p["bend"]} if p.get("bend") else {}
+        if p.get("handles"):
+            zx, zy = move(0, 0)
+            ox, oy = move(p["handles"][0], p["handles"][1])
+            ix, iy = move(p["handles"][2], p["handles"][3])
+            out["handles"] = [round(v, 4) for v in (ox - zx, oy - zy, ix - zx, iy - zy)]
+        return out
+
     lost = []
     if any((group.get("keys") or {}).values()):
         lost.append("ключи группы")
@@ -132,7 +144,7 @@ def ungroup_layer(layers: list[dict], group_id: str, ref: tuple[float, float] = 
             if kx or ky:
                 if abs(rot) < 1e-9:
                     if kx:
-                        keys["x"] = [{**p, "v": round(move(p["v"], by)[0], 4)} for p in kx]
+                        keys["x"] = [{**p, "v": round(move(p["v"], by)[0], 4), **path(p)} for p in kx]
                     if ky:
                         keys["y"] = [{**p, "v": round(move(bx, p["v"])[1], 4)} for p in ky]
                 else:
@@ -142,7 +154,7 @@ def ungroup_layer(layers: list[dict], group_id: str, ref: tuple[float, float] = 
                     for t in times:
                         x, y = move(_interp(kx, t, bx), _interp(ky, t, by))
                         extra = {"ease": ease[t]} if t in ease else {}
-                        nx.append({"t": t, "v": round(x, 4), **extra})
+                        nx.append({"t": t, "v": round(x, 4), **extra, **path(next((p for p in kx if p["t"] == t), None))})
                         ny.append({"t": t, "v": round(y, 4), **extra})
                     keys["x"], keys["y"] = nx, ny
             if keys.get("scale"):

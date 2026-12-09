@@ -11,6 +11,8 @@ import re
 MAX_LAYERS = 200
 MAX_CAMERA_KEYS = 120
 MAX_KEYS_PER_PROP = 200
+# Циклов на слой (loop списком: float + wiggle…); один — объектом, как раньше.
+MAX_LOOPS = 4
 MAX_TRACK = 7  # дорожки графики 0..7
 MIN_LAYER_SEC = 0.1
 DEFAULT_LAYER_SEC = 3.0
@@ -27,6 +29,8 @@ SHORT_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{3}$")
 # по ним ищется файл на диске.
 # Своя кривая: bezier(x1,y1,x2,y2) — как CSS cubic-bezier.
 BEZIER_RE = re.compile(r"^bezier\(\s*([-+0-9.eE\s,]+)\)$")
+# Пружина (frontend/src/motion/easing.ts springCurve): spring(bounce) или spring(stiffness,damping).
+SPRING_RE = re.compile(r"^spring\(\s*([-+0-9.eE\s,]+)\)$")
 PACK_REF_RE = re.compile(r"^(emoji|sticker|sfx):[A-Za-z0-9_\-./]{1,160}$")
 
 LAYER_TYPES = (
@@ -63,6 +67,8 @@ EASINGS = (
     # 12 замеренных кривых (app/motion_easings.py, frontend/src/motion/measuredEasings.ts; motionmaxxing, Apache-2.0).
     "crashIn", "popOver", "bounceHard", "snapSettle", "softLand", "whip", "glide", "cruise", "softInOut",
     "gentleIn", "accelExit", "crashOut",
+    # Физическая пружина (отскок 0.35); свой — строкой spring(0.5) / spring(170,12).
+    "spring",
 )
 # Имена кривых GSAP → наши (как GSAP_EASE_ALIASES в frontend/src/motion/easing.ts): power1 — квадрат,
 # power2 — куб, power3 — 4-я степень.

@@ -1,5 +1,5 @@
 // Раздел инспектора: положение, ключевые кадры, 3D, переход между ключами.
-import { interpolateKeys, type AnimatableProp, type Easing, type Layer } from "@/motion";
+import { interpolateKeys, pathBendOf, withPathBend, type AnimatableProp, type Easing, type Layer } from "@/motion";
 import { ModuleOnly } from "@/components/RequireModule";
 import { BezierEditor } from "@/pages/workspace/motion/BezierEditor";
 import { baseValue, keyAt, setAnimated, toggleKey } from "@/pages/workspace/motion/edit";
@@ -152,6 +152,21 @@ export function PositionSection({
             ) : null}
           </div>
         </details>
+      ) : null}
+      {(layer.keys?.x?.length ?? 0) >= 2 || (layer.keys?.y?.length ?? 0) >= 2 ? (
+        <div className="li-row" title="Слой едет между ключами положения не по прямой, а дугой. Плюс — дуга влево от направления движения, минус — вправо; 0.5 — полукруг">
+          <label className="li-grow">
+            <span className="li-cap">Путь дугой: изгиб {pathBendOf(layer.keys).toFixed(2)}</span>
+            <input
+              type="range"
+              min={-1}
+              max={1}
+              step={0.05}
+              value={pathBendOf(layer.keys)}
+              onChange={(e) => onChange({ ...layer, keys: withPathBend(layer.keys ?? {}, layer.x ?? 0.5, Number(e.target.value)) })}
+            />
+          </label>
+        </div>
       ) : null}
       {commonEase ? (
         <div className="li-ease">

@@ -7,7 +7,7 @@
  * frontend/src/motion/measuredEasings.ts.
  */
 import { useRef } from "react";
-import { easingFn, MEASURED_EASING_NAMES, MEASURED_FRAMES_AT_30, MEASURED_LABELS, type Easing, type MeasuredEasing } from "@/motion";
+import { easingFn, MEASURED_EASING_NAMES, MEASURED_FRAMES_AT_30, MEASURED_LABELS, springBounceOf, type Easing, type MeasuredEasing } from "@/motion";
 
 const PRESETS: { label: string; value: Easing }[] = [
   { label: "Плавно", value: "inOutCubic" },
@@ -15,6 +15,7 @@ const PRESETS: { label: string; value: Easing }[] = [
   { label: "Вход", value: "inCubic" },
   { label: "Перелёт", value: "outBack" },
   { label: "Пружина", value: "outElastic" },
+  { label: "Пружинка", value: "spring" },
   { label: "Отскок", value: "outBounce" },
   { label: "Линейно", value: "linear" },
   { label: "Скачком", value: "step" },
@@ -48,6 +49,7 @@ export function BezierEditor({ value, onChange }: { value: Easing; onChange: (ne
     return `${i ? "L" : "M"}${sx(x).toFixed(1)},${sy(fn(x)).toFixed(1)}`;
   }).join(" ");
   const custom = Boolean(parseBezier(value));
+  const bounce = springBounceOf(value);
   const measured = (MEASURED_EASING_NAMES as string[]).includes(value) ? (value as MeasuredEasing) : null;
   const point = (e: React.PointerEvent) => {
     const r = svgRef.current!.getBoundingClientRect();
@@ -65,7 +67,7 @@ export function BezierEditor({ value, onChange }: { value: Easing; onChange: (ne
     <div className="bz">
       <div className="bz-presets">
         {PRESETS.map((p) => (
-          <button key={p.value} type="button" className={`bz-chip${value === p.value ? " on" : ""}`} onClick={() => onChange(p.value)}>
+          <button key={p.value} type="button" className={`bz-chip${value === p.value || (p.value === "spring" && bounce !== null) ? " on" : ""}`} onClick={() => onChange(p.value)}>
             {p.label}
           </button>
         ))}
@@ -122,6 +124,19 @@ export function BezierEditor({ value, onChange }: { value: Easing; onChange: (ne
         ) : null}
       </svg>
       {custom ? <div className="bz-value mono muted">{value}</div> : null}
+      {bounce !== null ? (
+        <label className="bz-spring" title="0 — доезжает без перелёта, 0.5 — заметно проскакивает и качается">
+          <span className="li-cap">Отскок пружинки {r2(bounce)}</span>
+          <input
+            type="range"
+            min={0}
+            max={0.9}
+            step={0.05}
+            value={bounce}
+            onChange={(e) => onChange(`spring(${r2(Number(e.target.value))})` as Easing)}
+          />
+        </label>
+      ) : null}
     </div>
   );
 }
