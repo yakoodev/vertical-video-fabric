@@ -697,6 +697,8 @@ def registry() -> dict[str, Tool]:
         from app.webpage_tools import tools as webpage_tools
         # Озвучка своим текстом и её проверка (add_voiceover / check_voiceover) — app/voice_tools.py.
         from app.voice_tools import tools as voice_tools
+        # Склейка голоса из кусков дублей и записей (voice_splice / voice_words) — app/voice_splice_tools.py.
+        from app.voice_splice_tools import tools as voice_splice_tools
         # Видеомемы: поиск реакции по смыслу и врезка в клип (app/video_meme_tools.py).
         from app.video_meme_tools import tools as video_meme_tools
         # Мем-эдит игры одним вызовом: рубка по долям + врезки видеомемов (app/meme_edit_tools.py).
@@ -724,7 +726,7 @@ def registry() -> dict[str, Tool]:
         from app.media_tools import tools as media_tools
 
         _REGISTRY = {tool.name: tool for tool in [*_build_registry(), *audio_tools(), *cover_tools(), *lint_tools(),
-                                                  *render_tools(), *webpage_tools(), *voice_tools(),
+                                                  *render_tools(), *webpage_tools(), *voice_tools(), *voice_splice_tools(),
                                                   *video_meme_tools(), *meme_edit_tools(), *tiktok_parts_tools(),
                                                   *game_events_tools(), *lyrics_tools(), *world_track_tools(),
                                                   *amv_tools(), *clip_qc_tools(), *reference_compare_tools(),

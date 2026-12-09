@@ -410,7 +410,8 @@ def _run_tts(store: Any, job: dict) -> dict | None:
     text = str(params.get("text") or "")
     voice = params.get("voice") or ""
     style = params.get("style") or ""
-    tts = get_tts(job["provider"], job["model"], voice, style or None)
+    language = params.get("language") or ""
+    tts = get_tts(job["provider"], job["model"], voice, style or None, **({"language": language} if language else {}))
     work = settings.tmp_dir / f"aiv-tts-{uuid4().hex}"
     work.mkdir(parents=True, exist_ok=True)
     try:
@@ -434,7 +435,8 @@ def _run_tts(store: Any, job: dict) -> dict | None:
         asset = _save_asset(store, job, Path(speech.path), "audio", "audio/mpeg", f"ИИ-видео: {job['label']}")
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    key = _line_key({"provider": job["provider"], "model": job["model"], "voice": voice, "style": style},
+    key = _line_key({"provider": job["provider"], "model": job["model"], "voice": voice, "style": style,
+                     **({"language": language} if language else {})},
                     str(params.get("key_text") or text))
     return _done(store, job, asset["id"], key, cost, source)
 

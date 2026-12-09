@@ -70,7 +70,9 @@ add_layers; ключевой экран — page_to_layers: фон и блоки
 с озвучкой — get_playbook("ad-voiceover").
 Озвучка своим текстом (холст, реклама, серия) — add_voiceover(clip_id, lines [{text}]): фразы без style (Gemini читает
 его вслух), слои role voice длиной файла, субтитры по голосу; потом check_voiceover — «озвучка в порядке». Голос
-рассказчика проекта — get_project_brief.narrator_voice. tts_preview — только проба голоса.
+рассказчика проекта — get_project_brief.narrator_voice. tts_preview — только проба голоса. Polza с латиницей в
+русской фразе — language (auto по тексту шлёт ru сам). Удачные куски разных дублей в один голос — voice_words →
+voice_splice(pieces, clip_id, to_layer).
 Каждая правка делает снимок истории: владелец откатит её Ctrl+Z в редакторе.
 Голосовой монтаж «Claude по подписке»: voice_edit_next(wait_sec) берёт команду из монтажки, правь этот clip_id обычными
 инструментами (пока команда взята, они идут одной транзакцией), voice_edit_progress — журнал и каретка, voice_edit_done.

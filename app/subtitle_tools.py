@@ -9,6 +9,7 @@ import re
 from typing import Any
 
 from app.subtitles.phantoms import is_phantom_text
+from app.tts_language import TOOL_ARG as TTS_LANGUAGE_ARG
 from app.tool_core import (
     _clock, _current_render, _num, _obj, _piece_len, _save_render, _to_clip_time, clip_timeline, Tool, ToolContext,
     ToolError,
@@ -275,7 +276,7 @@ def h_dub_clip(ctx: ToolContext, args: dict) -> dict:
         return dub_clip(
             ctx.store, ctx.plan_id, provider=args.get("provider"), voice=args.get("voice"), model=args.get("model"),
             confirm=confirm, budget_rub=args.get("budget_rub"), stretch=bool(args.get("stretch")), remove=remove,
-            style=args.get("style"),
+            style=args.get("style"), language=args.get("language"),
         )
     except (RuntimeError, ValueError) as exc:
         raise ToolError(str(exc)) from exc
@@ -287,7 +288,7 @@ def h_tts_preview(ctx: ToolContext, args: dict) -> dict:
     try:
         return tts_preview(ctx.store, provider=args.get("provider") or "gemini", voice=args.get("voice"),
                            model=args.get("model"), style=args.get("style"), text=args.get("text"),
-                           confirm=bool(args.get("confirm")))
+                           confirm=bool(args.get("confirm")), language=args.get("language"))
     except (RuntimeError, ValueError) as exc:
         raise ToolError(str(exc)) from exc
 
@@ -988,7 +989,7 @@ def tools() -> list[Tool]:
             "проверить окна). remove — снять слои озвучки. / Russian dub: gemini free, polza paid (estimate, "
             "confirm with owner).",
             _obj({"provider": {"type": "string", "enum": ["gemini", "polza", "none"]}, "voice": {"type": "string"},
-                  "model": {"type": "string"},
+                  "model": {"type": "string"}, "language": TTS_LANGUAGE_ARG,
                   "style": {"type": "string", "description": "не используется: Gemini зачитывает указание вслух"},
                   "confirm": {"type": "boolean"},
                   "budget_rub": {"type": "number", "minimum": 0}, "stretch": {"type": "boolean"},

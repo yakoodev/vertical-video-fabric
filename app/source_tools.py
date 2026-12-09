@@ -8,6 +8,7 @@ from __future__ import annotations
 from app.clip_spec import MAX_PIECES
 from app.dubbing import voice_notes_text
 from app.subtitle_tools import h_tts_preview
+from app.tts_language import TOOL_ARG as TTS_LANGUAGE_ARG
 from app.tool_core import (
     _num, _obj, _source_id, _source_or_clip_source, ImageResult, SOURCE_ARGS, Tool, ToolContext, ToolError,
 )
@@ -578,7 +579,7 @@ DISCOVERY_TOOLS = [
         "ПЛАТНО: без confirm только оценка, confirm — только по «да» владельца. Та же фраза тем же голосом — тот же "
         "файл. / Audition a TTS voice (gemini free, ≤1000 chars).",
         _obj({"provider": {"type": "string", "enum": ["gemini", "polza", "none"]}, "voice": {"type": "string"},
-              "model": {"type": "string"},
+              "model": {"type": "string"}, "language": TTS_LANGUAGE_ARG,
               "style": {"type": "string", "description": "не используется: Gemini зачитывает указание вслух"},
               "text": {"type": "string", "maxLength": 1000}, "confirm": {"type": "boolean"}}),
         h_tts_preview, scope="global", mutating=True,

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from app.settings import settings
+from app.tts_language import voice_kw as _lang
 
 STAGE = "series3d"
 TARGET = "s3d_episode"
@@ -41,7 +42,8 @@ def _full_voice(voice: dict) -> dict:
         return {"provider": "gemini", "model": voice.get("model") or settings.gemini_tts_model,
                 "voice": voice.get("voice") or settings.gemini_tts_voice, "style": voice.get("style") or ""}
     return {"provider": provider, "model": voice.get("model") or settings.polza_tts_model,
-            "voice": voice.get("voice") or settings.polza_tts_voice, "style": ""}
+            "voice": voice.get("voice") or settings.polza_tts_voice, "style": "",
+            **({"language": voice["language"]} if voice.get("language") else {})}
 
 
 def voice_for(lib: dict, cfg: dict, who: str, dry: bool = False) -> dict:
@@ -131,14 +133,15 @@ class _Extension:
                 text = line_text(ep["plan"], line)
                 if not regenerate and line_ref(store, project_id, target_id, line, voice, text) is not None:
                     continue
-                tts = get_tts(voice["provider"], voice["model"], voice["voice"], voice.get("style") or None)
+                tts = get_tts(voice["provider"], voice["model"], voice["voice"], voice.get("style") or None,
+                              **_lang(voice))
                 price = tts.price_rub_per_char() if getattr(tts, "paid", False) else 0.0
                 who = line["who"] if line["who"] != "narrator" else "рассказчик"
                 out.append({"stage": STAGE, "kind": "tts", "target_type": TARGET, "target_id": int(target_id),
                             "ref_kind": KIND, "slot": str(line["id"]), "group": f"{TARGET}:{int(target_id)}",
                             "label": f"реплика {line['id']} ({who}): «{text[:50]}»", "provider": voice["provider"],
                             "model": voice["model"], "voice": voice["voice"],
-                            **({"style": voice["style"]} if voice.get("style") else {}),
+                            **({"style": voice["style"]} if voice.get("style") else {}), **({"language": voice["language"]} if voice.get("language") else {}),
                             "text": text, "chars": len(text), "estimate_rub": round(len(text) * price, 2),
                             "price_note": describe(voice), "regenerate": bool(regenerate)})
         return out

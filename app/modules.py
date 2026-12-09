@@ -553,6 +553,8 @@ CORE_TOOLS: frozenset[str] = frozenset({
     "tts_preview",
     # озвучка своим текстом, анализатор, дубли реплики, образец голоса для клона (app/voice_tools.py); платное — confirm
     "add_voiceover", "check_voiceover", "voice_takes", "check_voice_sample", "widen_voice_sample",
+    # склейка голоса из кусков дублей и записей, слова файла голоса (app/voice_splice_tools.py); бесплатно
+    "voice_splice", "voice_words",
     # слои, камера, библиотека
     "get_motion_reference", "get_motion_rules", "get_scene_reference", "preview_scene_frame", "add_layers", "update_layer", "remove_layers", "clear_layers", "group_layers", "ungroup_layers", "set_camera",
     "camera_preset", "flow_transition", "frame_shots", "idle_drift", "add_annotation", "add_physics", "add_glitch", "list_motion_templates", "add_motion_template", "list_3d_presets",

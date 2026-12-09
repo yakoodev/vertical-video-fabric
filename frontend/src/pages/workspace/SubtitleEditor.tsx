@@ -474,7 +474,11 @@ function TranslatePanel({
   // Провайдер по умолчанию на сервере — polza (владелец ещё не выбрал); gemini — бесплатный вариант.
   const [voice, setVoice] = useState<TtsVoiceValue>({ provider: "polza" });
   const provider = voice.provider || "polza";
-  const voiceBody = { voice: voice.voice || undefined, style: provider === "gemini" ? voice.style || undefined : undefined };
+  const voiceBody = {
+    voice: voice.voice || undefined,
+    style: provider === "gemini" ? voice.style || undefined : undefined,
+    language: provider === "polza" ? voice.language || undefined : undefined,
+  };
 
   const translate = useMutation({
     mutationFn: ({ next, again }: { next: TranslationMode; again?: boolean }) =>
@@ -492,7 +496,7 @@ function TranslatePanel({
   });
 
   const dub = useMutation({
-    mutationFn: (body: { provider?: string; voice?: string; style?: string; confirm?: boolean; remove?: boolean }) =>
+    mutationFn: (body: { provider?: string; voice?: string; style?: string; language?: string; confirm?: boolean; remove?: boolean }) =>
       clipPlansApi.dub(clipPlanId, body),
     onSuccess: (data, body) => {
       if (data.status === "estimate") {

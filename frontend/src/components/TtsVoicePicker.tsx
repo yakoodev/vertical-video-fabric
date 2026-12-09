@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
-import { GEMINI_VOICES, ttsApi, type TtsProviderId } from "@/api/tts";
+import { GEMINI_VOICES, ttsApi, type TtsLanguage, type TtsProviderId } from "@/api/tts";
 import { useToast } from "@/components/Toast";
 
 export interface TtsVoiceValue {
@@ -9,6 +9,8 @@ export interface TtsVoiceValue {
   model?: string;
   voice?: string;
   style?: string;
+  /** Язык речи Polza (только eleven-v4): пусто/auto — по тексту, ru, en. */
+  language?: TtsLanguage | "";
 }
 
 /**
@@ -52,6 +54,7 @@ export function TtsVoicePicker({
         voice: value.voice || undefined,
         model: value.model || undefined,
         style: value.style || undefined,
+        language: provider === "polza" && value.language ? value.language : undefined,
         confirm,
       }),
     onSuccess: (data) => {
@@ -66,8 +69,8 @@ export function TtsVoicePicker({
   });
 
   const setProvider = (next: string) => {
-    // Голос Polza не подходит Gemini и наоборот — при смене провайдера голос сбрасываем.
-    onChange({ ...value, provider: next || undefined, voice: "", model: "" });
+    // Голос Polza не подходит Gemini и наоборот — при смене провайдера голос сбрасываем (язык — только у Polza).
+    onChange({ ...value, provider: next || undefined, voice: "", model: "", language: undefined });
   };
   return (
     <>
@@ -116,6 +119,20 @@ export function TtsVoicePicker({
             disabled={disabled}
             onChange={(e) => onChange({ ...value, voice: e.target.value })}
           />
+          <select
+            className="input"
+            value={value.language || ""}
+            disabled={disabled}
+            title={
+              "Язык речи. Без выбора русский текст читается по-русски, даже с английскими словами внутри. " +
+              `Выбор работает только у модели ${(info?.language_models ?? ["elevenlabs/eleven-v4"]).join(", ")}`
+            }
+            onChange={(e) => onChange({ ...value, language: (e.target.value || undefined) as TtsLanguage | undefined })}
+          >
+            <option value="">язык: по тексту</option>
+            <option value="ru">язык: русский</option>
+            <option value="en">язык: английский</option>
+          </select>
         </>
       ) : null}
       {provider === "gemini" ? (

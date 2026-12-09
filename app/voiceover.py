@@ -145,14 +145,14 @@ def resolve_voice(store: Any, clip_plan_id: int, provider: str, voice: str | Non
     return (settings.gemini_tts_voice if provider == "gemini" else settings.polza_tts_voice), "голос по умолчанию"
 
 
-def _tts(provider: str, voice: str, model: str | None) -> Any:
+def _tts(provider: str, voice: str, model: str | None, language: str | None = None) -> Any:
     from app.dubbing import GeminiTTS, get_tts_provider, provider_key
 
     key = provider_key(provider)
     if key == "gemini":
-        # Защита первых секунд не нужна: ниже Whisper слушает каждую фразу целиком.
+        # Защита первых секунд не нужна: ниже Whisper слушает каждую фразу целиком. Язык Gemini решает сам.
         return GeminiTTS(model=model, voice=voice, guard=False)
-    return get_tts_provider(key, model=model, voice=voice)
+    return get_tts_provider(key, model=model, voice=voice, language=language)
 
 
 def render_line(tts: Any, line: dict) -> VM.Rendered:
@@ -168,10 +168,12 @@ def _asset_for(store: Any, tts: Any, line: dict, project: int | None, attempt: i
     или дубль: повтор после плохого слуха синтезирует заново, дубль (``reuse``) берёт свой прежний файл."""
     from app.dubbing import voice_description
     from app.montage_assets import assets_dir, probe_asset
+    from app.tts_language import cache_tag
 
     text, pause = line["say"], line.get("pause_after")
+    # Язык речи Polza (language_code) — в ключе: файл без языка (старый, с акцентом) не берётся для ru.
     key = "|".join([tts.name, tts.model, tts.voice, str(project or ""), rendered.signature()]) + \
-        (f"|try{attempt}" if attempt else "")
+        cache_tag(tts, text) + (f"|try{attempt}" if attempt else "")
     filename = f"tts-vo-{hashlib.sha1(key.encode('utf-8')).hexdigest()[:16]}.mp3"
     row = store.db.query_one("SELECT id FROM montage_assets WHERE original_filename = ? ORDER BY id DESC LIMIT 1",
                              (filename,))
@@ -316,7 +318,8 @@ def add_voiceover(ctx: Any, args: dict) -> dict:
             "английская фраза — allow_latin: true")
     provider = provider_key(args.get("provider") or "gemini")
     voice, voice_from = resolve_voice(store, plan_id, provider, args.get("voice"))
-    tts = _tts(provider, voice, args.get("model"))
+    lang = args.get("language")  # язык речи Polza (app/tts_language.py); нет — по тексту
+    tts = _tts(provider, voice, args.get("model"), **({"language": lang} if lang else {}))
     from app import voice_pace as P
     from app.voice_takes import MAX_TAKES
 
@@ -419,6 +422,7 @@ def add_voiceover(ctx: Any, args: dict) -> dict:
         f"{r['text'][:50]}{'…' if len(r['text']) > 50 else ''}" for r in rows])
     out = {"ok": True, "status": "done", "clip_id": plan_id, "provider": tts.name, "model": tts.model, "voice": tts.voice,
            "voice_from": voice_from, "paid": bool(tts.paid), "lines": rows, "table": table,
+           **({"language": tts.language} if getattr(tts, "language", "") else {}),
            "speech_sec": round(max(p["speech"][1] for p in placed) - min(p["speech"][0] for p in placed), 2),
            "voice_end": round(max(p["speech"][1] for p in placed), 2), "clip_duration": round(duration, 2),
            "subtitles": subs, "check": {"clean": check.get("clean"), "verdict": check.get("verdict"),

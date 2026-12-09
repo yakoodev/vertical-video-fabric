@@ -450,6 +450,10 @@ def speak(tts: Any, rendered: Rendered, out_path: Path) -> Any:
 
     if rendered.simple():
         return tts.synthesize(rendered.parts[0].text, out_path)
+    from app.tts_language import pinned
+
+    # Язык речи (Polza language_code) — по всей реплике, не по куску: «Live2D» между паузами — всё ещё русская фраза.
+    tts = pinned(tts, " ".join(p.text for p in rendered.parts if p.kind != "silence"))
     work = out_path.parent / f"{out_path.stem}-mk-{uuid4().hex[:8]}"
     work.mkdir(parents=True, exist_ok=True)
     try:

@@ -9,6 +9,7 @@ from app import aivideo_options as AO
 from app import aivideo_takes as T
 from app import projects as P
 from app.aivideo_providers import choose_video_mode, video_capabilities
+from app.tts_language import voice_kw as _lang
 from app.aivideo_budget import ACTIVE, REF_LABELS, EXTENSIONS, _ext_of_kind
 from app.aivideo_jobs import _log, _fresh, _is_chain, _usable, _neighbors
 from app.aivideo_prompts import (
@@ -166,14 +167,15 @@ def plan_stage(store: Any, project_id: int, stage: str, script_id: int | None = 
                                 "model": "sfx", "voice": voice["voice"], "text": line["text"], "chars": 0,
                                 "estimate_rub": 0.0, "price_note": "звук пака (запись), 0 ₽"})
                     continue
-                tts = get_tts(voice["provider"], voice["model"], voice["voice"], voice.get("style"))
+                tts = get_tts(voice["provider"], voice["model"], voice["voice"], voice.get("style"),
+                              **_lang(voice))
                 price = tts.price_rub_per_char() if getattr(tts, "paid", False) else 0.0
                 free_note = "Gemini TTS, бесплатно" if voice["provider"] == "gemini" else "сухой прогон"
                 out.append({"stage": stage, "kind": "tts", "target_type": "line", "target_id": int(shot["id"]),
                             "ref_kind": "line_audio", "slot": str(i), "script_id": int(script_id),
                             "label": f"план {shot['idx']}, реплика {i + 1} ({line['who']})",
                             "provider": voice["provider"], "model": voice["model"], "voice": voice["voice"],
-                            **({"style": voice["style"]} if voice.get("style") else {}),
+                            **({"style": voice["style"]} if voice.get("style") else {}), **({"language": voice["language"]} if voice.get("language") else {}),
                             "text": line["text"], "chars": len(line["text"]),
                             "estimate_rub": round(len(line["text"]) * price, 2),
                             "price_note": free_note if not price else "цена TTS из app/dubbing.py"})

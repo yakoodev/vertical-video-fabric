@@ -192,11 +192,20 @@ def _voice(value: Any) -> dict:
     if not isinstance(value, dict):
         return {}
     out = {}
-    for key in ("provider", "model", "voice", "sfx", "style"):
+    for key in ("provider", "model", "voice", "sfx", "style", "language"):
         text = P._text(value.get(key), 300 if key == "style" else 200)
         if text:
             out[key] = text
     from app import dubbing
+    from app import tts_language as TL
+
+    if out.get("language"):  # язык речи Polza (language_code): auto — по тексту, как без выбора
+        try:
+            out["language"] = TL.normalize(out["language"])
+        except ValueError as exc:
+            raise AivError(f"voice.{exc}") from None
+        if out["language"] == "auto":
+            out.pop("language")
 
     if out.get("provider"):
         out["provider"] = dubbing.provider_key(out["provider"])

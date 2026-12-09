@@ -421,6 +421,7 @@ PROPS: dict[str, dict] = {
             "asset_id": Opt(AssetRef()), "wpm": Opt(Num(0, 0, 600, 1)), "pace_off": Opt(Num(0, 0, 600, 1)),
             "wer": Opt(Num(0, 0, 10, 3)), "heard_share": Opt(Num(0, 0, 1, 3)),
             "artefacts": Opt(ListOf(Text("", 120), 6)), "lead": Opt(Num(0, 0, 50, integer=True)),
+            "splice": Opt(Flag(False)),  # склейка из кусков дублей (app/voice_splice_tools.py)
         }), 5)),
         "take": Opt(Num(1, 1, 5, integer=True)),
     },

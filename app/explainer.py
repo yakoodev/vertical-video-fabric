@@ -48,6 +48,7 @@ from uuid import uuid4
 from app import aivideo as V
 from app import projects as P
 from app.settings import settings
+from app.tts_language import voice_kw as _lang
 
 from app.explainer_mascots import (  # noqa: F401
     POSE_KIND, SHEET_KIND, ORIGINS, MAX_TAGS, NUMBER_WORDS, _NUM_RE, ExplError, _loads, _json, _hex, _tags, _voice,
@@ -452,14 +453,14 @@ class _Extension:
             return None
         mascot = get_mascot(store, int(video["mascot_id"]))
         voice = mascot_voice(store, mascot, is_dry(video))
-        tts = get_tts(voice["provider"], voice["model"], voice["voice"], voice.get("style"))
+        tts = get_tts(voice["provider"], voice["model"], voice["voice"], voice.get("style"), **_lang(voice))
         price = tts.price_rub_per_char() if getattr(tts, "paid", False) else 0.0
         note = {"gemini": "Gemini TTS, бесплатно", "none": "сухой прогон, тон вместо речи"}.get(
             voice["provider"], "цена TTS из app/dubbing.py")
         return {"stage": STAGE, "kind": "tts", "target_type": "expl_video", "target_id": int(video["id"]),
                 "ref_kind": NARRATION_KIND, "slot": "", "label": f"озвучка «{P._text(video['topic'], 60)}»",
                 "provider": voice["provider"], "model": voice["model"], "voice": voice["voice"],
-                **({"style": voice["style"]} if voice.get("style") else {}),
+                **({"style": voice["style"]} if voice.get("style") else {}), **({"language": voice["language"]} if voice.get("language") else {}),
                 "text": text, "chars": len(text), "estimate_rub": round(len(text) * price, 2), "price_note": note,
                 "regenerate": bool(regenerate)}
 

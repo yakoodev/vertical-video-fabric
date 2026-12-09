@@ -238,8 +238,8 @@ def test_estimate_only_without_confirm_never_synthesizes(monkeypatch):
     est = out["estimate"]
     chars = len("Что тут происходит") + len("Да ладно, бро")
     assert est["chars"] == chars
-    # eleven-v4 — по замеру настоящего прогона: 0.4193 ₽ за 90 символов.
-    assert est["rub"] == pytest.approx(round(chars * 0.4193 / 90, 2))
+    # eleven-v4 — по замеру настоящего прогона: 0.16293888 ₽ за 34 символа (2026-12-09).
+    assert est["rub"] == pytest.approx(round(chars * 0.16293888 / 34, 2))
     assert est["price_rub_per_char"] > 2278.816 / 1e6  # не дешевле прайса /models
     assert est["budget_rub"] == 200 and not est["over_budget"] and est["paid"]
 

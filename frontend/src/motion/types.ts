@@ -635,6 +635,9 @@ export type AudioProps = {
   role?: AudioRole;
   /** Цепочка звуковых эффектов (app/audio_fx.py): [{fx, …}] по порядку. */
   fx?: AudioFxEffect[];
+  /** Дубли голоса (add_voiceover takes, склейка голоса) и номер выбранного с 1 — рендер их не читает. */
+  takes?: { asset_id?: string | number; splice?: boolean; wpm?: number; wer?: number }[];
+  take?: number;
 };
 
 export type AudioRole = "voice" | "music" | "sfx" | "ambience";
