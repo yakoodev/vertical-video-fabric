@@ -340,6 +340,32 @@ def is_decor_layer(layer: dict, canvas: bool = False, ref_w: float = 1080.0) -> 
     return False
 
 
+def _group_problems(layers: list[dict], only_ids: set[str] | None) -> list[str]:
+    """Группы (frontend/src/motion/groups.ts): parent на пропавшую группу — слой сам по себе; пустая группа ничего не
+    двигает; ребёнок дольше группы — виден только пока видна группа."""
+    groups = {str(l.get("id")): l for l in layers if l.get("type") == "group"}
+    out: list[str] = []
+    kids: dict[str, int] = {}
+    for layer in layers:
+        lid, parent = str(layer.get("id") or "?"), layer.get("parent")
+        if not parent:
+            continue
+        group = groups.get(str(parent))
+        kids[str(parent)] = kids.get(str(parent), 0) + 1
+        if only_ids is not None and lid not in only_ids and str(parent) not in only_ids:
+            continue
+        if group is None:
+            out.append(f"{lid}: группы {parent} нет — слой стоит сам по себе (parent убрать или group_layers)")
+        elif _num(layer.get("start"), 0) < _num(group.get("start"), 0) - 1e-6 or (
+                _num(layer.get("end"), 0) > _num(group.get("end"), 0) + 1e-6):
+            out.append(f"{lid}: выходит за время группы {parent} ({_num(group.get('start'), 0):g}–"
+                       f"{_num(group.get('end'), 0):g} с) — вне группы слой не виден")
+    for gid in groups:
+        if not kids.get(gid) and (only_ids is None or gid in only_ids):
+            out.append(f"{gid}: пустая группа — у слоёв нет parent: \"{gid}\" (group_layers или update_layer)")
+    return out
+
+
 def lint_layers(layers: list[dict], duration: float | None = None, only_ids: set[str] | None = None,
                 layout: dict | None = None, canvas: bool = False, backdrop: dict | None = None,
                 camera: list | None = None, sizes: dict | None = None, fmt: Any = None) -> list[str]:
@@ -370,6 +396,7 @@ def lint_layers(layers: list[dict], duration: float | None = None, only_ids: set
     # Ч/б до конца клипа / дольше 2.5 с — цвет не вернётся (QA 02.11, клип 892).
     warnings += motion.fx_grayscale_long([l for l in layers if only_ids is None or str(l.get("id")) in only_ids],
                                          duration)
+    warnings += _group_problems(layers, only_ids)
     visible = [l for l in layers if l.get("type") not in ("audio", "fx") and not l.get("hidden")]
     for layer in visible:
         lid = str(layer.get("id") or "?")

@@ -179,6 +179,8 @@ class Settings:
         self.series3d_vrm_dir = Path(os.getenv("SERIES3D_VRM_DIR", "") or (self.runtime_dir / "vrm"))
         self.polza_tts_model = os.getenv("POLZA_TTS_MODEL", "elevenlabs/eleven-v4").strip() or "elevenlabs/eleven-v4"
         self.polza_tts_voice = os.getenv("POLZA_TTS_VOICE", "brian").strip() or "brian"
+        # Язык речи Polza TTS (language_code, app/tts_language.py): auto — по тексту фразы (кириллица → ru), ru, en.
+        self.polza_tts_language = os.getenv("POLZA_TTS_LANGUAGE", "auto").strip().lower() or "auto"
         # Бесплатная озвучка (app/dubbing.py GeminiTTS) по тому же ключу Gemini: модель и голос
         # по умолчанию. Список голосов — app/dubbing.py GEMINI_TTS_VOICES.
         self.gemini_tts_model = os.getenv("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts").strip() or "gemini-3.8-flash-tts"

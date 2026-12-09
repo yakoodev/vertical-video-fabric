@@ -5,7 +5,9 @@
 * ``GET  /api/clip-plans/{id}/audio-mix?use_render=true`` — отчёт сведения по стемам;
 * ``POST /api/clip-plans/{id}/auto-mix`` ``{dry_run?, target_lufs?, music_under_voice_db?, duck_db?, sfx_mode?}``;
 * ``POST /api/clip-plans/{id}/balance-sfx`` ``{dry_run?, target_db?, cap_db?, soften?}`` — MCP ``balance_sfx``
-  (звуки-эффекты в своей полосе над подложкой, app/sfx_gain.py).
+  (звуки-эффекты в своей полосе над подложкой, app/sfx_gain.py);
+* ``POST /api/voice-splice`` — склейка голоса из кусков (MCP ``voice_splice``, app/voice_splice_tools.py);
+* ``POST /api/voice-words`` — слова файла голоса с временем (MCP ``voice_words``).
 """
 
 # Без from __future__ import annotations: FastAPI читает аннотации вида _auth: auth_dep при объявлении.
@@ -74,6 +76,28 @@ def build_audio_mix_router(auth_dep: Any, get_store: Callable[[], Any]) -> APIRo
         result, ok = run_tool(ctx, "balance_sfx", args)
         if not ok:
             raise HTTPException(status_code=400, detail=(result or {}).get("error") or "звуки не выровнялись")
+        return result
+
+    @router.post("/api/voice-splice", tags=["Subtitles"],
+                 summary="🎙 Склейка голоса: куски дублей и записей → один файл (и в слой клипа)")
+    def api_voice_splice(_auth: auth_dep, payload: dict = Body(...)) -> dict:  # type: ignore[valid-type]
+        """То же, что MCP ``voice_splice`` (app/voice_splice_tools.py): ``{pieces: [{asset_id | layer, take?, from/to |
+        text | word_from/word_to, gap_after?, gain_db?}], gap?, crossfade_ms?, fade_ms?, target_lufs?, trim_silence?,
+        label?, clip_id?, to_layer? | at?, dry_run?}``. С ``clip_id`` правка клипа — один шаг отмены."""
+        return _run_voice_tool("voice_splice", payload)
+
+    @router.post("/api/voice-words", tags=["Subtitles"],
+                 summary="🎙 Слова файла голоса с временем (для выбора кусков склейки)")
+    def api_voice_words(_auth: auth_dep, payload: dict = Body(...)) -> dict:  # type: ignore[valid-type]
+        """``{asset_id}`` или ``{clip_id, layer, take?}`` → ``words [{n, word, start, end}]`` (MCP ``voice_words``)."""
+        return _run_voice_tool("voice_words", payload)
+
+    def _run_voice_tool(name: str, payload: dict) -> dict:
+        from app.agent_tools import ToolContext, run_tool
+
+        result, ok = run_tool(ToolContext(store=get_store()), name, dict(payload or {}))
+        if not ok:
+            raise HTTPException(status_code=400, detail=(result or {}).get("error") or "не вышло")
         return result
 
     return router

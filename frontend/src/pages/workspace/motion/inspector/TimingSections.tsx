@@ -1,5 +1,5 @@
 // Разделы инспектора: время слоя, появление и исчезание, реакция на звук, тень и наложение.
-import type { InOutType, Layer, LoopType, ReactBand, ReactProp, ReactSource } from "@/motion";
+import { layerLoops, MAX_LOOPS, springBounceOf, type Easing, type InOut, type InOutType, type Layer, type Loop, type LoopType, type ReactBand, type ReactProp, type ReactSource } from "@/motion";
 import { Color, Num, r2, Section, Toggle } from "./fields";
 
 const IN_TYPES: { v: InOutType; label: string }[] = [
@@ -118,6 +118,107 @@ export function TimeSection({
   );
 }
 
+/** Входы, у которых есть движение (сдвиг, масштаб, поворот, шторка): им можно задать свою кривую хода. */
+const CURVED: InOutType[] = ["pop", "zoom", "slideUp", "slideDown", "slideLeft", "slideRight", "drop", "spin", "wipe", "draw"];
+
+const MOVE_EASES: { v: string; label: string }[] = [
+  { v: "", label: "Обычный" },
+  { v: "spring(0.35)", label: "Пружинка" },
+  { v: "spring(0.6)", label: "Пружинка сильнее" },
+  { v: "outBack", label: "Перелёт" },
+  { v: "softLand", label: "Мягкая посадка" },
+  { v: "whip", label: "Хлыст" },
+  { v: "linear", label: "Ровно" },
+];
+
+/** Кривая хода входа/выхода (`in.ease`): пружина с отскоком, перелёт… Прозрачность идёт своей кривой. */
+function MoveEase({ anim, onChange }: { anim: InOut | null | undefined; onChange: (next: InOut) => void }) {
+  if (!anim || !CURVED.includes(anim.type)) return null;
+  const cur = anim.ease ?? "";
+  const bounce = springBounceOf(cur);
+  const known = MOVE_EASES.some((o) => o.v === cur);
+  const set = (ease: string) => {
+    const next: InOut = { ...anim };
+    if (ease) next.ease = ease as Easing;
+    else delete next.ease;
+    onChange(next);
+  };
+  return (
+    <div className="li-row" title="Как слой доезжает до места: пружинка проскакивает и качается, перелёт — один раз чуть дальше. Прозрачность не пружинит">
+      <label className="li-grow">
+        <span className="li-cap">Ход</span>
+        <select className="input" value={known ? cur : bounce !== null ? "spring(0.35)" : ""} onChange={(e) => set(e.target.value)}>
+          {MOVE_EASES.map((o) => (
+            <option key={o.v} value={o.v}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {bounce !== null ? (
+        <Num label="Отскок" value={r2(bounce)} step={0.05} min={0} max={0.9} onChange={(b) => set(`spring(${r2(b)})`)} />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * «Пока виден»: циклы слоя списком (парение + покачивание разом). Один цикл хранится объектом, как раньше,
+ * два и больше — списком (layer.loop); одинаковый тип дважды не ставится.
+ */
+function LoopRows({ layer, onChange }: { layer: Exclude<Layer, { type: "audio" }>; onChange: (next: Layer) => void }) {
+  const loops = layerLoops(layer);
+  const rows: Loop[] = loops.length ? loops : [{ type: "none", speed: 1, amount: 1 }];
+  const save = (next: Loop[]) => {
+    const live = next.filter((l) => l.type !== "none");
+    onChange({ ...layer, loop: live.length > 1 ? live : live[0] ?? { type: "none", speed: 1, amount: 1 } } as Layer);
+  };
+  const patch = (i: number, part: Partial<Loop>) => save(rows.map((l, j) => (j === i ? { ...l, ...part } : l)));
+  const used = new Set(rows.map((l) => l.type));
+  const spare = LOOP_TYPES.find((o) => o.v !== "none" && !used.has(o.v) && o.v !== "glitch" && o.v !== "wave");
+  return (
+    <>
+      {rows.map((loop, i) => (
+        <div className="li-row" key={i}>
+          <label className="li-grow">
+            <span className="li-cap">{i ? "И ещё" : "Пока виден"}</span>
+            <select className="input" value={loop.type} onChange={(e) => patch(i, { type: e.target.value as LoopType })}>
+              {LOOP_TYPES.filter((o) => o.v === loop.type || !used.has(o.v) || (o.v === "none" && !i)).map((o) => (
+                <option key={o.v} value={o.v}>
+                  {o.v === "none" && i ? "Убрать" : o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {loop.type !== "none" ? (
+            <>
+              <Num label="Скорость" value={loop.speed ?? 1} step={0.1} min={0.1} max={5} onChange={(speed) => patch(i, { speed })} />
+              <Num label="Сила" value={loop.amount ?? 1} step={0.1} min={0} max={3} onChange={(amount) => patch(i, { amount })} />
+            </>
+          ) : null}
+          {i ? (
+            <button type="button" className="btn ghost sm" title="Убрать этот цикл" onClick={() => save(rows.filter((_, j) => j !== i))}>
+              ✕
+            </button>
+          ) : null}
+        </div>
+      ))}
+      {loops.length && loops.length < MAX_LOOPS && spare ? (
+        <div className="li-row">
+          <button
+            type="button"
+            className="btn ghost sm"
+            title="Ещё одно постоянное движение поверх первого: например, парение и лёгкое покачивание"
+            onClick={() => save([...rows, { type: spare.v, speed: 1, amount: spare.v === "wiggle" ? 0.3 : 1 }])}
+          >
+            + ещё движение
+          </button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function AnimationSection({ layer, onChange }: { layer: Exclude<Layer, { type: "audio" }>; onChange: (next: Layer) => void }) {
   return (
     <Section title="Анимация">
@@ -127,7 +228,7 @@ export function AnimationSection({ layer, onChange }: { layer: Exclude<Layer, { 
           <select
             className="input"
             value={layer.in?.type ?? "none"}
-            onChange={(e) => onChange({ ...layer, in: { type: e.target.value as InOutType, duration: layer.in?.duration ?? 0.35 } })}
+            onChange={(e) => onChange({ ...layer, in: { ...layer.in, type: e.target.value as InOutType, duration: layer.in?.duration ?? 0.35 } })}
           >
             {(layer.type === "fx" ? FX_IN_TYPES : IN_TYPES).map((o) => (
               <option key={o.v} value={o.v}>
@@ -142,16 +243,17 @@ export function AnimationSection({ layer, onChange }: { layer: Exclude<Layer, { 
           step={0.05}
           min={0.05}
           max={3}
-          onChange={(duration) => onChange({ ...layer, in: { type: layer.in?.type ?? "fade", duration } })}
+          onChange={(duration) => onChange({ ...layer, in: { ...layer.in, type: layer.in?.type ?? "fade", duration } })}
         />
       </div>
+      <MoveEase anim={layer.in} onChange={(anim) => onChange({ ...layer, in: anim })} />
       <div className="li-row">
         <label className="li-grow">
           <span className="li-cap">Исчезание</span>
           <select
             className="input"
             value={layer.out?.type ?? "none"}
-            onChange={(e) => onChange({ ...layer, out: { type: e.target.value as InOutType, duration: layer.out?.duration ?? 0.25 } })}
+            onChange={(e) => onChange({ ...layer, out: { ...layer.out, type: e.target.value as InOutType, duration: layer.out?.duration ?? 0.25 } })}
           >
             {(layer.type === "fx" ? FX_IN_TYPES : IN_TYPES).map((o) => (
               <option key={o.v} value={o.v}>
@@ -166,33 +268,11 @@ export function AnimationSection({ layer, onChange }: { layer: Exclude<Layer, { 
           step={0.05}
           min={0.05}
           max={3}
-          onChange={(duration) => onChange({ ...layer, out: { type: layer.out?.type ?? "fade", duration } })}
+          onChange={(duration) => onChange({ ...layer, out: { ...layer.out, type: layer.out?.type ?? "fade", duration } })}
         />
       </div>
-      {layer.type !== "fx" ? (
-      <div className="li-row">
-        <label className="li-grow">
-          <span className="li-cap">Пока виден</span>
-          <select
-            className="input"
-            value={layer.loop?.type ?? "none"}
-            onChange={(e) => onChange({ ...layer, loop: { type: e.target.value as LoopType, speed: layer.loop?.speed ?? 1, amount: layer.loop?.amount ?? 1 } })}
-          >
-            {LOOP_TYPES.map((o) => (
-              <option key={o.v} value={o.v}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {layer.loop && layer.loop.type !== "none" ? (
-          <>
-            <Num label="Скорость" value={layer.loop.speed ?? 1} step={0.1} min={0.1} max={5} onChange={(speed) => onChange({ ...layer, loop: { ...layer.loop!, speed } })} />
-            <Num label="Сила" value={layer.loop.amount ?? 1} step={0.1} min={0} max={3} onChange={(amount) => onChange({ ...layer, loop: { ...layer.loop!, amount } })} />
-          </>
-        ) : null}
-      </div>
-      ) : null}
+      <MoveEase anim={layer.out} onChange={(anim) => onChange({ ...layer, out: anim })} />
+      {layer.type !== "fx" ? <LoopRows layer={layer} onChange={onChange} /> : null}
       <div className="li-row" title="Слой дышит громкостью клипа: огибающую считает сервер, превью и рендер совпадают. У эффекта кадра «Масштаб» — его сила">
         <label className="li-grow">
           <span className="li-cap">От звука</span>

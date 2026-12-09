@@ -135,7 +135,7 @@ def _ease(name: Any, p: float) -> float:
         return 8 * p ** 4 if p < 0.5 else 1 - (-2 * p + 2) ** 4 / 2
     if name in ("inCubic", "inBack"):
         return p ** 3
-    if name in ("outCubic", "outBack", "outElastic", "outBounce"):
+    if name in ("outCubic", "outBack", "outElastic", "outBounce") or name.startswith("spring"):
         return 1 - (1 - p) ** 3
     return 4 * p ** 3 if p < 0.5 else 1 - (-2 * p + 2) ** 3 / 2
 

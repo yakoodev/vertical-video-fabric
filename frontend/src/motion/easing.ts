@@ -22,6 +22,46 @@ function outBounce(p: number): number {
   return n * (p -= 2.625 / d) * p + 0.984375;
 }
 
+/* ---------- пружина (затухающий осциллятор) ---------- */
+
+/** Порог успокоения: огибающая колебаний ≤ 0.2 % пути — отрезок ключей кончается, когда пружина встала. */
+const SPRING_REST = 0.002;
+/** Пружина по умолчанию (имя `spring`): отскок 0.35 — один заметный перелёт ~7 % и пара затухающих. */
+export const SPRING_DEFAULT_BOUNCE = 0.35;
+
+/**
+ * Пружина с отскоком `bounce` 0..0.9 (0 — без перелёта, критическое затухание; 0.5 — перелёт ~16 %):
+ * затухание ζ = 1 − bounce, физическое время растянуто так, чтобы к концу отрезка (p = 1) пружина успокоилась.
+ * Значение в p = 1 ровно 1 (деление на x(T) — остаток < порога).
+ */
+export function springCurve(bounce: number): (p: number) => number {
+  const b = Math.min(0.9, Math.max(0, Number.isFinite(bounce) ? bounce : SPRING_DEFAULT_BOUNCE));
+  const z = 1 - b;
+  let x: (tau: number) => number;
+  let T: number;
+  if (z >= 0.999) {
+    // Критическое затухание: 1 − (1 + τ)e^−τ; (1 + T)e^−T = порог — Ньютоном от 8.
+    x = (tau) => 1 - (1 + tau) * Math.exp(-tau);
+    T = 8;
+    for (let i = 0; i < 20; i++) T -= ((1 + T) * Math.exp(-T) - SPRING_REST) / (-T * Math.exp(-T));
+  } else {
+    const wd = Math.sqrt(1 - z * z);
+    x = (tau) => 1 - Math.exp(-z * tau) * (Math.cos(wd * tau) + (z / wd) * Math.sin(wd * tau));
+    T = Math.log(1 / (SPRING_REST * wd)) / z;
+  }
+  const end = x(T);
+  return (p) => (p <= 0 ? 0 : p >= 1 ? 1 : x(T * p) / end);
+}
+
+/**
+ * `spring(bounce)` или `spring(stiffness, damping)` (масса 1: ζ = damping / (2√stiffness), bounce = 1 − ζ).
+ * Кривая укладывается в длину отрезка, поэтому важен только отскок; жёсткость и затухание — привычная запись.
+ */
+export function springBounce(args: number[]): number {
+  if (args.length >= 2 && args[0] > 0) return 1 - Math.min(1, Math.max(0.1, args[1] / (2 * Math.sqrt(args[0]))));
+  return args.length ? args[0] : SPRING_DEFAULT_BOUNCE;
+}
+
 export const EASINGS: Record<NamedEasing, (p: number) => number> = {
   linear: (p) => p,
   inQuad: (p) => p * p,
@@ -50,6 +90,8 @@ export const EASINGS: Record<NamedEasing, (p: number) => number> = {
   inOutQuart: (p) => (p < 0.5 ? 8 * p ** 4 : 1 - (-2 * p + 2) ** 4 / 2),
   // Замеренные кривые (motionmaxxing, Apache-2.0): вход — softLand/snapSettle, уход — accelExit/crashOut.
   ...MEASURED_EASINGS,
+  // Физическая пружина (затухающий осциллятор); свой отскок — "spring(0.5)" или "spring(170,12)".
+  spring: springCurve(SPRING_DEFAULT_BOUNCE),
 };
 
 export const EASING_NAMES = Object.keys(EASINGS) as NamedEasing[];
@@ -76,6 +118,7 @@ export const EASING_LABELS: Partial<Record<NamedEasing, string>> = {
   outQuart: "Торможение (сильное)",
   inOutQuart: "Плавно (сильно)",
   ...(MEASURED_LABELS as Record<MeasuredEasing, string>),
+  spring: "Пружинка",
 };
 
 /* ---------- cubic-bezier ---------- */
@@ -161,12 +204,37 @@ export const GSAP_EASE_ALIASES: Record<string, NamedEasing> = {
   "back.inOut": "inOutBack",
 };
 
+const SPRING = /^spring\(\s*(-?[\d.]+)\s*(?:,\s*(-?[\d.]+)\s*)?\)$/;
+const springCache = new Map<string, ((p: number) => number) | null>();
+
+/** Разобрать "spring(bounce)" / "spring(stiffness,damping)"; не разобралось — null. */
+export function parseSpring(name: string): ((p: number) => number) | null {
+  let fn = springCache.get(name);
+  if (fn !== undefined) return fn;
+  const m = SPRING.exec(name.trim());
+  const v = m ? m.slice(1).filter((x) => x !== undefined).map(Number) : null;
+  fn = v && v.length && v.every(Number.isFinite) ? springCurve(springBounce(v)) : null;
+  if (springCache.size > 256) springCache.clear();
+  springCache.set(name, fn);
+  return fn;
+}
+
+/** Отскок пружины из записи кривой (`spring`, `spring(0.5)`, `spring(k,d)`); не пружина — null. Для редактора. */
+export function springBounceOf(name: string | undefined): number | null {
+  if (name === "spring") return SPRING_DEFAULT_BOUNCE;
+  const m = name ? SPRING.exec(name.trim()) : null;
+  if (!m) return null;
+  const v = m.slice(1).filter((x) => x !== undefined).map(Number);
+  return v.every(Number.isFinite) ? Math.min(0.9, Math.max(0, springBounce(v))) : null;
+}
+
 /** Функция кривой по имени; неизвестное имя — кривая по умолчанию. */
 export function easingFn(name: Easing | string | undefined): (p: number) => number {
   if (!name) return EASINGS[DEFAULT_EASE];
   const named = EASINGS[name as NamedEasing] ?? EASINGS[GSAP_EASE_ALIASES[name]];
   if (named) return named;
   if (name.startsWith("bezier(")) return parseBezier(name) ?? EASINGS[DEFAULT_EASE];
+  if (name.startsWith("spring(")) return parseSpring(name) ?? EASINGS[DEFAULT_EASE];
   return EASINGS[DEFAULT_EASE];
 }
 

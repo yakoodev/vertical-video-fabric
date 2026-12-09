@@ -158,3 +158,26 @@ def test_agent_tools_take_background_objects(tmp_path, monkeypatch):
     assert store.get_clip_plan(plan["id"])["render_settings"]["layout"]["bg"]["kind"] == "bokeh"
     out, ok = run_tool(ctx, "set_piece_fit", {"piece": 0, "w": 0.6, "bg": "waves"})
     assert ok and out["fit"]["bg"]["kind"] == "waves", out
+
+
+def test_halftone_background_normalized_and_mirrored():
+    import pathlib
+
+    from app.backgrounds import ANIMATED_KINDS, BACKGROUND_KINDS, HALFTONE_DEFAULTS, is_animated
+
+    assert "halftone" in BACKGROUND_KINDS and "halftone" in ANIMATED_KINDS
+    ts = (pathlib.Path(__file__).resolve().parents[1] / "frontend" / "src" / "motion" / "backgrounds.ts").read_text(
+        encoding="utf-8")
+    assert ('export const HALFTONE_DEFAULTS: Halftone = { dot: 0.8, spacing: 36, angle: 45, motion: "both" };' in ts
+            and HALFTONE_DEFAULTS == {"dot": 0.8, "spacing": 36, "angle": 45, "motion": "both"})
+    kinds_line = next(line for line in ts.splitlines() if line.startswith("export const BACKGROUND_KINDS"))
+    assert all(f'"{kind}"' in kinds_line for kind in BACKGROUND_KINDS)
+    bg = normalize_background({"kind": "halftone", "colors": ["#FFF1D6", "#e63946"],
+                               "halftone": {"dot": 3, "spacing": 5, "angle": 200, "motion": "boom"}})
+    assert bg == {"kind": "halftone", "colors": ["#fff1d6", "#e63946"], "speed": 1.0, "intensity": 0.7,
+                  "halftone": {"dot": 1.0, "spacing": 12, "angle": 90, "motion": "both"}}
+    assert normalize_background("halftone")["halftone"] == HALFTONE_DEFAULTS and is_animated(bg)
+    # Не у полутона поле не хранится; старые фоны — как были.
+    assert "halftone" not in normalize_background({"kind": "grid", "halftone": {"dot": 0.5}})
+    assert normalize_background({"kind": "aurora"}) == AURORA
+    assert fill_color(bg) == "#fff1d6"

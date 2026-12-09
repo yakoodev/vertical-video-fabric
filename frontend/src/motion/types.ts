@@ -67,10 +67,12 @@ export type NamedEasing =
   | "softInOut"
   | "gentleIn"
   | "accelExit"
-  | "crashOut";
+  | "crashOut"
+  // Физическая пружина (easing.ts springCurve); свой отскок — строкой "spring(0.5)" / "spring(170,12)".
+  | "spring";
 
 /** Имя кривой или CSS cubic-bezier строкой: "bezier(x1,y1,x2,y2)", x ∈ [0,1], y — любые (перелёт). */
-export type Easing = NamedEasing | `bezier(${string})`;
+export type Easing = NamedEasing | `bezier(${string})` | `spring(${string})`;
 
 /**
  * Якорь «на слове» (app/word_anchor.py): время слоя/ключа — по слову речи клипа. index — номер в словах субтитров,
@@ -80,7 +82,12 @@ export type Easing = NamedEasing | `bezier(${string})`;
 export type WordAnchor = { index?: number; text?: string; nth?: number; edge?: "start" | "end"; offset?: number; t?: number; word?: string; lost?: boolean };
 
 /** Точка ключа: `t` — локальное время слоя (0 = `start`), ease действует до следующей точки; at_word — t по слову. */
-export type KeyPoint = { t: number; v: number; ease?: Easing; at_word?: WordAnchor };
+/**
+ * Траектория позиции (только у ключей x, действует на отрезок до следующего ключа x — вместе с y):
+ * `bend` — дуга окружности, прогиб = bend · длина хорды (−1..1; + — влево от направления движения, − — вправо);
+ * `handles` — кривая Безье [выходX, выходY, входX, входY]: ручки в долях кадра от начала и от конца отрезка.
+ */
+export type KeyPoint = { t: number; v: number; ease?: Easing; at_word?: WordAnchor; bend?: number; handles?: [number, number, number, number] };
 
 /**
  * cropX/cropY/cropW/cropH — окно `crop` картинки (image) и видео (video) в долях: скролл
@@ -127,7 +134,8 @@ export type InOutType =
   /** Только text: буквы падают по одной с «пружинкой» — для имени, ника, бренда. */
   | "letters";
 
-export type InOut = { type: InOutType; duration?: number };
+/** `ease` — своя кривая движения входа/выхода (сдвиг, масштаб, поворот; прозрачность — своя): "spring(0.5)", "outBack"… */
+export type InOut = { type: InOutType; duration?: number; ease?: Easing };
 
 /** glitch и wave — только text (у остальных: glitch → shake, wave → float). */
 export type LoopType = "none" | "pulse" | "float" | "shake" | "wiggle" | "spin" | "blink" | "glitch" | "wave" | "drift";
@@ -627,6 +635,9 @@ export type AudioProps = {
   role?: AudioRole;
   /** Цепочка звуковых эффектов (app/audio_fx.py): [{fx, …}] по порядку. */
   fx?: AudioFxEffect[];
+  /** Дубли голоса (add_voiceover takes, склейка голоса) и номер выбранного с 1 — рендер их не читает. */
+  takes?: { asset_id?: string | number; splice?: boolean; wpm?: number; wer?: number }[];
+  take?: number;
 };
 
 export type AudioRole = "voice" | "music" | "sfx" | "ambience";
@@ -1032,6 +1043,20 @@ export type LayerPropsMap = {
   logo_reveal: LogoRevealProps;
   /** Перетекающий переход между сценами (flow.ts): сам не рисуется, ведёт группы слоёв A и B. */
   transition: TransitionProps;
+  /**
+   * Группа слоёв (groups.ts): сама не рисуется, двигает своих детей (слои с `parent` = id группы) общим
+   * трансформом — позиция, масштаб, поворот, прозрачность, ключи, вход/выход, петли.
+   */
+  group: GroupProps;
+};
+
+/**
+ * Группа: точка группы — её x/y (центр, вокруг него масштаб и поворот). В покое (scale 1, rotation 0,
+ * без ключей и анимаций) дети стоят на своих местах; ключи x/y и входы двигают группу от точки покоя.
+ */
+export type GroupProps = {
+  /** Свёрнута ли группа в списке слоёв редактора (на кадр не влияет). */
+  collapsed?: boolean;
 };
 
 export type LayerType = keyof LayerPropsMap;
@@ -1052,7 +1077,8 @@ export type LayerBase = {
   keys?: LayerKeys;
   in?: InOut | null;
   out?: InOut | null;
-  loop?: Loop | null;
+  /** Постоянное движение: один цикл или список до 4, идущих разом (float + wiggle); см. layerLoops (animate.ts). */
+  loop?: Loop | Loop[] | null;
   shadow?: Shadow | null;
   blend?: BlendMode;
   /** Под вырезанной основой — «за персонажем» (у источника есть хромакей). */
@@ -1088,6 +1114,11 @@ export type LayerBase = {
   at_word?: WordAnchor | null;
   /** Конец — на слове речи (держать до слова). */
   until_word?: WordAnchor | null;
+  /**
+   * Группа, в которой слой (id слоя `group`): слой рисуется вместе с группой, её трансформ — поверх своего.
+   * Видно, пока видна группа. Нет, или такой группы нет — слой сам по себе.
+   */
+  parent?: string | null;
 };
 
 /** За чем следует слой: лицо, объект класса COCO или точка/область кадра. */
@@ -1148,6 +1179,7 @@ export type FlowDiagramLayer = LayerOf<"flow_diagram">;
 export type UiLayer = LayerOf<"ui">;
 export type LogoRevealLayer = LayerOf<"logo_reveal">;
 export type TransitionLayerOf = LayerOf<"transition">;
+export type GroupLayer = LayerOf<"group">;
 
 export type Layer =
   | TextLayer
@@ -1180,7 +1212,8 @@ export type Layer =
   | FlowDiagramLayer
   | UiLayer
   | LogoRevealLayer
-  | TransitionLayerOf;
+  | TransitionLayerOf
+  | GroupLayer;
 
 /**
  * Как ключ камеры понимает свои x/y: `"center"` (по умолчанию) — центр окна камеры
@@ -1273,7 +1306,16 @@ export type PinnedRect = PixelRect & { sy?: number };
 export type PixelRect = { x: number; y: number; w: number; h: number };
 
 /** Стиль фона: четыре анимированных (по умолчанию) и две статичные заливки. */
-export type BackgroundKind = "aurora" | "grid" | "bokeh" | "waves" | "paper" | "blueprint" | "gradient" | "solid";
+export type BackgroundKind = "aurora" | "grid" | "bokeh" | "waves" | "paper" | "blueprint" | "halftone" | "gradient" | "solid";
+
+/**
+ * Полутон (kind "halftone"): точки на повёрнутой сетке, размер точки — «тон» кадра.
+ * dot — диаметр самой крупной точки в долях шага (0.2..1); spacing — шаг сетки, опорн. px (12..120);
+ * angle — наклон сетки, ° (−90..90); motion — drift (сетка плывёт на клетку за цикл), pulse (по тону бегут
+ * волны — точки дышат), both — оба.
+ */
+export type HalftoneMotion = "drift" | "pulse" | "both";
+export type Halftone = { dot: number; spacing: number; angle: number; motion: HalftoneMotion };
 
 /** Процедурный фон (backgrounds.ts): цвета `[]` — «в цветах клипа» (тёмный + акцент). */
 export type Background = {
@@ -1284,6 +1326,8 @@ export type Background = {
   speed: number;
   /** Яркость свечения 0..1. */
   intensity: number;
+  /** Только у halftone: точки, шаг, угол, движение (нет — умолчания HALFTONE_DEFAULTS). */
+  halftone?: Halftone;
 };
 
 export type BackgroundZone = { t0: number; t1: number; bg: Background; hole?: PixelRect | null };

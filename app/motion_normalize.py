@@ -7,8 +7,8 @@ import secrets
 from typing import Any
 
 from app.motion_limits import (
-    MAX_LAYERS, MAX_CAMERA_KEYS, MAX_KEYS_PER_PROP, MIN_LAYER_SEC, DEFAULT_LAYER_SEC, MAX_TIME_SEC, MIN_ANIM_SEC,
-    LAYER_ID_RE, BEZIER_RE, LAYER_TYPES, EASINGS, GSAP_EASE_ALIASES, ANIMATIONS, TEXT_ONLY_ANIMATIONS, ANIMATION_ALIASES,
+    MAX_LAYERS, MAX_CAMERA_KEYS, MAX_KEYS_PER_PROP, MAX_LOOPS, MIN_LAYER_SEC, DEFAULT_LAYER_SEC, MAX_TIME_SEC, MIN_ANIM_SEC,
+    LAYER_ID_RE, BEZIER_RE, SPRING_RE, LAYER_TYPES, EASINGS, GSAP_EASE_ALIASES, ANIMATIONS, TEXT_ONLY_ANIMATIONS, ANIMATION_ALIASES,
     DRAW_SHAPE_KINDS, LOOPS, TEXT_ONLY_LOOPS, LOOP_ALIASES, FX_KINDS, FX_ALIASES, REACT_SOURCES, REACT_PROPS,
     REACT_ALIASES, DEFAULT_CAPTIONS_Y, ANIMATABLE, ANIMATABLE_ONLY, EFFECT_MAX_VOLUME, TRACK_MIN_GAIN_DB,
     TRACK_MAX_GAIN_DB
@@ -60,6 +60,23 @@ def _norm_bezier(value: str, rep: _Report, where: str) -> str | None:
     return "bezier(" + ",".join(_fmt(n) for n in clean) + ")"
 
 
+def _norm_spring(value: str, rep: _Report, where: str) -> str | None:
+    """``spring(bounce)`` — отскок 0..0.9; ``spring(stiffness,damping)`` — жёсткость 1..1000, затухание 0..200."""
+    match = SPRING_RE.match(value)
+    if not match:
+        return None
+    numbers = [_finite(part) for part in match.group(1).split(",")]
+    if len(numbers) not in (1, 2) or any(n is None for n in numbers):
+        return None
+    limits = [(0.0, 0.9)] if len(numbers) == 1 else [(1.0, 1000.0), (0.0, 200.0)]
+    clean: list[float] = []
+    for number, (lo, hi) in zip(numbers, limits):
+        if number < lo or number > hi:  # type: ignore[operator]
+            rep(where, f"spring: {_fmt(number)} вне {_fmt(lo)}..{_fmt(hi)}")
+        clean.append(round(min(hi, max(lo, number)), 3))  # type: ignore[type-var]
+    return "spring(" + ",".join(_fmt(n) for n in clean) + ")"
+
+
 def _norm_ease(value: Any, rep: _Report, where: str) -> str | None:
     if value in EASINGS:
         return str(value)
@@ -67,10 +84,10 @@ def _norm_ease(value: Any, rep: _Report, where: str) -> str | None:
         # Имена GSAP (power2.inOut, sine.inOut…) — наши кривые без пометки: это та же формула.
         return GSAP_EASE_ALIASES[value.strip()]
     if isinstance(value, str):
-        bezier = _norm_bezier(value.strip(), rep, where)
+        bezier = _norm_bezier(value.strip(), rep, where) or _norm_spring(value.strip(), rep, where)
         if bezier:
             return bezier
-    rep(where, f"{value!r} — нет такого easing; есть: {', '.join(EASINGS)} или bezier(x1,y1,x2,y2)")
+    rep(where, f"{value!r} — нет такого easing; есть: {', '.join(EASINGS)}, bezier(x1,y1,x2,y2) или spring(отскок 0..0.9)")
     return None
 
 
@@ -113,11 +130,34 @@ def _norm_keys(raw: Any, rep: _Report, where: str, ltype: str = "") -> dict:
                 ease = _norm_ease(point["ease"], rep, f"{at}.ease")
                 if ease:
                     item["ease"] = ease
+            _norm_path(point, item, prop, rep, at)
             clean.append(item)
         if clean:
             # Точки по времени: интерполяция ищет отрезок, в котором t.
             out[prop] = sorted(clean, key=lambda p: p["t"])
     return out
+
+
+def _norm_path(point: dict, item: dict, prop: str, rep: _Report, at: str) -> None:
+    """Кривая траектория отрезка (frontend/src/motion/motionpath.ts): ``bend`` −1..1 — дуга, ``handles`` — Безье
+    [выходX, выходY, входX, входY] в долях кадра (±3). Только у ключей x: отрезок x ведёт обе оси."""
+    bend, handles = point.get("bend"), point.get("handles")
+    if bend is None and handles is None:
+        return
+    if prop != "x":
+        rep(at, "bend/handles (путь дугой) — только у ключей x: отрезок x ведёт x и y вместе — отброшено")
+        return
+    if bend is not None:
+        value = Num(0, -1, 1, 3).norm(bend, rep, f"{at}.bend")
+        if value:
+            item["bend"] = value
+    if handles is not None:
+        if not (isinstance(handles, list) and len(handles) == 4 and all(_finite(h) is not None for h in handles)):
+            rep(f"{at}.handles", "нужно [выходX, выходY, входX, входY] — 4 числа, доли кадра")
+            return
+        clean = [Num(0, -3, 3, 4).norm(h, rep, f"{at}.handles[{i}]") for i, h in enumerate(handles)]
+        if any(clean):
+            item["handles"] = clean
 
 
 def _alias(raw: Any, aliases: dict, options: tuple, rep: _Report, where: str) -> Any:
@@ -138,6 +178,15 @@ def _norm_anim(raw: Any, rep: _Report, where: str, layer: dict) -> dict:
         # «out: {duration: 0}» / type none — это «без анимации», а не ошибка длины.
         raw = None
     anim = Obj(ANIM).norm(raw, rep, where) if raw is not None else Obj(ANIM).fill()
+    if anim.get("ease"):
+        # Своя кривая хода: та же проверка, что у ключей (имя, GSAP, bezier, spring).
+        ease = _norm_ease(anim["ease"], rep, f"{where}.ease")
+        if ease:
+            anim["ease"] = ease
+        else:
+            anim.pop("ease")
+    else:
+        anim.pop("ease", None)
     kind = anim["type"]
     ltype = layer["type"]
     if ltype == "fx" and kind not in ("none", "fade"):
@@ -223,7 +272,7 @@ def _normalize_layer(raw: Any, index: int, taken: set[str], rep: _Report) -> dic
         normalize_layer_anchors(layer, raw)
     layer["in"] = _norm_anim(raw.get("in"), rep, f"{where}.in", layer)
     layer["out"] = _norm_anim(raw.get("out"), rep, f"{where}.out", layer)
-    layer["loop"] = _norm_loop(raw.get("loop"), rep, f"{where}.loop", ltype)
+    layer["loop"] = _norm_loops(raw.get("loop"), rep, f"{where}.loop", ltype)
     if raw.get("react") is not None:
         react = _norm_react(raw["react"], rep, f"{where}.react", ltype)
         if react is not None:
@@ -249,6 +298,34 @@ def _normalize_layer(raw: Any, index: int, taken: set[str], rep: _Report) -> dic
     _check_required(layer, rep, where)
     _clamp_effect_volume(layer, rep, where)
     return layer
+
+
+def _norm_loops(raw: Any, rep: _Report, where: str, ltype: str) -> dict | list[dict]:
+    """Цикл слоя: объект (как всегда) или список до MAX_LOOPS циклов, идущих разом (float + wiggle). В списке
+    «none» и повторы типа выбрасываются; остался один — объект, ни одного — {type: none}: старые слои не меняются."""
+    if not isinstance(raw, list):
+        return _norm_loop(raw, rep, where, ltype)
+    if len(raw) > MAX_LOOPS:
+        rep(where, f"циклов {len(raw)}, предел {MAX_LOOPS} — лишние отброшены")
+    out: list[dict] = []
+    for index, item in enumerate(raw[:MAX_LOOPS]):
+        loop = _norm_loop(item, rep, f"{where}[{index}]", ltype)
+        if loop["type"] == "none":
+            continue
+        if any(o["type"] == loop["type"] for o in out):
+            rep(f"{where}[{index}]", f"второй цикл {loop['type']} — отброшен (сила — amount первого)")
+            continue
+        out.append(loop)
+    if not out:
+        return _norm_loop(None, rep, where, ltype)
+    return out[0] if len(out) == 1 else out
+
+
+def layer_loops(layer: dict) -> list[dict]:
+    """Циклы слоя списком без «none» (loop объектом или списком)."""
+    raw = layer.get("loop")
+    items = raw if isinstance(raw, list) else [raw]
+    return [l for l in items if isinstance(l, dict) and l.get("type") not in (None, "none")]
 
 
 def _norm_loop(raw: Any, rep: _Report, where: str, ltype: str) -> dict:
@@ -322,7 +399,8 @@ def _transition_rules(layer: dict, rep: _Report, where: str) -> None:
     """Слой перехода сам не рисуется: свои анимации, тень, камера и смаз к нему не относятся; кривая — как у ключей."""
     layer["in"] = {"type": "none", "duration": layer["in"]["duration"]}
     layer["out"] = {"type": "none", "duration": layer["out"]["duration"]}
-    layer["loop"] = {**layer["loop"], "type": "none"}
+    loop = layer["loop"] if isinstance(layer["loop"], dict) else _norm_loop(None, rep, where, layer["type"])
+    layer["loop"] = {**loop, "type": "none"}
     for name in ("shadow", "react", "motionBlur", "pivot", "tracking"):
         layer.pop(name, None)
     layer["followCamera"] = False
@@ -502,7 +580,42 @@ def _normalize_layers(raw: Any, rep: _Report) -> list[tuple[int, dict]]:
         layer = _normalize_layer(item, index, taken, rep)
         if layer is not None:
             out.append((index, layer))
+    _check_parents(out, rep)
     return out
+
+
+def _check_parents(items: list[tuple[int, dict]], rep: _Report) -> None:
+    """``parent`` — id слоя-группы. Пустой, сам слой, слой этого списка не типа group или цикл — поле убирается
+    (слой остаётся сам по себе, как его и нарисует движок). Группы нет в этом списке — поле остаётся: правку
+    одного слоя (update_layer) нормализуют без соседей; пропавшую группу ловит проверка клипа (layer_lint)."""
+    types = {layer["id"]: layer["type"] for _, layer in items}
+    parents = {layer["id"]: layer.get("parent") for _, layer in items}
+    for index, layer in items:
+        if "parent" not in layer:
+            continue
+        parent = layer["parent"]
+        where = f"{_label(index, layer)}.parent"
+        problem = None
+        if not parent:
+            problem = ""
+        elif parent == layer["id"]:
+            problem = "слой не может быть группой самому себе"
+        elif parent not in types:
+            continue
+        elif types[parent] != "group":
+            problem = f"{parent!r} — слой {types[parent]}, а не group"
+        else:
+            seen, cur = {layer["id"]}, parent
+            while cur and cur not in seen:
+                seen.add(cur)
+                cur = parents.get(cur)
+            if cur:
+                problem = "группы вложены по кругу"
+        if problem is not None:
+            if problem:
+                rep(where, f"{problem} — слой вынут из группы")
+            del layer["parent"]
+            parents[layer["id"]] = None
 
 
 def _norm_shot(item: dict, key: dict, rep: _Report, where: str) -> None:

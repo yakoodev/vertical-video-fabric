@@ -8,7 +8,8 @@
  */
 import { clamp, clamp01, ease } from "./easing";
 import { hashString, interpolateKeys, noise1, rand01 } from "./keys";
-import type { Crop, InOut, InOutType, Layer, LayerKeys, LayerType, LoopType } from "./types";
+import { pathPosition } from "./motionpath";
+import type { Crop, InOut, InOutType, Layer, LayerKeys, LayerType, Loop, LoopType } from "./types";
 import { reactAt, type Levels } from "./levels";
 import { REF_H, REF_W } from "./types";
 
@@ -187,11 +188,14 @@ const STOMP_HIT = 0.38;
 /**
  * Применить вход (или выход) к состоянию. `a` — «присутствие»: 0 — слоя ещё
  * (уже) нет, 1 — анимация закончилась. Выход — тот же вход, проигранный назад.
- * `seed` и `local` — для встряски удара (детерминированный шум, как у loop shake).
+ * `seed` и `local` — для встряски удара (детерминированный шум, как у loop shake). `curve` — своя кривая движения
+ * (`in.ease`: "spring(0.5)", "outBack"…) вместо встроенной у сдвига, масштаба, поворота, wipe и draw; прозрачность
+ * и размытие идут своей — им пружинить нельзя.
  */
-function applyInOut(st: LayerState, type: InOutType, a: number, seed: number, local: number, ref: { w: number; h: number }): void {
+function applyInOut(st: LayerState, type: InOutType, a: number, seed: number, local: number, ref: { w: number; h: number }, curve?: string): void {
   if (a >= 1) return;
   const p = clamp01(a);
+  const mv = (builtin: string) => ease(curve || builtin, p);
   switch (type) {
     case "none":
       return;
@@ -200,18 +204,18 @@ function applyInOut(st: LayerState, type: InOutType, a: number, seed: number, lo
       return;
     case "pop":
       // outBack с перелётом ~10%: 0 → 1.1 → 1, как в спеке.
-      st.scale *= Math.max(0, ease("outBack", p));
+      st.scale *= Math.max(0, mv("outBack"));
       st.opacity *= clamp01(p * 4);
       return;
     case "zoom":
-      st.scale *= 0.6 + 0.4 * ease("outCubic", p);
+      st.scale *= Math.max(0, 0.6 + 0.4 * mv("outCubic"));
       st.opacity *= ease("outCubic", p);
       return;
     case "slideUp":
     case "slideDown":
     case "slideLeft":
     case "slideRight": {
-      const rest = 1 - ease("outCubic", p);
+      const rest = 1 - mv("outCubic");
       // Сдвиг на 0.15 кадра: slideUp въезжает снизу вверх, slideLeft — справа налево.
       if (type === "slideUp") st.y += 0.15 * rest;
       if (type === "slideDown") st.y -= 0.15 * rest;
@@ -223,12 +227,12 @@ function applyInOut(st: LayerState, type: InOutType, a: number, seed: number, lo
       return;
     }
     case "drop":
-      st.y -= 0.22 * (1 - ease("outBounce", p));
+      st.y -= 0.22 * (1 - mv("outBounce"));
       st.opacity *= clamp01(p * 5);
       return;
     case "spin":
-      st.rotation += -90 * (1 - ease("outBack", p));
-      st.scale *= ease("outCubic", p);
+      st.rotation += -90 * (1 - mv("outBack"));
+      st.scale *= Math.max(0, curve ? mv("outCubic") : ease("outCubic", p));
       st.opacity *= clamp01(p * 3);
       return;
     case "blur":
@@ -236,10 +240,10 @@ function applyInOut(st: LayerState, type: InOutType, a: number, seed: number, lo
       st.opacity *= ease("outQuad", p);
       return;
     case "wipe":
-      st.wipe = Math.min(st.wipe, ease("inOutCubic", p));
+      st.wipe = Math.min(st.wipe, clamp01(mv("inOutCubic")));
       return;
     case "draw":
-      st.draw = Math.min(st.draw, ease("inOutCubic", p));
+      st.draw = Math.min(st.draw, clamp01(mv("inOutCubic")));
       return;
     case "typewriter":
       st.reveal = mergeReveal(st.reveal, { mode: "chars", fraction: p });
@@ -316,17 +320,36 @@ function applyDrift(st: LayerState, seed: number, local: number, dur: number, sp
   st.scale *= 1 + amount * DRIFT.grow * ease("inOutSine", p);
 }
 
-/** Постоянное движение. Тряска — детерминированный шум от id слоя, без Math.random. */
-function applyLoop(st: LayerState, layer: Layer, local: number, ref: { w: number; h: number }): void {
-  const loop = layer.loop;
-  if (!loop || loop.type === "none") return;
+/** Циклов на слой (loop списком); как MAX_LOOPS в app/motion_limits.py. */
+export const MAX_LOOPS = 4;
+
+/** Циклы слоя списком без «none»: `loop` объектом (как всегда) или списком циклов, идущих разом. */
+export function layerLoops(layer: Pick<Layer, "loop">): Loop[] {
+  const raw = layer.loop;
+  const list = Array.isArray(raw) ? raw.slice(0, MAX_LOOPS) : raw ? [raw] : [];
+  return list.filter((l): l is Loop => !!l && typeof l === "object" && !!l.type && l.type !== "none");
+}
+
+/**
+ * Постоянное движение — все циклы слоя по очереди (сдвиги складываются, масштаб и прозрачность множатся).
+ * Тряска и дрейф — детерминированный шум от id слоя; у второго и дальше цикла зерно своё, чтобы две тряски не
+ * шли в ногу. Первый цикл — с прежним зерном: слои с одним циклом движутся как раньше.
+ */
+function applyLoops(st: LayerState, layer: Layer, local: number, ref: { w: number; h: number }): void {
+  const loops = layerLoops(layer);
+  for (let i = 0; i < loops.length; i++) applyLoop(st, layer, loops[i], i, local, ref);
+}
+
+/** Один цикл. Тряска — детерминированный шум от id слоя, без Math.random. */
+function applyLoop(st: LayerState, layer: Layer, loop: Loop, index: number, local: number, ref: { w: number; h: number }): void {
+  const base = hashString(layer.id || "layer") + index * 7919;
   const speed = clamp(loop.speed ?? 1, 0.1, 5);
   const amount = clamp(loop.amount ?? 1, 0, 3);
   const tau = Math.PI * 2;
   switch (effectiveLoop(loop.type, layer.type)) {
     case "glitch": {
       // Короткие вспышки глитча: раз в период (1.6 с / speed) на ~0.22 с в своём месте периода.
-      const seed = hashString(layer.id || "layer");
+      const seed = base;
       const period = 1.6 / speed;
       const k = Math.floor(local / period);
       const at = rand01(seed + 17, k) * (period - 0.22);
@@ -345,7 +368,7 @@ function applyLoop(st: LayerState, layer: Layer, local: number, ref: { w: number
       st.y += (14 * amount * Math.sin(tau * 0.45 * speed * local)) / ref.h;
       return;
     case "shake": {
-      const seed = hashString(layer.id || "layer");
+      const seed = base;
       const f = 14 * speed * local;
       st.x += (9 * amount * noise1(seed, f)) / ref.w;
       st.y += (9 * amount * noise1(seed + 101, f)) / ref.h;
@@ -359,7 +382,7 @@ function applyLoop(st: LayerState, layer: Layer, local: number, ref: { w: number
       st.rotation += 180 * speed * Math.max(amount, 0.05) * local;
       return;
     case "drift":
-      applyDrift(st, hashString(layer.id || "layer"), local, layerDuration(layer), speed, amount, ref);
+      applyDrift(st, base, local, layerDuration(layer), speed, amount, ref);
       return;
     case "blink": {
       // Мягкий «квадрат»: долго виден, быстро гаснет и загорается.
@@ -446,14 +469,21 @@ export function resolveLayer(
     rotY: interpolateKeys(keys.rotY, local, layer.rotY ?? 0),
   };
 
+  // Кривая траектория позиции (bend/handles у ключей x, motionpath.ts): x и y — одной точкой кривой.
+  const onPath = keys.x?.length ? pathPosition(keys, local, layer.x ?? 0.5, layer.y ?? 0.5, ref) : null;
+  if (onPath) {
+    st.x = onPath.x;
+    st.y = onPath.y;
+  }
+
   applyPivotZoom(st, layer, keys, local);
 
   const seed = hashString(layer.id || "layer");
   const dIn = animDuration(layer.in, dur, DEFAULT_IN_DURATION);
-  if (dIn > 0 && layer.in) applyInOut(st, effectiveType(layer.in.type, layer.type), local / dIn, seed, local, ref);
+  if (dIn > 0 && layer.in) applyInOut(st, effectiveType(layer.in.type, layer.type), local / dIn, seed, local, ref, layer.in.ease);
   const dOut = animDuration(layer.out, dur, DEFAULT_OUT_DURATION);
-  if (dOut > 0 && layer.out) applyInOut(st, effectiveType(layer.out.type, layer.type), (dur - local) / dOut, seed, local, ref);
-  applyLoop(st, layer, local, ref);
+  if (dOut > 0 && layer.out) applyInOut(st, effectiveType(layer.out.type, layer.type), (dur - local) / dOut, seed, local, ref, layer.out.ease);
+  applyLoops(st, layer, local, ref);
   applyReact(st, layer, t, levels, ref);
 
   st.opacity = clamp01(st.opacity);

@@ -46,8 +46,8 @@ BASE = ("list_projects", "list_clips", "get_clip", "get_transcript", "view_frame
 
 GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
     "montage": ("слои, камера, мемы-вставки, автомонтаж, переходы, бренд, обложка, привязка к долям", (
-        "auto_edit", "add_layers", "update_layer", "remove_layers", "clear_layers", "set_camera", "camera_preset",
-        "flow_transition", "frame_shots", "idle_drift", "add_annotation", "add_physics", "set_motion_blur", "add_glitch",
+        "auto_edit", "add_layers", "update_layer", "remove_layers", "clear_layers", "group_layers", "ungroup_layers",
+        "set_camera", "camera_preset", "flow_transition", "frame_shots", "idle_drift", "add_annotation", "add_physics", "set_motion_blur", "add_glitch",
         "add_insert", "remove_insert", "search_video_memes", "place_video_meme", "describe_video_meme",
         "get_motion_reference", "get_motion_rules", "add_pngtuber", "freeze_frame", "set_backdrop",
         "set_transition", "list_brands", "apply_brand", "compose_cover", "generate_covers", "list_covers",
@@ -70,9 +70,10 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "auto_crop_layer", "detect_avatar",
         "set_piece_fit", "set_layout", "set_chroma_key", "set_format", "set_aspect", "plan_tiktok_parts", "slowmo",
         "cutout")),
-    "voice": ("голос: озвучить клип или холст текстом (add_voiceover), проверить озвучку, пробы голосов, банк голосов", (
+    "voice": ("голос: озвучить клип или холст текстом (add_voiceover), проверить озвучку, пробы голосов, банк голосов, "
+              "склейка голоса из кусков дублей", (
         "add_voiceover", "check_voiceover", "voice_takes", "tts_preview", "check_voice_sample", "widen_voice_sample",
-        "list_voices")),
+        "list_voices", "voice_splice", "voice_words")),
     "screens": ("плашка с именем, концовка, промо приложения, холст", (
         "set_nameplate", "set_end_screen", "build_app_promo", "create_canvas_clip")),
     "assets": ("библиотека: картинки и видео по ссылке, поиск мемов, шрифты, паки, генерация, бумажные ассеты коллажа, "
@@ -148,7 +149,7 @@ _PRELOAD = {
                 "гранат", "траектор", "след броска"),
     "subtitles": ("субтитр", "сабы", "подпис", "перевод", "переведи", "ключев", "эмфаз", "текст песни", "мувик",
                   "align_lyrics", "lyric_layers"),
-    "voice": ("озвуч", "голос", "диктор", "закадр", "tts", "начитк", "реклам"),
+    "voice": ("озвуч", "голос", "диктор", "закадр", "tts", "начитк", "реклам", "склей", "дубл"),
     "audio": ("звук", " мат", "мата", "запикай", "заглуш", "громк", "музык", "тише", "громче"),
     "cuts": ("вырез", "обреж", "обрез", "подрежь", "кадрир", "фокус", "формат", "16:9", "9:16", "раскладк",
              "слоу", "замедл", "ускор", "реверс", "задом", "цвет", "баланс", "экспоз", "светлее", "темнее",

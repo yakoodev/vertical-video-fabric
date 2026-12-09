@@ -171,8 +171,14 @@ def _voice(value: Any) -> dict:
     provider = str(value.get("provider") or "gemini").strip().lower()
     if provider not in ("gemini", "polza", "none"):
         raise S3dError("voice.provider: gemini (бесплатно), polza (платно, по карточке) или none (тон вместо речи)")
+    from app import tts_language as TL
+
+    try:  # язык речи Polza (language_code): auto — по тексту, как без выбора
+        language = TL.normalize(value.get("language"))
+    except ValueError as exc:
+        raise S3dError(f"voice.{exc}") from None
     return {"provider": provider, "voice": _text(value.get("voice"), 60), "model": _text(value.get("model"), 80),
-            "style": _text(value.get("style"), 300)}
+            "style": _text(value.get("style"), 300), **({"language": language} if language != "auto" else {})}
 
 
 def normalize_character(data: dict) -> dict:

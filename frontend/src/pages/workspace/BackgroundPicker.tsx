@@ -7,13 +7,22 @@ import { useEffect, useRef } from "react";
 import {
   BACKGROUND_INFO,
   BACKGROUND_KINDS,
+  HALFTONE_DEFAULTS,
   backgroundPalette,
   isAnimatedBackground,
   normalizeBackground,
   paintBackground,
   type Background,
   type BackgroundKind,
+  type Halftone,
+  type HalftoneMotion,
 } from "@/motion";
+
+const HALFTONE_MOTION_UI: { v: HalftoneMotion; label: string }[] = [
+  { v: "both", label: "Плывёт и дышит" },
+  { v: "drift", label: "Плывёт" },
+  { v: "pulse", label: "Дышит волнами" },
+];
 
 type Props = {
   value: Background;
@@ -150,6 +159,41 @@ export function BackgroundPicker({ value, onChange, accent, autoLabel = "в цв
           </label>
         </div>
       ) : null}
+      {value.kind === "halftone" ? <HalftoneRows value={value.halftone ?? HALFTONE_DEFAULTS} onChange={(halftone) => set({ halftone })} /> : null}
     </div>
+  );
+}
+
+/** Полутон: размер точек, шаг сетки, наклон и как движется. */
+function HalftoneRows({ value, onChange }: { value: Halftone; onChange: (next: Halftone) => void }) {
+  return (
+    <>
+      <div className="lay-row">
+        <label className="field range lay-grow" title="Самая крупная точка — доля шага сетки">
+          <span>Точки · {Math.round(value.dot * 100)}%</span>
+          <input type="range" min={20} max={100} step={5} value={Math.round(value.dot * 100)} onChange={(e) => onChange({ ...value, dot: Number(e.target.value) / 100 })} />
+        </label>
+        <label className="field range lay-grow" title="Расстояние между точками, px кадра 1080">
+          <span>Шаг · {value.spacing}</span>
+          <input type="range" min={12} max={120} step={2} value={value.spacing} onChange={(e) => onChange({ ...value, spacing: Number(e.target.value) })} />
+        </label>
+      </div>
+      <div className="lay-row">
+        <label className="field range lay-grow">
+          <span>Наклон · {value.angle}°</span>
+          <input type="range" min={-90} max={90} step={5} value={value.angle} onChange={(e) => onChange({ ...value, angle: Number(e.target.value) })} />
+        </label>
+        <label className="field lay-grow">
+          <span>Движение</span>
+          <select className="input" value={value.motion} onChange={(e) => onChange({ ...value, motion: e.target.value as HalftoneMotion })}>
+            {HALFTONE_MOTION_UI.map((o) => (
+              <option key={o.v} value={o.v}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </>
   );
 }

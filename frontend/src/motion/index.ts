@@ -5,9 +5,29 @@
 export * from "./types";
 export { DEFAULT_FORMAT, FORMATS, FORMAT_IDS, normalizeFormat, clipFormat, layersFormat, frameSize, formatRefSize, formatEnv, isLandscape, sourceStrategy, type FormatId, type FormatInfo } from "./formats";
 export { reframeBetween, reframeMotion, reframePlan, layerSize, assetKey, pyRound, type AssetSizes, type ReframePlan } from "./reframe";
-export { EASINGS, EASING_NAMES, EASING_LABELS, DEFAULT_EASE, GSAP_EASE_ALIASES, ease, easingFn, cubicBezier, clamp, clamp01, lerp } from "./easing";
+export { EASINGS, EASING_NAMES, EASING_LABELS, DEFAULT_EASE, GSAP_EASE_ALIASES, ease, easingFn, cubicBezier, clamp, clamp01, lerp, springCurve, springBounceOf, SPRING_DEFAULT_BOUNCE } from "./easing";
+export { arcPoint, bezierPoint, hasPath, keysHavePath, pathBendOf, pathPosition, withPathBend, BEND_LIMIT, HANDLE_LIMIT } from "./motionpath";
 export { MEASURED_EASING_NAMES, MEASURED_FRAMES_AT_30, MEASURED_LABELS, MEDIAN_MOVE_FRAMES, type MeasuredEasing } from "./measuredEasings";
 export { interpolateKeys, noise1, hashString, rand01 } from "./keys";
+export {
+  GROUP_MAX_DEPTH,
+  IDENTITY,
+  applyAffine,
+  drawLayerGroup,
+  groupAffine,
+  groupChain,
+  groupDescendants,
+  groupWorldAffine,
+  hasGroups,
+  invertAffine,
+  isGroup,
+  mulAffine,
+  planGroups,
+  type Affine,
+  type GroupPlan,
+} from "./groups";
+export { drawOrder, groupedLayerBox, pickTarget, transformBox } from "./groupbox";
+export { canGroup, groupLayers, removeGroupDeep, shiftGroup, ungroupLayer } from "./groupedit";
 export {
   resolveLayer,
   layerProgress,
@@ -22,6 +42,8 @@ export {
   type RevealMode,
   WORD_ENTRANCES,
   DRIFT,
+  layerLoops,
+  MAX_LOOPS,
 } from "./animate";
 export {
   cameraAt,
@@ -254,6 +276,9 @@ export {
   clipAccent,
   paintBackground,
   paintBackgroundAround,
+  HALFTONE_DEFAULTS,
+  HALFTONE_MOTIONS,
+  normalizeHalftone,
   type BackgroundOptions,
 } from "./backgrounds";
 export { readEndScreen, endScreenAt, endScreenFor, paintEndScreen, END_SCREEN_LAYER_ID, END_SCREEN_MAX_BLUR, END_SCREEN_MAX_DIM, type EndScreenFx } from "./endscreen";

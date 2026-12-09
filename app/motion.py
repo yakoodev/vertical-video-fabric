@@ -31,7 +31,7 @@ from typing import Any, Callable
 from app.scene_engine import scene_image_refs
 
 from app.motion_limits import (  # noqa: F401
-    MAX_LAYERS, MAX_CAMERA_KEYS, MAX_KEYS_PER_PROP, MAX_TRACK, MIN_LAYER_SEC, DEFAULT_LAYER_SEC, MAX_TIME_SEC,
+    MAX_LAYERS, MAX_CAMERA_KEYS, MAX_KEYS_PER_PROP, MAX_LOOPS, MAX_TRACK, MIN_LAYER_SEC, DEFAULT_LAYER_SEC, MAX_TIME_SEC,
     MAX_TEXT, MAX_CHART_ITEMS, MAX_NAME, MIN_ANIM_SEC, MAX_ANIM_SEC, LAYER_ID_RE, COLOR_RE, SHORT_COLOR_RE,
     BEZIER_RE, PACK_REF_RE, LAYER_TYPES, VISUAL_TYPES, EASINGS, DEFAULT_EASING, ANIMATIONS, TEXT_ONLY_ANIMATIONS,
     ANIMATION_ALIASES, DRAW_SHAPE_KINDS, LOOPS, TEXT_ONLY_LOOPS, LOOP_ALIASES, BLENDS, FX_KINDS, FX_ALIASES,
@@ -60,7 +60,7 @@ from app.motion_normalize import (  # noqa: F401
     new_layer_id, _label, _norm_bezier, _norm_ease, _norm_keys, _alias, _norm_anim, _normalize_layer, _norm_loop,
     _norm_react, _fx_rules, _marker_text_color, _clamp_effect_volume, is_track_audio, has_layer_sound, track_gain,
     TEXT_FIELDS, _ESCAPED_BREAK_RE, _ESCAPED_TAB_RE, unescape_text, _unescape_props, _check_required,
-    _normalize_layers, _normalize_camera, normalize_layers, normalize_camera, validate_camera,
+    _normalize_layers, _normalize_camera, normalize_layers, normalize_camera, validate_camera, layer_loops,
 )
 
 # ---------------------------------------------------------------- проверка

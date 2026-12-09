@@ -421,6 +421,7 @@ PROPS: dict[str, dict] = {
             "asset_id": Opt(AssetRef()), "wpm": Opt(Num(0, 0, 600, 1)), "pace_off": Opt(Num(0, 0, 600, 1)),
             "wer": Opt(Num(0, 0, 10, 3)), "heard_share": Opt(Num(0, 0, 1, 3)),
             "artefacts": Opt(ListOf(Text("", 120), 6)), "lead": Opt(Num(0, 0, 50, integer=True)),
+            "splice": Opt(Flag(False)),  # склейка из кусков дублей (app/voice_splice_tools.py)
         }), 5)),
         "take": Opt(Num(1, 1, 5, integer=True)),
     },
@@ -569,8 +570,12 @@ PROPS.update(FLAT_PROPS)
 PROPS.update(FIGURE_PROPS)
 # Перетекающий переход между сценами (app/motion_flow.py): группы слоёв A/B, вид, маска, кривая.
 PROPS["transition"] = FLOW_TRANSITION
+# Группа слоёв (frontend/src/motion/groups.ts): своих полей почти нет — трансформ, ключи, вход/выход и петли
+# у неё как у любого слоя; collapsed — свёрнута ли в списке слоёв редактора.
+PROPS["group"] = {"collapsed": Opt(Flag(False))}
 
-ANIM = {"type": Choice("none", ANIMATIONS), "duration": Num(0.3, MIN_ANIM_SEC, MAX_ANIM_SEC, 3)}
+# ease — своя кривая хода входа/выхода (сдвиг, масштаб, поворот; прозрачность — своя): имя, bezier(...), spring(...).
+ANIM = {"type": Choice("none", ANIMATIONS), "duration": Num(0.3, MIN_ANIM_SEC, MAX_ANIM_SEC, 3), "ease": Opt(Text("", 48))}
 LOOP = {"type": Choice("none", LOOPS), "speed": Num(1, 0.1, 5, 3), "amount": Num(1, 0, 3, 3)}
 # Реакция на громкость клипа: source — чья огибающая, prop — что «дышит», amount 0..3, smooth 0..1
 # (окно сглаживания до 0.5 с назад), color — цвет свечения (prop glow).
@@ -613,6 +618,8 @@ LAYER_FIELDS: dict = {
     # Motion blur, затвор 0..1 (доля интервала кадра; 0.5 — «180°»): быстрый слой смазан по пути
     # (frontend/src/motion/motionblur.ts). Нет — значение клипа render.motion_blur; 0 — резко.
     "motionBlur": Opt(Num(0, 0, 1, 3)),
+    # Группа, в которой слой (id слоя group): рисуется вместе с группой, её трансформ — поверх своего.
+    "parent": Opt(Text("", 32)),
 }
 
 # 3D-камера (space3d.ts): dolly z (опорн. px, плюс — ближе к сцене), наклон rotX и облёт rotY вокруг

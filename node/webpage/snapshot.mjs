@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Cdp, findChrome, safeJoin } from "../scene3d/render.mjs";
+import { scrollThrough, waitImagesExpr } from "./lazy-load.mjs";
 import { applyOps, detectBlock, outlinePage, serializePage } from "./page-scripts.mjs";
 
 export const LOCAL_ORIGIN = "http://vvf-page.local";
@@ -165,11 +166,8 @@ async function networkIdle(inflight, quietMs, cap) {
   return false;
 }
 
-const SCROLL_THROUGH = `(async () => { const H = Math.min(document.documentElement.scrollHeight, MAXH);
-  for (let y = 0; y < H; y += Math.round(innerHeight * 0.7)) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 180)); }
-  window.scrollTo(0, 0); await new Promise(r => setTimeout(r, 200)); return true; })()`;
-export const WAIT_IMAGES = `Promise.all([...document.images].filter(i => !i.complete).map(i => new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 4000); })))
-  .then(() => document.fonts ? document.fonts.ready : null).then(() => true)`;
+// Все картинки страницы: загрузка и decode() (node/webpage/lazy-load.mjs), до 8 с на всё вместе.
+export const WAIT_IMAGES = waitImagesExpr(8000);
 const PAGE_SIZE = `(() => ({ w: document.documentElement.scrollWidth, h: Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0), title: document.title, url: location.href }))()`;
 
 // Подготовка кадра всей страницы (HTML копии уже записан — это только для картинки и карты outline):
@@ -303,12 +301,14 @@ async function capture(opts) {
       return { ok: true, status: "blocked", reason: early || `сайт ответил ${mainStatus}`, url: opts.capture, final_url: size.url, title: size.title, preview: "v1/blocked.png" };
     }
     if (mainStatus >= 400) return { ok: false, status: "error", reason: `сайт ответил ${mainStatus}`, url: opts.capture };
-    await b.evaluate(SCROLL_THROUGH.replace("MAXH", String(opts.maxHeight)));
-    debug("scrolled");
-    await networkIdle(inflight, 800, 8000);
-    debug(`idle2, inflight ${inflight.size}`);
-    await b.evaluate(WAIT_IMAGES);
-    debug("images");
+    // Ленивые картинки: прокрутка до низа шагами в экран с паузами на сеть, остальное — разом, затем наверх.
+    const scroll = await scrollThrough(b.evaluate, (quiet, cap) => networkIdle(inflight, quiet, cap), {
+      maxHeight: opts.maxHeight, budgetMs: Math.min(30000, Math.max(8000, opts.timeout * 0.4)),
+    });
+    debug(`scrolled ${JSON.stringify(scroll)}, inflight ${inflight.size}`);
+    const images = await b.evaluate(WAIT_IMAGES);
+    debug(`images ${JSON.stringify(images)}`);
+    await networkIdle(inflight, 300, 3000); // тела ответов картинок, подставленных в последний момент
     const got = (await Promise.all(bodies)).filter(Boolean);
     const names = {};
     for (const item of got) names[item.url] = assetName(item.url, item.mime);
@@ -328,7 +328,7 @@ async function capture(opts) {
     const size = await b.evaluate(PAGE_SIZE);
     return {
       ok: true, status: "ok", url: opts.capture, final_url: size.url, ...shots, outline, assets: got.length,
-      assets_bytes: total, viewport: opts.viewport,
+      assets_bytes: total, viewport: opts.viewport, images, scroll,
     };
   } finally {
     await b.close();

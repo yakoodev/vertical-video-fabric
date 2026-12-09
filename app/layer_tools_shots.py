@@ -118,8 +118,7 @@ def h_frame_shots(ctx: ToolContext, args: dict) -> dict:
 
 
 def _moving(layer: dict) -> bool:
-    loop = layer.get("loop") or {}
-    if isinstance(loop, dict) and loop.get("type") not in (None, "none"):
+    if motion.layer_loops(layer):
         return True
     if layer.get("react"):
         return True
@@ -163,9 +162,9 @@ def h_idle_drift(ctx: ToolContext, args: dict) -> dict:
     for layer in pool:
         lid = str(layer.get("id"))
         kind = layer.get("type")
-        loop = layer.get("loop") or {}
+        types = [l["type"] for l in motion.layer_loops(layer)]  # loop — объект или список циклов
         if remove:
-            if isinstance(loop, dict) and loop.get("type") == "drift":
+            if "drift" in types:
                 changed.append(lid)
             continue
         if kind not in DRIFT_TYPES and not (include_text and kind == "text"):
@@ -175,15 +174,24 @@ def h_idle_drift(ctx: ToolContext, args: dict) -> dict:
         if layer.get("tracking") or layer.get("hidden"):
             skipped.append(f"{lid}: слой ведётся треком или скрыт")
             continue
-        if isinstance(loop, dict) and loop.get("type") not in (None, "none", "drift") and not overwrite:
-            skipped.append(f"{lid}: уже цикл {loop.get('type')} (overwrite — заменить)")
+        other = [t for t in types if t != "drift"]
+        if other and not overwrite:
+            skipped.append(f"{lid}: уже цикл {', '.join(other)} (overwrite — заменить; оба разом — update_layer loop списком)")
             continue
         changed.append(lid)
     if not changed:
         raise ToolError("дрейфовать нечему" if not remove else "дрейфа ни у кого нет",
                         skipped[:8] or ["layer_ids / layer_prefix, или start/end — отрезок сцены"])
     new_loop = {"type": "none"} if remove else {"type": "drift", "amount": amount, "speed": speed}
-    patched = [{**l, "loop": new_loop} if str(l.get("id")) in changed else l for l in layers]
+
+    def _patched(layer: dict) -> dict:
+        if not remove:
+            return {**layer, "loop": new_loop}
+        # Снять только дрейф: остальные циклы списка остаются.
+        rest = [l for l in motion.layer_loops(layer) if l["type"] != "drift"]
+        return {**layer, "loop": rest[0] if len(rest) == 1 else rest or new_loop}
+
+    patched = [_patched(l) if str(l.get("id")) in changed else l for l in layers]
     fresh = _save_render(ctx, {**render, "layers": patched})
     saved = _layers_of(fresh)
     window = [l for l in saved if _active(l, start, end) and l.get("type") not in NO_FRAME_TYPES and not l.get("hidden")]

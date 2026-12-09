@@ -118,11 +118,14 @@ def _voice_of(store: Any, project_id: int, who: str, emotion: str = "") -> dict:
                "voice": voice.get("voice") or settings.gemini_tts_voice}
         return {**out, "style": voice["style"]} if voice.get("style") else out
     return {"provider": provider, "model": voice.get("model") or settings.polza_tts_model,
-            "voice": voice.get("voice") or settings.polza_tts_voice}
+            "voice": voice.get("voice") or settings.polza_tts_voice,
+            **({"language": voice["language"]} if voice.get("language") else {})}
 
 
 def _line_key(voice: dict, text: str) -> str:
     key = f"{voice['provider']}|{voice['model']}|{voice['voice']}|{text}"
+    if voice.get("language"):  # язык речи Polza выбран явно — другая запись; не выбран — ключ как раньше
+        key += f"|lang:{voice['language']}"
     # Gemini style не получает (зачитывал его вслух, app/dubbing.py): ключ без style — старая запись «со style» (с
     # зачитанным указанием) не подходит, и реплика синтезируется заново, чисто.
     if str(voice.get("provider") or "").lower() in ("gemini", "google", "gemini-tts"):

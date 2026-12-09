@@ -200,7 +200,15 @@ export const clipPlansApi = {
    * стоимости, confirm — синтез (платно, лимит budget_rub); none — сухой прогон тоном. */
   dub: (
     clipPlanId: number,
-    body: { provider?: string; voice?: string; style?: string; confirm?: boolean; budget_rub?: number; remove?: boolean },
+    body: {
+      provider?: string;
+      voice?: string;
+      style?: string;
+      language?: string;
+      confirm?: boolean;
+      budget_rub?: number;
+      remove?: boolean;
+    },
   ) =>
     api.post<DubResult>(`/api/clip-plans/${clipPlanId}/dub`, body),
   generateSubtitles: (clipPlanId: number, provider?: string) =>

@@ -122,6 +122,7 @@ from app.brand_tools import tools as brand_tools
 from app.cut_tools import tools as cut_tools
 from app.framing_tools import tools as framing_tools
 from app.layer_tools import tools as layer_tools
+from app.layer_groups import tools as group_tools
 from app.motion_template_tools import tools as motion_template_tools
 # Тип фразы → графика (app/phrase_graphics.py) и карточки стилей ролика (app/style_cards.py).
 from app.phrase_graphics import tools as phrase_graphics_tools
@@ -583,8 +584,8 @@ TOOL_ORDER = (
     "get_clip", "get_transcript", "export_timeline_package", "view_frame", "find_noises", "listen", "contact_sheet",
     "source_contact_sheet", "source_loudness", "chat_activity", "get_chat", "set_source_audio",
     "get_motion_reference", "get_motion_rules", "get_scene_reference", "preview_scene_frame", "add_layers", "add_pngtuber",
-    "update_layer", "track_layer", "untrack_layer", "remove_layers", "clear_layers", "set_camera", "camera_preset",
-    "flow_transition", "add_annotation", "add_physics", "list_motion_templates", "add_motion_template", "suggest_graphics",
+    "update_layer", "track_layer", "untrack_layer", "remove_layers", "clear_layers", "group_layers", "ungroup_layers",
+    "set_camera", "camera_preset", "flow_transition", "add_annotation", "add_physics", "list_motion_templates", "add_motion_template", "suggest_graphics",
     "list_styles", "get_style", "apply_style", "list_3d_presets", "check_3d_plan", "list_animations",
     "list_fonts", "upload_font", "search_emoji", "list_packs", "search_pack", "list_assets", "search_web_images",
     "add_image_from_url", "upload_image", "upload_video", "add_video_from_source", "add_video_from_url",
@@ -672,7 +673,7 @@ def _clip_view_tools() -> list[Tool]:
 
 def _build_registry() -> list[Tool]:
     rank = {name: index for index, name in enumerate(TOOL_ORDER)}
-    entries = [*_clip_view_tools(), *subtitle_tools(), *asset_tools(), *framing_tools(), *layer_tools(),
+    entries = [*_clip_view_tools(), *subtitle_tools(), *asset_tools(), *framing_tools(), *layer_tools(), *group_tools(),
                *motion_template_tools(), *phrase_graphics_tools(), *style_tools(), *presets3d_tools(), *sound_tools(),
                *cut_tools(), *source_tools(), *brand_tools()]
     return sorted(entries, key=lambda tool: rank.get(tool.name, len(rank)))
@@ -696,6 +697,8 @@ def registry() -> dict[str, Tool]:
         from app.webpage_tools import tools as webpage_tools
         # Озвучка своим текстом и её проверка (add_voiceover / check_voiceover) — app/voice_tools.py.
         from app.voice_tools import tools as voice_tools
+        # Склейка голоса из кусков дублей и записей (voice_splice / voice_words) — app/voice_splice_tools.py.
+        from app.voice_splice_tools import tools as voice_splice_tools
         # Видеомемы: поиск реакции по смыслу и врезка в клип (app/video_meme_tools.py).
         from app.video_meme_tools import tools as video_meme_tools
         # Мем-эдит игры одним вызовом: рубка по долям + врезки видеомемов (app/meme_edit_tools.py).
@@ -723,7 +726,7 @@ def registry() -> dict[str, Tool]:
         from app.media_tools import tools as media_tools
 
         _REGISTRY = {tool.name: tool for tool in [*_build_registry(), *audio_tools(), *cover_tools(), *lint_tools(),
-                                                  *render_tools(), *webpage_tools(), *voice_tools(),
+                                                  *render_tools(), *webpage_tools(), *voice_tools(), *voice_splice_tools(),
                                                   *video_meme_tools(), *meme_edit_tools(), *tiktok_parts_tools(),
                                                   *game_events_tools(), *lyrics_tools(), *world_track_tools(),
                                                   *amv_tools(), *clip_qc_tools(), *reference_compare_tools(),

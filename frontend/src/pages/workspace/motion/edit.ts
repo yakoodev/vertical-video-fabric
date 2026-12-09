@@ -7,10 +7,11 @@
  */
 import {
   clampCrop,
-  layerBox,
+  drawOrder,
+  groupedLayerBox,
   hitLayer,
-  visibleLayers,
   newLayerId,
+  pickTarget,
   type AnimatableProp,
   type CameraMatrix,
   type CaptionWord,
@@ -31,7 +32,10 @@ const ROTATE_GAP_CSS = 26;
 
 export type TransformHandle = "move" | "scale" | "rotate";
 
-/** Верхний видимый слой под точкой холста (звуки не рисуются — их не выбрать). */
+/**
+ * Верхний видимый слой под точкой холста (звуки не рисуются — их не выбрать). Слой в группе выбирает
+ * всю группу (её двигают целиком), если выделение уже не внутри этой группы (`selectedId`).
+ */
 export function layerAt(
   ctx: Ctx2D,
   layers: Layer[],
@@ -41,12 +45,13 @@ export function layerAt(
   py: number,
   words?: CaptionWord[],
   cam?: CameraMatrix | null,
+  selectedId?: string | null,
 ): Layer | null {
   // Эффект кадра (fx) — во весь кадр: мышью не ловится, иначе закрыл бы слои под собой.
-  const drawn = visibleLayers(layers, t).filter((l) => l.type !== "audio" && l.type !== "fx" && !l.hidden);
+  const drawn = drawOrder(layers, t).filter((l) => l.type !== "audio" && l.type !== "fx" && !l.hidden);
   for (let i = drawn.length - 1; i >= 0; i--) {
-    const box = layerBox(ctx, drawn[i], t, env, words, cam);
-    if (box && hitLayer(box, px, py)) return drawn[i];
+    const box = groupedLayerBox(ctx, layers, drawn[i], t, env, words, cam);
+    if (box && hitLayer(box, px, py)) return pickTarget(layers, drawn[i], selectedId);
   }
   return null;
 }
@@ -375,6 +380,8 @@ export function layerTitle(layer: Layer): string {
       return "Схема сделки";
     case "logo_reveal":
       return "Логотип кистью";
+    case "group":
+      return "Группа";
     case "ui": {
       const title = layer.props.title || layer.props.label || layer.props.text;
       const kind = UI_COMPONENT_TITLES[layer.props.component] ?? "Плоский UI";
@@ -454,6 +461,7 @@ export const LAYER_ICON: Record<Layer["type"], string> = {
   logo_reveal: "✍",
   ui: "▣",
   transition: "⧉",
+  group: "⊞",
 };
 
 /** Подписи видов эффекта кадра (fx). */

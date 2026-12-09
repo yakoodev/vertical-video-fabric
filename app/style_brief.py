@@ -117,8 +117,10 @@ def clip_axes(render: dict | None) -> dict:
         for side in ("in", "out"):
             if isinstance(layer.get(side), dict) and layer[side].get("type") not in (None, "none"):
                 motion.add(f"{side}:{layer[side]['type']}")
-        if isinstance(layer.get("loop"), dict) and layer["loop"].get("type") not in (None, "none"):
-            motion.add(f"loop:{layer['loop']['type']}")
+        loops = layer.get("loop") if isinstance(layer.get("loop"), list) else [layer.get("loop")]
+        for loop in loops:  # loop — объект или список циклов
+            if isinstance(loop, dict) and loop.get("type") not in (None, "none"):
+                motion.add(f"loop:{loop['type']}")
         if layer.get("keys"):
             motion.add("keys")
     transition = render.get("transition") if isinstance(render.get("transition"), dict) else {}

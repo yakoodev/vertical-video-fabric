@@ -8,9 +8,9 @@
 import { animFrameIndex } from "../anim";
 import { emojiFont, emojiRef } from "../fonts";
 import type { LayerState } from "../animate";
-import type { Crop, EmojiLayer, ImageLayer, ImageLike, PictureProps, RenderEnv } from "../types";
+import type { Crop, Ctx2D, EmojiLayer, ImageLayer, ImageLike, PictureProps, RenderEnv, ScratchCanvas } from "../types";
 import { drawPhone, phoneMetrics, statusBarHeight } from "./device";
-import { clearShadow, drawImageLike, fillRoundRect, hasShadow, imageSize, rgba, roundRectPath, type LayerRenderer } from "./common";
+import { clearShadow, drawImageLike, drawShadowOnly, fillRoundRect, hasShadow, imageSize, rgba, roundRectPath, type LayerRenderer } from "./common";
 
 function imageRef(layer: ImageLayer): string {
   // asset_id в JSON бывает и числом — ключ карты картинок всегда строка.
@@ -90,10 +90,17 @@ export function drawPicture(
   }
   if (!src) return;
   const r = Math.max(0, Math.min(p.radius ?? 0, s.w / 2, s.h / 2));
+  // Тень рамки у прозрачной картинки — от самой рамки (подложки под картинкой нет).
+  const frameShadow = !opaque && hasShadow(ctx) ? { color: ctx.shadowColor, blur: ctx.shadowBlur, x: ctx.shadowOffsetX, y: ctx.shadowOffsetY } : null;
   ctx.save();
+  if (r > 0 && !opaque && hasShadow(ctx)) {
+    // Скруглённая картинка с прозрачностью: тень — от её силуэта (альфа внутри маски скругления).
+    // Раньше тень отбрасывала чёрная подложка формы экрана — и она просвечивала в прозрачных местах.
+    shadowOfRounded(ctx, src, c, s, r, env, !!p.flipX);
+  }
   if (r > 0 || opaque) {
-    // Скруглённую (или непрозрачную) картинку обрезает маска — тень даёт подложка той же формы.
-    if (hasShadow(ctx)) fillRoundRect(ctx, -s.w / 2, -s.h / 2, s.w, s.h, r, "#000000");
+    // Непрозрачное содержимое (видео): тень даёт подложка формы экрана — её всё равно закроет кадр.
+    if (opaque && hasShadow(ctx)) fillRoundRect(ctx, -s.w / 2, -s.h / 2, s.w, s.h, r, "#000000");
     clearShadow(ctx);
     if (r > 0) {
       ctx.beginPath();
@@ -113,8 +120,60 @@ export function drawPicture(
     ctx.lineWidth = bw;
     ctx.lineJoin = "round";
     ctx.strokeStyle = rgba(border.color);
+    if (frameShadow) {
+      ctx.shadowColor = frameShadow.color;
+      ctx.shadowBlur = frameShadow.blur;
+      ctx.shadowOffsetX = frameShadow.x;
+      ctx.shadowOffsetY = frameShadow.y;
+    }
     ctx.stroke();
+    clearShadow(ctx);
   }
+}
+
+/** Сторона силуэта для тени: тень размыта, ей хватает маленькой копии (спрайт тени — 192 px). */
+const SILHOUETTE_SIDE = 256;
+const silhouettes = new WeakMap<object, Map<string, ScratchCanvas>>();
+
+/**
+ * Силуэт скруглённой картинки: окно crop, обрезанное маской скругления (альфа картинки сохраняется).
+ * Кэш — на картинку и форму окна: на кадрах без анимации crop силуэт строится один раз.
+ */
+function roundedSilhouette(env: RenderEnv, src: PictureSource, c: Crop, aspect: number, relR: number): ScratchCanvas | null {
+  if (!env.createCanvas) return null;
+  const key = `${c.x.toFixed(3)},${c.y.toFixed(3)},${c.w.toFixed(3)},${c.h.toFixed(3)}|${aspect.toFixed(3)}|${relR.toFixed(3)}|${src.sx ?? 0},${src.sy ?? 0}`;
+  let byImg = silhouettes.get(src.image as object);
+  if (!byImg) {
+    byImg = new Map();
+    silhouettes.set(src.image as object, byImg);
+  }
+  const hit = byImg.get(key);
+  if (hit) return hit;
+  const w = aspect >= 1 ? SILHOUETTE_SIDE : Math.max(1, Math.round(SILHOUETTE_SIDE * aspect));
+  const h = aspect >= 1 ? Math.max(1, Math.round(SILHOUETTE_SIDE / aspect)) : SILHOUETTE_SIDE;
+  const canvas = env.createCanvas(w, h);
+  const g = canvas.getContext("2d") as Ctx2D;
+  g.imageSmoothingEnabled = true;
+  const ox = src.sx ?? 0;
+  const oy = src.sy ?? 0;
+  g.drawImage(src.image as unknown as CanvasImageSource, ox + src.width * c.x, oy + src.height * c.y, src.width * c.w, src.height * c.h, 0, 0, w, h);
+  // Маска скругления: всё вне скруглённого прямоугольника — прозрачно.
+  g.globalCompositeOperation = "destination-in";
+  fillRoundRect(g, 0, 0, w, h, relR * w, "#000000");
+  g.globalCompositeOperation = "source-over";
+  if (byImg.size > 8) byImg.clear();
+  byImg.set(key, canvas);
+  return canvas;
+}
+
+/** Только тень скруглённой картинки — по её силуэту; без фабрики холстов тени нет (но и чёрной подложки тоже). */
+function shadowOfRounded(ctx: Ctx2D, src: PictureSource, c: Crop, s: Size, r: number, env: RenderEnv, flip: boolean): void {
+  const sil = roundedSilhouette(env, src, c, s.w / Math.max(1e-6, s.h), r / Math.max(1e-6, s.w));
+  if (!sil) return;
+  ctx.save();
+  if (flip) ctx.scale(-1, 1);
+  drawShadowOnly(ctx, sil, 0, 0, sil.width, sil.height, -s.w / 2, -s.h / 2, s.w, s.h, env);
+  ctx.restore();
 }
 
 /** Пропорция картинки, пока её нет: телефон — экран 9:19.5, иначе квадрат. */

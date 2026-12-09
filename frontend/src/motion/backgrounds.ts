@@ -11,12 +11,12 @@
  * совпадают. Быстро: только градиенты, линии и круги, без попиксельных циклов;
  * мягкие стили (аврора, боке) рисуются на уменьшенном холсте и растягиваются.
  */
-import type { Background, BackgroundKind, Ctx2D, Layer, RenderEnv, ScratchCanvas } from "./types";
+import type { Background, BackgroundKind, Ctx2D, Halftone, HalftoneMotion, Layer, RenderEnv, ScratchCanvas } from "./types";
 import { resolveCaptions } from "./layers/captions";
 
-export const BACKGROUND_KINDS: readonly BackgroundKind[] = ["aurora", "grid", "bokeh", "waves", "paper", "blueprint", "gradient", "solid"];
+export const BACKGROUND_KINDS: readonly BackgroundKind[] = ["aurora", "grid", "bokeh", "waves", "paper", "blueprint", "halftone", "gradient", "solid"];
 /** Стили с движением (по умолчанию берётся один из них, а не заливка). */
-export const ANIMATED_BACKGROUNDS: readonly BackgroundKind[] = ["aurora", "grid", "bokeh", "waves", "paper", "blueprint"];
+export const ANIMATED_BACKGROUNDS: readonly BackgroundKind[] = ["aurora", "grid", "bokeh", "waves", "paper", "blueprint", "halftone"];
 
 export const BACKGROUND_INFO: Record<BackgroundKind, { label: string; hint: string }> = {
   aurora: { label: "Аврора", hint: "плавные цветовые переливы" },
@@ -25,6 +25,7 @@ export const BACKGROUND_INFO: Record<BackgroundKind, { label: string; hint: stri
   waves: { label: "Волны", hint: "светящиеся линии-волны" },
   paper: { label: "Бумага", hint: "светлый лист с волокнами, «дышит» покадрово, как стоп-моушн" },
   blueprint: { label: "Чертёж", hint: "синий лист с сеткой, едет по диагонали, строятся окружности-разметка" },
+  halftone: { label: "Полутон", hint: "растр из точек, как в комиксе: сетка плывёт, по точкам бегут волны" },
   gradient: { label: "Градиент", hint: "статичный, только если просили" },
   solid: { label: "Заливка", hint: "статичный цвет, только если просили" },
 };
@@ -44,9 +45,25 @@ const num = (v: unknown, def: number, lo: number, hi: number) => {
   return Number.isFinite(n) && v !== null && v !== "" ? Math.min(hi, Math.max(lo, n)) : def;
 };
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const copyBg = (b: Background): Background => ({ ...b, colors: [...b.colors] });
+const copyBg = (b: Background): Background => ({ ...b, colors: [...b.colors], ...(b.halftone ? { halftone: { ...b.halftone } } : {}) });
 
-function finish(kind: BackgroundKind, colors: string[], speed?: unknown, intensity?: unknown): Background {
+/** Полутон по умолчанию: крупные точки (0.8 шага), шаг 36 опорн. px, сетка под 45°, плывёт и дышит. */
+export const HALFTONE_DEFAULTS: Halftone = { dot: 0.8, spacing: 36, angle: 45, motion: "both" };
+export const HALFTONE_MOTIONS: readonly HalftoneMotion[] = ["drift", "pulse", "both"];
+
+/** Настройки полутона — как app/backgrounds._halftone. */
+export function normalizeHalftone(raw: unknown): Halftone {
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const motion = typeof o.motion === "string" && (HALFTONE_MOTIONS as readonly string[]).includes(o.motion) ? (o.motion as HalftoneMotion) : HALFTONE_DEFAULTS.motion;
+  return {
+    dot: r2(num(o.dot, HALFTONE_DEFAULTS.dot, 0.2, 1)),
+    spacing: Math.round(num(o.spacing, HALFTONE_DEFAULTS.spacing, 12, 120)),
+    angle: Math.round(num(o.angle, HALFTONE_DEFAULTS.angle, -90, 90)),
+    motion,
+  };
+}
+
+function finish(kind: BackgroundKind, colors: string[], speed?: unknown, intensity?: unknown, halftone?: unknown): Background {
   let c = colors.slice(0, 3);
   if (kind === "solid") c = c.length ? c.slice(0, 1) : [LEGACY_DEFAULT_COLOR];
   else if (kind === "gradient") c = c.length >= 2 ? c : c.length === 1 ? [c[0], LEGACY_DEFAULT_COLOR] : [LEGACY_DEFAULT_COLOR, "#1a1f33"];
@@ -55,6 +72,7 @@ function finish(kind: BackgroundKind, colors: string[], speed?: unknown, intensi
     colors: c,
     speed: r2(num(speed, DEFAULT_BACKGROUND.speed, 0.1, 4)),
     intensity: r2(num(intensity, DEFAULT_BACKGROUND.intensity, 0, 1)),
+    ...(kind === "halftone" ? { halftone: normalizeHalftone(halftone) } : {}),
   };
 }
 
@@ -78,7 +96,7 @@ export function normalizeBackground(raw: unknown, fallback: Background = DEFAULT
   const o = raw as Record<string, unknown>;
   if (typeof o.kind === "string" && (BACKGROUND_KINDS as readonly string[]).includes(o.kind)) {
     const colors = Array.isArray(o.colors) ? o.colors.map(hex).filter((c): c is string => !!c) : [];
-    return finish(o.kind as BackgroundKind, colors, o.speed, o.intensity);
+    return finish(o.kind as BackgroundKind, colors, o.speed, o.intensity, o.halftone);
   }
   const c1 = hex(o.color);
   const c2 = hex(o.color2);
@@ -273,6 +291,7 @@ type Painter = (
   pal: [string, string, string],
   I: number,
   opts: BackgroundOptions,
+  bg: Background,
 ) => void;
 
 /** Аврора: крупные пятна света плывут по фигурам Лиссажу, поверх — две мягкие ленты. */
@@ -677,6 +696,72 @@ const paintBlueprint: Painter = (ctx, W, H, p, [sheet, line, accent], I) => {
   }
 };
 
+/** Полосы цвета точек (по высоте кадра): каждая — один путь, без заливки точки по отдельности. */
+const HALFTONE_BANDS = 8;
+const HALFTONE_CHUNK = 16;
+
+/**
+ * Полутон: точки на сетке под углом `angle`, радиус точки — «тон» места: плавный скат по кадру (крупнее к низу и
+ * левому краю) плюс кольцевые волны. Цвет точек — от акцента сверху ко второму акценту снизу, под ними — мягкое
+ * пятно акцента. Бесшовно: drift сдвигает сетку ровно на клетку за цикл (тот же набор точек), волны pulse бегут
+ * два периода за цикл, пятно делает один оборот.
+ */
+const paintHalftone: Painter = (ctx, W, H, p, [base, a1, a2], I, _opts, bg) => {
+  const ht = bg.halftone ?? HALFTONE_DEFAULTS;
+  const th = p * TAU;
+  const u = Math.min(W, H) / 1080;
+  const step = Math.max(3, ht.spacing * u);
+  const ang = (ht.angle * Math.PI) / 180;
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  const drift = ht.motion !== "pulse";
+  const pulse = ht.motion !== "drift";
+  fillBase(ctx, W, H, mix(base, a2, 0.1), base);
+  blob(ctx, W * (0.5 + 0.22 * Math.sin(th)), H * (0.42 + 0.14 * Math.cos(th)), Math.max(W, H) * 0.65, a1, 0.16 * I);
+  const off = drift ? p : 0;
+  const cx = W / 2;
+  const cy = H / 2;
+  const n = Math.ceil((Math.hypot(W, H) / 2 + step * 2) / step);
+  const lam = Math.max(W, H) * 0.45;
+  const ox = W * 0.3;
+  const oy = H * 0.35;
+  const paths: [number, number, number][][] = Array.from({ length: HALFTONE_BANDS }, () => []);
+  for (let j = -n; j <= n; j++) {
+    for (let i = -n - 1; i <= n; i++) {
+      const gu = (i + off) * step;
+      const gv = j * step;
+      const x = cx + gu * ca - gv * sa;
+      const y = cy + gu * sa + gv * ca;
+      if (x < -step || x > W + step || y < -step || y > H + step) continue;
+      const nx = x / W;
+      const ny = y / H;
+      const dist = Math.hypot(x - ox, y - oy);
+      let tone = 0.2 + 0.55 * (0.6 * ny + 0.4 * (1 - nx));
+      tone += pulse ? 0.3 * Math.sin(TAU * (dist / lam - 2 * p)) : 0.2 * Math.sin(TAU * (dist / lam));
+      tone = tone < 0 ? 0 : tone > 1 ? 1 : tone;
+      const r = 0.5 * ht.dot * step * tone;
+      if (r < 0.35) continue;
+      const band = Math.min(HALFTONE_BANDS - 1, Math.max(0, Math.floor(ny * HALFTONE_BANDS)));
+      paths[band].push([x, y, r]);
+    }
+  }
+  for (let b = 0; b < HALFTONE_BANDS; b++) {
+    if (!paths[b].length) continue;
+    ctx.fillStyle = rgba(mix(a1, a2, (b + 0.5) / HALFTONE_BANDS), 0.5 + 0.5 * I);
+    // Кусками: один путь на тысячи кругов Skia заливает в разы дольше (мелкий шаг — секунда на кадр).
+    const dots = paths[b];
+    for (let k = 0; k < dots.length; k += HALFTONE_CHUNK) {
+      ctx.beginPath();
+      for (let m = k; m < Math.min(dots.length, k + HALFTONE_CHUNK); m++) {
+        const [x, y, r] = dots[m];
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, TAU);
+      }
+      ctx.fill();
+    }
+  }
+};
+
 // Заливку и градиент paintBackground рисует сам, без цикла.
 const still: Painter = () => undefined;
 
@@ -687,6 +772,7 @@ const PAINTERS: Record<BackgroundKind, { paint: Painter; scale: number }> = {
   waves: { paint: paintWaves, scale: 1 },
   paper: { paint: paintPaper, scale: 1 },
   blueprint: { paint: paintBlueprint, scale: 1 },
+  halftone: { paint: paintHalftone, scale: 1 },
   gradient: { paint: still, scale: 1 },
   solid: { paint: still, scale: 1 },
 };
@@ -720,12 +806,12 @@ export function paintBackground(ctx: Ctx2D, bg: Background, t: number, W: number
     sctx.globalCompositeOperation = "source-over";
     sctx.globalAlpha = 1;
     sctx.filter = "none";
-    paint(sctx, sc.width, sc.height, p, pal, I, opts);
+    paint(sctx, sc.width, sc.height, p, pal, I, opts, bg);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(sc as unknown as CanvasImageSource, 0, 0, W, H);
   } else {
-    paint(ctx, W, H, p, pal, I, opts);
+    paint(ctx, W, H, p, pal, I, opts, bg);
   }
   ctx.restore();
 }
