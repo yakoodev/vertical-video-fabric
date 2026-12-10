@@ -520,7 +520,7 @@ DESCRIPTION
 
 Meet Plushka - a small kitten with a notched ear, a pink patch over one eye and a teal scarf, who spends winter evenings on a windowsill. This is a complete animated stream pack built around her: screens, overlays, alerts, transitions, emotes, badges, panels and channel art, all in one sketchy line style with a limited palette of cream, rose, brown and one teal accent.
 
-All the art is original and drawn programmatically, line by line - no image generators, no stock art. The line is redrawn for every drawing, so it gently "boils" like traditional animation, and the color is printed like a two-ink risograph.
+All the art is original - no image generators, no stock art. The line is redrawn for every drawing, so it gently "boils" like traditional animation, and the color is printed like a two-ink risograph.
 
 WHAT YOU GET ({tot['files']} files, about {zmb:.0f} MB zip)
 

@@ -54,7 +54,7 @@ def sections():
     S = []
     S.append(("welcome", "Plushka Stream Pack", [
         ("p", "Thank you for getting this pack! Plushka is a sketchy little kitten who lives on a winter windowsill. "
-              "All the art is original and drawn programmatically, line by line - no image generators, no stock art."),
+              "All the art is original - no image generators, no stock art."),
         ("p", f"The pack has {tot['files']} files ({tot['mb']:.0f} MB unzipped). Animated files are WebM (VP9), "
               "static files are PNG, sounds are MP3 and OGG. Canvas size is 1920 x 1080."),
         ("h", "What is in the folders"),
@@ -295,7 +295,7 @@ def credits_text():
         "PLUSHKA STREAM PACK - CREDITS",
         "",
         "ARTWORK",
-        "All artwork and animation is original: drawn programmatically, without image generators",
+        "All artwork and animation is original, made without image generators",
         "and without third-party images. Titles are the pack's own drawn alphabet, not a font.",
         "",
         "FONTS (SIL Open Font License 1.1 - https://openfontlicense.org)",
