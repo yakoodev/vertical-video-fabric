@@ -38,7 +38,7 @@ def main():
     pen = Pen(cv, 0, LW, amp=1.05)
 
     # ---- надписи
-    head(pen, "1. lettering - fat and pen, drawn by hand", 80)
+    head(pen, "1. lettering - fat and pen, own alphabet", 80)
     letter(pen, "abcdefghijklm", 70, 250, 84, key="a1")
     letter(pen, "nopqrstuvwxyz", 70, 440, 84, key="a2")
     letter(pen, "0123456789 !?.:-'", 1500, 250, 70, key="a3", fill="accent")

@@ -53,8 +53,8 @@ def sections():
     nposes = len(os.listdir(R.PRODUCT + "/10_Extras/plushka_poses_1024px"))
     S = []
     S.append(("welcome", "Plushka Stream Pack", [
-        ("p", "Thank you for getting this pack! Plushka is a hand-drawn kitten who lives on a winter windowsill. "
-              "Everything here was drawn by hand in code, line by line - no AI images, no stock art."),
+        ("p", "Thank you for getting this pack! Plushka is a sketchy little kitten who lives on a winter windowsill. "
+              "All the art is original and drawn programmatically, line by line - no image generators, no stock art."),
         ("p", f"The pack has {tot['files']} files ({tot['mb']:.0f} MB unzipped). Animated files are WebM (VP9), "
               "static files are PNG, sounds are MP3 and OGG. Canvas size is 1920 x 1080."),
         ("h", "What is in the folders"),
@@ -238,7 +238,7 @@ def sections():
         ("q", "My computer struggles with many animated sources."),
         ("p", "Use the static PNG versions for some of them (screens, backgrounds, overlays)."),
         ("q", "Can I change the texts 'starting soon', 'be right back' and so on?"),
-        ("p", "These words are hand-drawn into the picture and cannot be edited. For your own wording use a background "
+        ("p", "These words are drawn into the picture and cannot be edited. For your own wording use a background "
               "from 02_Backgrounds and add your text on top."),
         ("q", "Can I change the colors?"),
         ("p", "The pack comes in one color set (cream, rose, brown, teal). You can add a Color Correction filter "
@@ -295,8 +295,8 @@ def credits_text():
         "PLUSHKA STREAM PACK - CREDITS",
         "",
         "ARTWORK",
-        "All artwork and animation is original: drawn by hand in code, without AI image generation",
-        "and without third-party images. Titles are the pack's own hand-drawn alphabet, not a font.",
+        "All artwork and animation is original: drawn programmatically, without image generators",
+        "and without third-party images. Titles are the pack's own drawn alphabet, not a font.",
         "",
         "FONTS (SIL Open Font License 1.1 - https://openfontlicense.org)",
         "- Caveat Bold - Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat).",

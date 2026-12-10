@@ -358,7 +358,7 @@ def p08_branding(s):
 
 
 def p09_animated(s):
-    s.title("animated", "hand-drawn line that boils - 12 drawings per second - seamless loops")
+    s.title("animated", "sketchy line that boils - 12 drawings per second - seamless loops")
     tw, gap, x0 = 670, 50, 85
     y = 520
     for i, t in enumerate((0.3, 2.4, 4.6, 7.3)):
@@ -496,7 +496,7 @@ def cmd_video(a):
 # ---------------------------------------------------------------- текст карточки товара
 
 TITLE = ("Plushka Kitten Stream Overlay Pack, Animated Cozy Cat Twitch Overlays, Alerts, Emotes, Panels, "
-         "Hand Drawn Pink Kawaii, OBS Streamlabs")
+         "Sketchy Pink Kawaii, OBS Streamlabs")
 TAGS = ["stream overlay pack", "twitch overlay", "animated overlay", "cat stream overlay", "kitten overlay",
         "cozy stream pack", "kawaii overlay", "pink twitch overlay", "obs overlay", "twitch alerts", "twitch panels",
         "twitch emotes", "vtuber overlay"]
@@ -518,9 +518,9 @@ TAGS (13, each up to 20 characters)
 
 DESCRIPTION
 
-Meet Plushka - a small kitten with a notched ear, a pink patch over one eye and a teal scarf, who spends winter evenings on a windowsill. This is a complete animated stream pack built around her: screens, overlays, alerts, transitions, emotes, badges, panels and channel art, all in one hand-drawn style with a limited palette of cream, rose, brown and one teal accent.
+Meet Plushka - a small kitten with a notched ear, a pink patch over one eye and a teal scarf, who spends winter evenings on a windowsill. This is a complete animated stream pack built around her: screens, overlays, alerts, transitions, emotes, badges, panels and channel art, all in one sketchy line style with a limited palette of cream, rose, brown and one teal accent.
 
-Everything is drawn by hand, line by line. No AI-generated images, no stock art. The line is redrawn for every drawing, so it gently "boils" like traditional animation, and the color is printed like a two-ink risograph.
+All the art is original and drawn programmatically, line by line - no image generators, no stock art. The line is redrawn for every drawing, so it gently "boils" like traditional animation, and the color is printed like a two-ink risograph.
 
 WHAT YOU GET ({tot['files']} files, about {zmb:.0f} MB zip)
 
