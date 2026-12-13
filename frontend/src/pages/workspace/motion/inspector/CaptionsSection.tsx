@@ -1,7 +1,10 @@
 // Раздел инспектора: анимированные субтитры, голоса и цвета отдельных слов.
 import { useState } from "react";
-import { CAPTION_STYLES, type CaptionWord, type Layer } from "@/motion";
+import { CAPTION_STYLES, resolveCaptions, type CaptionWord, type Layer } from "@/motion";
+import type { MotionFont } from "@/api/motion";
+import { fontFamilies, pickWeight } from "@/pages/workspace/motion/runtime";
 import { Color, Num, Section, Toggle, type LayerOf, type PatchProps } from "./fields";
+import { FontPicker } from "./FontPicker";
 
 const WORD_COLORS = ["#ffd600", "#22c55e", "#ff3b30", "#22d3ee", "#ff3b8d"];
 /** Фильтр голосов слоя субтитров: все, только главный (A), только остальные. */
@@ -76,13 +79,18 @@ export function CaptionsSection({
   onChange,
   onSeek,
   patchProps,
+  fonts = [],
 }: {
   layer: LayerOf<"captions">;
   words: CaptionWord[];
   onChange: (next: Layer) => void;
   onSeek: (t: number) => void;
   patchProps: PatchProps;
+  fonts?: MotionFont[];
 }) {
+  // Шрифт и толщина — как их видит движок: ручные поверх пресета стиля.
+  const resolved = resolveCaptions(layer.props);
+  const famWeights = fontFamilies(fonts).find((f) => f.family === resolved.font)?.weights ?? [400, 700, 800, 900];
   return (
     <Section title="Анимированные субтитры">
       <div className="li-cap-styles">
@@ -108,6 +116,27 @@ export function CaptionsSection({
             {st.name}
           </button>
         ))}
+      </div>
+      <div className="li-row">
+        <div className="li-grow fp-field">
+          <span className="li-cap">Шрифт</span>
+          <FontPicker
+            value={resolved.font}
+            weight={resolved.weight}
+            fonts={fonts}
+            onPick={(row) => patchProps({ font: row.family, ...pickWeight(row.weights, resolved.weight) })}
+          />
+        </div>
+        <label>
+          <span className="li-cap">Толщина</span>
+          <select className="input" value={resolved.weight} onChange={(e) => patchProps({ weight: Number(e.target.value) })}>
+            {(famWeights.includes(resolved.weight) ? famWeights : [...famWeights, resolved.weight].sort((a, b) => a - b)).map((w) => (
+              <option key={w} value={w}>
+                {w}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <div className="li-row">
         <Num label="Слов" value={layer.props.maxWords ?? 3} min={1} max={8} onChange={(maxWords) => patchProps({ maxWords })} />

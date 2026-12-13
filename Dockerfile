@@ -133,6 +133,15 @@ COPY vendor/yunet.onnx /opt/models/yunet.onnx
 COPY vendor/yolox_nano.onnx /opt/models/yolox_nano.onnx
 # Fonts for motion layers (OFL, committed to the repo — see vendor/fonts/LICENSES.md).
 COPY vendor/fonts /app/vendor/fonts
+# Font catalog (app/font_catalog.json, OFL-1.1 with full Cyrillic): the families not committed to vendor/fonts
+# are fetched here as static Google Fonts TTFs, pinned URL + sha256 (stdlib-only script, data only), into the
+# same folder + registry catalog-fonts.json — so the editor preview, the motion compositor and libass (fontsdir)
+# all see them. A family that fails to download becomes an alias of its fallback (build does not fail);
+# FONTS_CATALOG=offline skips the network entirely. Licenses: docs/NOTICE-fonts.md.
+ARG FONTS_CATALOG=""
+COPY app/font_catalog.json /app/app/font_catalog.json
+COPY tools/fetch_fonts.py /app/tools/fetch_fonts.py
+RUN python3 /app/tools/fetch_fonts.py /app/vendor/fonts $( [ "${FONTS_CATALOG}" = "offline" ] && echo --offline )
 
 RUN git clone https://github.com/makiisthenes/TiktokAutoUploader.git /opt/TiktokAutoUploader \
     && cd /opt/TiktokAutoUploader \

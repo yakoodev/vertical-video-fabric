@@ -351,9 +351,11 @@ def font_path(family: str, weight: int = 700) -> str | None:
     """Файл шрифта семейства ``family`` с ближайшей толщиной; нет такого — None."""
     want = str(family or "").strip().lower()
     best: tuple[int, str] | None = None
-    for folder in _font_dirs():
+    # fonts.json — комплект/свои; catalog-fonts.json — каталог, скачанный при сборке (app/font_catalog.py).
+    registries = [(folder, name) for folder in _font_dirs() for name in ("fonts.json", "catalog-fonts.json")]
+    for folder, name in registries:
         try:
-            fonts = json.loads((folder / "fonts.json").read_text(encoding="utf-8"))
+            fonts = json.loads((folder / name).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         for f in fonts if isinstance(fonts, list) else []:

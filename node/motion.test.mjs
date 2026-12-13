@@ -627,6 +627,41 @@ test("CLI: свои шрифты (--user-fonts-dir) — вариативный �
   assert.ok(bold > thin * 1.4, `800: ${bold}, 200: ${thin}`);
 });
 
+test("CLI: шрифты каталога (catalog-fonts.json рядом с fonts.json) регистрируются, псевдоним — файлом запасного", async () => {
+  // Папка как в образе: комплект (fonts.json) + скачанное по каталогу (tools/fetch_fonts.py).
+  const dir = join(tmp, "catalog-fonts");
+  mkdirSync(dir, { recursive: true });
+  for (const f of ["Montserrat-Bold.ttf", "DelaGothicOne-Regular.ttf"]) writeFileSync(join(dir, f), readFileSync(join(FONTS, f)));
+  writeFileSync(join(dir, "fonts.json"), JSON.stringify([{ family: "Montserrat", file: "Montserrat-Bold.ttf", weight: 700, style: "normal" }]));
+  writeFileSync(join(dir, "catalog-fonts.json"), JSON.stringify([
+    { family: "Cat Heavy", file: "DelaGothicOne-Regular.ttf", weight: 400, style: "normal", catalog: true },
+    { family: "Cat Alias", file: "Montserrat-Bold.ttf", weight: 700, style: "normal", catalog: true, alias_of: "Montserrat" },
+  ]));
+  const ink = async (font) => {
+    const comp = { width: 1080, height: 1920, fps: 30, duration: 1,
+      layers: [textLayer({ start: 0, end: 1, props: { text: "ПРИВЕТ МИР", font, weight: 700, size: 140, color: "#ffffff" } })] };
+    const p = writeInputs(`cat-${font.replace(/\s/g, "")}`, comp);
+    const png = join(tmp, `cat-${font.replace(/\s/g, "")}.png`);
+    const r = spawnSync(process.execPath, [CLI, "--comp", p.comp, "--assets", p.assets, "--frame", "0.5", "--png", png, "--fonts-dir", dir],
+      { encoding: "utf8", timeout: 300000 });
+    assert.equal(r.status, 0, r.stderr);
+    const img = await loadImage(readFileSync(png));
+    const cv = createCanvas(img.width, img.height);
+    const ctx = cv.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, img.width, img.height).data;
+    let s = 0;
+    for (let i = 3; i < d.length; i += 4) s += d[i];
+    return s;
+  };
+  const heavy = await ink("Cat Heavy");
+  const alias = await ink("Cat Alias");
+  const base = await ink("Montserrat");
+  // Dela Gothic One заметно жирнее Montserrat Bold; псевдоним рисуется ровно Montserrat.
+  assert.ok(heavy > base * 1.15, `Cat Heavy: ${heavy}, Montserrat: ${base}`);
+  assert.equal(alias, base);
+});
+
 test("CLI: 2 с видео поверх синтетической основы — длительность, размер, кадры", () => {
   const base = join(tmp, "base.mp4");
   const g = spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=1080x1920:rate=30", "-t", "2", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", base], { encoding: "utf8" });

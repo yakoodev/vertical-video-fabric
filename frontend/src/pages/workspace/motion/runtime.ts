@@ -303,9 +303,41 @@ function pumpFonts(): void {
   }
 }
 
+/**
+ * Шрифты каталога, скачанные при сборке (app/font_catalog.json, `catalog: true`), — ещё десяток мегабайт:
+ * их не качаем впрок. FontFace сразу в document.fonts без загрузки — браузер грузит файл, когда семейство
+ * нужно тексту (холст превью, строка выбора шрифта); нужные клипу и выбранные — грузим явно.
+ */
+const lazyFaces = new Map<string, FontFace[]>();
+let lazyWatch = false;
+
+function addLazyFace(family: string, face: FontFace): void {
+  const list = lazyFaces.get(family) ?? [];
+  // Повторный loadMotionFonts (после загрузки своего шрифта) — то же начертание второй раз не добавляем.
+  if (list.some((f) => f.weight === face.weight && f.style === face.style)) return;
+  document.fonts.add(face);
+  list.push(face);
+  lazyFaces.set(family, list);
+  if (!lazyWatch) {
+    lazyWatch = true;
+    // Догрузился шрифт по требованию — ширины строк считались запасным: пересчитать раскладку.
+    document.fonts.addEventListener("loadingdone", () => invalidateTextCache());
+  }
+}
+
+/** Загрузить шрифты каталога этих семейств (нужны клипу, выбраны в списке) — не дожидаясь первого текста. */
+export function ensureFonts(families: Iterable<string>): void {
+  for (const family of families) {
+    for (const face of lazyFaces.get(family) ?? []) {
+      if (face.status === "unloaded") face.load().catch(() => undefined);
+    }
+  }
+}
+
 /** Идёт проигрывание: грузить только эти семейства. null — снова все по очереди. */
 export function holdFontsExcept(families: Iterable<string> | null): void {
   fontsOnly = families ? new Set(families) : null;
+  if (fontsOnly) ensureFonts(fontsOnly);
   pumpFonts();
 }
 
@@ -327,7 +359,8 @@ export function loadMotionFonts(): Promise<MotionFont[]> {
           weight: fontFaceWeight(f),
           style: f.style === "italic" ? "italic" : "normal",
         });
-        fontQueue.push({ family: f.family, face });
+        if (f.catalog && !f.alias_of) addLazyFace(f.family, face);
+        else fontQueue.push({ family: f.family, face });
       }
       pumpFonts();
       return fonts;
@@ -354,15 +387,42 @@ export function fontWeights(f: MotionFont): number[] {
   return out.length ? out : [f.weight];
 }
 
-/** Семейства для выпадающего списка: одно на семейство, с доступными толщинами (свои — с пометкой). */
-export function fontFamilies(fonts: MotionFont[]): { family: string; weights: number[]; label: string; user?: boolean }[] {
-  const byFamily = new Map<string, { family: string; weights: number[]; label: string; user?: boolean }>();
+/** Семейство для выбора шрифта: доступные толщины, категория каталога (свои — «user»). */
+export type FontFamilyRow = {
+  family: string;
+  weights: number[];
+  label: string;
+  user?: boolean;
+  category: string;
+  hint?: string;
+  tags?: string[];
+  alias_of?: string;
+};
+
+/** Семейства для выбора шрифта: одно на семейство, с доступными толщинами (свои — с пометкой). */
+export function fontFamilies(fonts: MotionFont[]): FontFamilyRow[] {
+  const byFamily = new Map<string, FontFamilyRow>();
   for (const f of fonts) {
-    const row = byFamily.get(f.family) ?? { family: f.family, weights: [], label: f.user ? `${f.family} · свой` : f.family, user: f.user };
+    const row = byFamily.get(f.family) ?? {
+      family: f.family,
+      weights: [],
+      label: f.user ? `${f.family} · свой` : f.family,
+      user: f.user,
+      category: f.user ? "user" : f.category || "",
+      hint: f.hint,
+      tags: f.tags,
+      alias_of: f.alias_of,
+    };
     for (const w of fontWeights(f)) if (!row.weights.includes(w)) row.weights.push(w);
     byFamily.set(f.family, row);
   }
   return [...byFamily.values()].map((r) => ({ ...r, weights: r.weights.sort((a, b) => a - b) }));
+}
+
+/** Толщина при смене шрифта: прежняя, если она есть у нового семейства, иначе ближайшая из его толщин. */
+export function pickWeight(weights: number[], current: number): { weight?: number } {
+  if (!weights.length || weights.includes(current)) return {};
+  return { weight: weights.reduce((a, b) => (Math.abs(b - current) < Math.abs(a - current) ? b : a)) };
 }
 
 /** Сбросить загруженный список шрифтов (после загрузки своего) — следующий loadMotionFonts спросит сервер. */

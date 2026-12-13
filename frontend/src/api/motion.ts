@@ -44,6 +44,33 @@ export type MotionFont = {
   variable?: boolean;
   weight_range?: [number, number];
   cyrillic?: boolean | null;
+  /** Категория каталога (app/font_catalog.json): sans, display, meme, condensed, rounded, handwritten, serif, mono, pixel. */
+  category?: string;
+  /** Запасное семейство каталога. */
+  fallback?: string;
+  /** Скачан по каталогу при сборке (не лежит в репозитории): в превью грузится, только когда нужен. */
+  catalog?: boolean;
+  /** Не скачан — запись-псевдоним: рисуется файлом этого семейства. */
+  alias_of?: string;
+};
+
+/** Каталог шрифтов (GET /api/motion/font-catalog). */
+export type FontCatalog = {
+  sample: string;
+  categories: { id: string; label: string }[];
+  families: {
+    family: string;
+    category: string;
+    tags?: string[];
+    hint?: string;
+    weights?: number[];
+    license?: string;
+    source?: string;
+    fallback?: string | null;
+    bundled?: boolean;
+    installed: boolean;
+    alias_of?: string;
+  }[];
 };
 
 export type EmojiItem = { code: string; char: string; name?: string; group?: string; url?: string };
@@ -119,6 +146,8 @@ export const motionApi = {
   voice: (planId: number, layers: unknown[], fps = 30, scale: "clip" | "final" = "clip") =>
     api.post<{ voice: Record<string, VoiceTrackDto>; notes: string[] }>(`/api/clip-plans/${planId}/voice`, { layers, fps, scale }),
   fonts: async () => listOf<MotionFont>(await api.get<unknown>("/api/motion/fonts"), "fonts", "items"),
+  /** Каталог шрифтов (app/font_catalog.json): категории, образец текста, лицензии. */
+  fontCatalog: () => api.get<FontCatalog>("/api/motion/font-catalog"),
   /** Свой шрифт (TTF/OTF/WOFF2): POST /api/motion/fonts; лицензия — на совести загружающего. */
   uploadFont: (file: File, family = "") => {
     const fd = new FormData();

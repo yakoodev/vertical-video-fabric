@@ -99,9 +99,20 @@ def write_ass_subtitles(
     return path
 
 
+def _libass_family(family: str) -> str:
+    """Семейство из каталога шрифтов → имя, которое libass найдёт в fontsdir (app/font_catalog.ass_family:
+    «Manrope» → «Manrope ExtraBold», не скачан — запасное семейство). Свой шрифт и Arial — как есть."""
+    try:
+        from app.font_catalog import ass_family
+
+        return ass_family(family) or family
+    except Exception:  # noqa: BLE001 - без каталога — имя как есть
+        return family
+
+
 def _ass_header(profile: dict, width: int, height: int, side: int = SUBTITLE_SIDE_MARGIN,
                 secondary: bool = False) -> str:
-    font_family = _style_value(profile.get("font_family") or "Arial")
+    font_family = _style_value(_libass_family(profile.get("font_family") or "Arial"))
     font_size = int(profile.get("font_size") or 64)
     alignment = int(profile.get("alignment") or 2)
     margin_v = int(profile.get("margin_v") or 160)

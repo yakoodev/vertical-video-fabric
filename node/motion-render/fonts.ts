@@ -71,22 +71,42 @@ export function installVariableFonts(): void {
   });
 }
 
+/**
+ * Реестры папки шрифтов: `fonts.json` (комплект vendor/fonts или свои data/fonts) и `catalog-fonts.json` —
+ * шрифты каталога app/font_catalog.json, скачанные при сборке образа (tools/fetch_fonts.py; не скачанное —
+ * записи-псевдонимы на файлы запасного семейства). Семейство из fonts.json главнее одноимённого из каталога.
+ */
+function readRegistries(dir: string): FontEntry[] {
+  const out: FontEntry[] = [];
+  const taken = new Set<string>();
+  for (const name of ["fonts.json", "catalog-fonts.json"]) {
+    const listPath = join(dir, name);
+    if (!existsSync(listPath)) {
+      if (name === "fonts.json") log(`шрифты: нет ${listPath} — рисуем системными`);
+      continue;
+    }
+    let list: FontEntry[] = [];
+    try {
+      list = JSON.parse(readFileSync(listPath, "utf8"));
+    } catch (err) {
+      log(`шрифты: не читается ${name} (${(err as Error).message})`);
+      continue;
+    }
+    const mine = new Set<string>();
+    for (const f of Array.isArray(list) ? list : []) {
+      if (!f?.family || taken.has(f.family.toLowerCase())) continue;
+      mine.add(f.family.toLowerCase());
+      out.push(f);
+    }
+    for (const fam of mine) taken.add(fam);
+  }
+  return out;
+}
+
 export function registerFonts(dir: string | undefined): number {
   if (!dir) return 0;
-  const listPath = join(dir, "fonts.json");
-  if (!existsSync(listPath)) {
-    log(`шрифты: нет ${listPath} — рисуем системными`);
-    return 0;
-  }
-  let list: FontEntry[] = [];
-  try {
-    list = JSON.parse(readFileSync(listPath, "utf8"));
-  } catch (err) {
-    log(`шрифты: не читается fonts.json (${(err as Error).message})`);
-    return 0;
-  }
   let n = 0;
-  for (const f of Array.isArray(list) ? list : []) {
+  for (const f of readRegistries(dir)) {
     if (!f?.file || !f.family) continue;
     const path = join(dir, f.file);
     if (!existsSync(path)) continue;

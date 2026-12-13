@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { TextStyle } from "@/motion";
 import { motionApi, type MotionFont } from "@/api/motion";
-import { fontFamilies, reloadMotionFonts } from "@/pages/workspace/motion/runtime";
+import { fontFamilies, pickWeight, reloadMotionFonts } from "@/pages/workspace/motion/runtime";
 import { Color, Num, Swatches, Toggle } from "./fields";
+import { FontPicker } from "./FontPicker";
 
 /** Стиль текста — общий у «Текста» и «Счётчика». */
 export function TextStyleFields({
@@ -42,17 +43,15 @@ export function TextStyleFields({
   return (
     <>
       <div className="li-row">
-        <label className="li-grow">
+        <div className="li-grow fp-field">
           <span className="li-cap">Шрифт</span>
-          <select className="input" value={style.font ?? ""} onChange={(e) => onPatch({ font: e.target.value })}>
-            {!style.font ? <option value="">По умолчанию</option> : null}
-            {families.map((f) => (
-              <option key={f.family} value={f.family} style={{ fontFamily: f.family }}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          <FontPicker
+            value={style.font}
+            weight={style.weight ?? 800}
+            fonts={fonts}
+            onPick={(row) => onPatch({ font: row.family, ...pickWeight(row.weights, style.weight ?? 800) })}
+          />
+        </div>
         <label>
           <span className="li-cap">Толщина</span>
           <select className="input" value={style.weight ?? 800} onChange={(e) => onPatch({ weight: Number(e.target.value) })}>

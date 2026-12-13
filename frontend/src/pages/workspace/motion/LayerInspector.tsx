@@ -129,7 +129,7 @@ export function LayerInspector({ layer, words = [], fonts, now, clipDuration, on
 
       {layer.type === "physics" ? <PhysicsSection layer={layer} patchProps={patchProps} /> : null}
 
-      {layer.type === "captions" ? <CaptionsSection layer={layer} words={words} onChange={onChange} onSeek={onSeek} patchProps={patchProps} /> : null}
+      {layer.type === "captions" ? <CaptionsSection layer={layer} words={words} onChange={onChange} onSeek={onSeek} patchProps={patchProps} fonts={fonts} /> : null}
 
       {layer.type === "counter" ? <CounterSection layer={layer} fonts={fonts} refWidth={refWidth} patchProps={patchProps} /> : null}
 
