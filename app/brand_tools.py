@@ -298,8 +298,15 @@ def h_build_app_promo(ctx: ToolContext, args: dict) -> dict:
         "music": built["music"],
         "notes": built["notes"],
     }
+    from app.pacing_rules import check_promo
+
+    # Темп по правилам моушна (хук ≤ 9 слов, 3–8 сцен, сцена ≈ 1.2 + 0.37·слов титра) — предупреждения, не отказ.
+    pacing = check_promo(spec["hook"], [{"title": s.get("title"), "start": s.get("start"), "end": s.get("end")}
+                                        for s in plan["scenes"]], duration)
+    if pacing:
+        out["pacing"] = pacing
     if skipped_sfx:
-        out["sounds_skipped"] = (f"нет в паке звуков: {', '.join(sorted(set(skipped_sfx)))} — без них; свои — "
+        out["sounds_skipped"] =(f"нет в паке звуков: {', '.join(sorted(set(skipped_sfx)))} — без них; свои — "
                                  "search_pack freesound")
     if out_fmt != promo_scaffold.SCAFFOLD_FORMAT:
         out["format"] = (f"клип {out_fmt}: заготовка размечена в {promo_scaffold.SCAFFOLD_FORMAT} (layers_format) и "

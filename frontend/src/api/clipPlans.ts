@@ -38,6 +38,8 @@ export interface AiMontageProposal {
     inserts?: { asset_id: number; at: number; duration: number; mode: string; reason?: string }[];
   };
   rationale: string[];
+  /** Темп по правилам моушна (хук ≤ 9 слов, 3–8 сцен, сцена ≈ 1.2 + 0.37·слов с) — предупреждения, не отказ. */
+  pacing?: string[];
   attempts: number;
   model: string;
   has_transcript: boolean;

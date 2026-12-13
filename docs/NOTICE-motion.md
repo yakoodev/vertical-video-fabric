@@ -145,3 +145,20 @@ ideas: bang-motion (MIT) — объяснялки на GSAP/Three.js. Взяты
 - Где лежит: `frontend/src/motion/textanim.ts`, `frontend/src/motion/textAnimators.json`,
   `frontend/src/motion/behaviors.ts`, `frontend/src/motion/masks.ts`, `frontend/src/motion/layers/text.ts`
   (`makeAnimatorFx`), `app/motion_limits.py`, `app/motion_schema.py` (`TEXT_ANIMATOR`).
+
+## kasfulk/effectcraft-motion-skills — MIT License
+
+- Проект: effectcraft-motion-skills, https://github.com/kasfulk/effectcraft-motion-skills (разбор —
+  `docs/research/artcraft-2026-12-13.md`, пункт 7 «Что берём»). Copyright (c) 2026 Kasfulkurniawan. MIT License.
+- Что взято:
+  - числа темпа из `reference/craft.md`: хук ≤ 9 слов, 3–8 сцен, длина сцены 1.2 + 0.37·слов + 0.25·пунктов
+    данных в пределах 2.5–7 с, ролик 20–45 с, финал ≤ 8 слов и призыв ≤ 5;
+  - проверка листа кадров из `reference/review.md`: шесть строк наблюдений до оценки, семь линз с планкой 8,
+    три худшие проблемы с номером кадра, карточка правки.
+- Изменения: числа стали предупреждениями обзора плана (`app/pacing_rules.py`: ИИ-монтаж кусков исходника — сцена
+  = куски подряд с вырезанными паузами, слова — по расшифровке, без слов проверки молчат; заготовка промо —
+  `build_app_promo`), правило 7 в промпте ИИ-монтажа и пункт 8 чек-листа промо; проверка листа переведена и
+  вписана в круг Gauntlet (`docs/playbooks/gauntlet.md`): баллы в круг не пишутся, линза ниже планки — пункт P0/P1,
+  карточка правки опирается на `fix_proof`.
+- Где лежит: `app/pacing_rules.py`, `app/ai/montage.py`, `app/ai/editor_agent_prompts.py`, `app/brand_tools.py`,
+  `docs/playbooks/gauntlet.md`.
