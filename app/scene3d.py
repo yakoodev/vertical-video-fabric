@@ -386,6 +386,11 @@ def validate_spec(spec: Any, *, packs: Path | None = None, check_assets: bool = 
         if o["kind"] == "hud" and not o.get("values"):
             raise SceneSpecError(f"overlays[{i}]: у HUD нужны values [{{t, value}}]")
 
+    # Слой принципов анимации: рисованные 2D-эффекты и линия действия (app/scene3d_anim_spec.py).
+    from app.scene3d_anim_spec import validate_animation
+
+    validate_animation(spec.get("animation"), duration=duration, chars=set(chars), warnings=warnings)
+
     errors, cc0_warn = cc0_problems(spec, check_assets)
     if errors:
         raise SceneSpecError("; ".join(errors))

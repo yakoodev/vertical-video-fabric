@@ -1011,7 +1011,9 @@ class Engine {
     const px = g.getImageData(0, 0, 27, 48).data;
     let sum = 0;
     for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
-    return { t, luma: sum / (px.length / 4) };
+    // Журнал кадра слоя анимации (линия действия, видимые 2D-эффекты) — только если слой их ведёт.
+    const anim = this.anim.frameLog(t);
+    return anim ? { t, luma: sum / (px.length / 4), anim } : { t, luma: sum / (px.length / 4) };
   }
 
   /** Сведения для проверки сцены: где кто, габариты объектов на t. */
