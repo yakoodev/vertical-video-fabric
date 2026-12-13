@@ -11,6 +11,7 @@ import { DEFAULT_FONT, emojiFont, emojiRef, fontString, graphemes, isEmoji } fro
 import { decorGlyph, drawDecorGlyph, type DecorGlyph } from "../glyphs";
 import { animDuration, DEFAULT_IN_DURATION, type LayerState, type Reveal } from "../animate";
 import { hashString, rand01 } from "../keys";
+import { animatorReach, animatorUnits, IDENTITY_FX, resolveAnimator, type UnitFx } from "../textanim";
 import type { Ctx2D, Highlight, RenderEnv, TextLayer, TextStyle } from "../types";
 import { clearShadow, drawImageLike, fillRoundRect, rgba, roundRectPath, type LayerRenderer } from "./common";
 import {
@@ -406,6 +407,8 @@ function wordView(
   slotIdx = -1,
 ): WordView | null {
   if (!reveal) return { graphemes: word.g, scale: 1, alpha: 1 };
+  // Текстовый аниматор: слово целиком, каждую букву ведёт charFx (makeAnimatorFx).
+  if (reveal.mode === "animator") return { graphemes: word.g, scale: 1, alpha: 1 };
   if (reveal.mode === "letters") {
     // Слово видно с первой своей буквы; буквы прячет и роняет charFx.
     return letterProgress(L, reveal.fraction, word.gStart) > 0 ? { graphemes: word.g, scale: 1, alpha: 1 } : null;
@@ -556,7 +559,10 @@ function drawSegs(ctx: Ctx2D, segs: Seg[], x: number, baseline: number, cy: numb
  * Как рисовать графему номер `gi` (во всём тексте, как у typewriter): сдвиг вниз `dy` (опорн. px)
  * и символ `ch` вместо неё (расшифровка); null — ещё не видна.
  */
-type CharFx = (gi: number, g: string) => { dy: number; ch: string; alpha?: number; scale?: number } | null;
+type CharFx = (
+  gi: number,
+  g: string,
+) => { dy: number; ch: string; alpha?: number; scale?: number; dx?: number; rot?: number; blur?: number; px?: number } | null;
 
 /** Перебор символов расшифровки — 20 смен в секунду (не кадр превью: превью и рендер совпадают). */
 export const SCRAMBLE_RATE = 20;
@@ -611,6 +617,72 @@ function makeCharFx(L: TextLayout, fx: TextFx, scramble: number | null, letters:
   };
 }
 
+/**
+ * Текстовый аниматор (textanim.ts): у каждой графемы — состояние её единицы (буквы, слова или строки) и сдвиг
+ * разрядки: разрядка после буквы толкает следующие, строка остаётся выровненной (по центру — расходится в обе
+ * стороны). Масштаб и поворот слова/строки — вокруг центра своей единицы (как Anchor Point Grouping в AE), буквы —
+ * вокруг своего. Волна букв (цикл wave) — поверх.
+ */
+function makeAnimatorFx(L: TextLayout, reveal: Reveal, fx: TextFx, align: TextStyle["align"]): CharFx {
+  const a = resolveAnimator(reveal.animator, reveal.seed ?? fx.seed);
+  const chars = L.lines.reduce((n, line) => n + line.words.reduce((m, w) => m + w.g, 0), 0);
+  const n = a.unit === "char" ? chars : a.unit === "word" ? L.totalWords : L.lines.length;
+  const units = animatorUnits(a, reveal.fraction, n);
+  const table: (UnitFx & { tx: number; px?: number })[] = [];
+  const left = -L.w / 2;
+  L.lines.forEach((line, li) => {
+    const row: { gi: number; u: UnitFx; w: LaidWord }[] = [];
+    for (const w of line.words)
+      for (let k = 0; k < w.g; k++) {
+        const idx = a.unit === "char" ? w.gStart - w.index + k : a.unit === "word" ? w.index : li;
+        row.push({ gi: w.gStart + k, u: units[idx] ?? IDENTITY_FX, w });
+      }
+    const extra = row.slice(0, -1).reduce((sum, c) => sum + c.u.tracking, 0);
+    let acc = align === "left" ? 0 : align === "right" ? -extra : -extra / 2;
+    const shifts = row.map((c) => {
+      const tx = acc;
+      acc += c.u.tracking;
+      return tx;
+    });
+    const mean = (xs: number[]) => (xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : 0);
+    const lineShift = mean(shifts);
+    row.forEach((c, j) => {
+      let px: number | undefined;
+      if (a.unit === "line") px = left + line.x0 + line.w / 2 + lineShift - shifts[j];
+      else if (a.unit === "word") {
+        const own = shifts.filter((_, k) => row[k].w === c.w);
+        px = left + line.x0 + c.w.x + c.w.w / 2 + mean(own) - shifts[j];
+      }
+      table[c.gi] = { ...c.u, tx: shifts[j], px };
+    });
+  });
+  const amp = L.size * 0.12 * fx.wave;
+  const phase = Math.PI * 2 * 0.9 * fx.waveSpeed * fx.local;
+  return (gi, g) => {
+    const u = table[gi];
+    const wave = amp ? -amp * Math.sin(phase - gi * 0.55) : 0;
+    if (!u) return { dy: wave, ch: g };
+    if (u.alpha <= 0.001 || u.scale <= 0.001) return null;
+    return { dx: u.dx + u.tx, dy: u.dy + wave, ch: g, alpha: u.alpha, scale: u.scale, rot: u.rot, blur: u.blur, px: u.px };
+  };
+}
+
+/** Цвет размытой буквы (тень-размытие): заливка, у градиента — белый; обводка — её цвет. */
+function blurColor(ctx: Ctx2D, pass: Pass): string {
+  const paint = pass === "fill" ? ctx.fillStyle : ctx.strokeStyle;
+  return typeof paint === "string" ? paint : "#ffffff";
+}
+
+/** Свои сдвиг по x и поворот графемы вокруг её центра (x, y); вызывать внутри save/restore. */
+function glyphMove(ctx: Ctx2D, v: { dx?: number; rot?: number }, x: number, y: number): void {
+  if (v.dx) ctx.translate(v.dx, 0);
+  if (v.rot) {
+    ctx.translate(x, y);
+    ctx.rotate((v.rot * Math.PI) / 180);
+    ctx.translate(-x, -y);
+  }
+}
+
 /** Сегменты по одной графеме: позиции — по ширине префикса (кернинг строки сохраняется). */
 function drawSegsFx(
   ctx: Ctx2D,
@@ -634,8 +706,11 @@ function drawSegsFx(
       if (v) {
         ctx.save();
         ctx.translate(0, v.dy);
-        glyphTransform(ctx, v, cx + s.w / 2, cy);
-        drawSegs(ctx, [s], cx, baseline, cy, L, pass, env, cells);
+        const pivot = v.px ?? cx + s.w / 2;
+        glyphMove(ctx, v, pivot, cy);
+        glyphTransform(ctx, v, pivot, cy);
+        if (v.blur && v.blur > 0.3) drawBlurred(ctx, v.blur, blurColor(ctx, pass), () => drawSegs(ctx, [s], cx, baseline, cy, L, pass, env, cells));
+        else drawSegs(ctx, [s], cx, baseline, cy, L, pass, env, cells);
         ctx.restore();
       }
       cx += s.w;
@@ -649,13 +724,20 @@ function drawSegsFx(
       if (v && (v.alpha ?? 1) > 0.001) {
         // Подменённая буква — по центру ячейки настоящей: строка не «прыгает» по ширине.
         const off = v.ch === g ? 0 : (next - px - measure(ctx, L.font, L.letterSpacing, v.ch)) / 2;
-        const own = v.alpha !== undefined || v.scale !== undefined;
+        const own = v.alpha !== undefined || v.scale !== undefined || !!v.dx || !!v.rot;
         if (own) {
           ctx.save();
-          glyphTransform(ctx, v, cx + (px + next) / 2, cy + v.dy);
+          // Центр масштаба и поворота: своя буква или вся единица (слово, строка) — px.
+          const pivot = v.px ?? cx + (px + next) / 2;
+          glyphMove(ctx, v, pivot, cy + v.dy);
+          glyphTransform(ctx, v, pivot, cy + v.dy);
         }
-        if (pass === "stroke") ctx.strokeText(v.ch, cx + px + off, baseline + v.dy);
-        else ctx.fillText(v.ch, cx + px + off, baseline + v.dy);
+        const paint = () => {
+          if (pass === "stroke") ctx.strokeText(v.ch, cx + px + off, baseline + v.dy);
+          else ctx.fillText(v.ch, cx + px + off, baseline + v.dy);
+        };
+        if (v.blur && v.blur > 0.3) drawBlurred(ctx, v.blur, blurColor(ctx, pass), paint);
+        else paint();
         if (own) ctx.restore();
       }
       prefix += g;
@@ -791,7 +873,12 @@ export function drawTextLayout(
   const scramble = reveal?.mode === "scramble" ? reveal.fraction : null;
   const letters = reveal?.mode === "letters" ? reveal.fraction : null;
   const fxOr: TextFx = fx ?? { seed: 1, local: 0, wave: 0, waveSpeed: 1, highlight: 1 };
-  const chars = (fx && (fx.wave > 0 || scramble !== null)) || letters !== null ? makeCharFx(L, fxOr, scramble, letters) : null;
+  const chars =
+    reveal?.mode === "animator"
+      ? makeAnimatorFx(L, reveal, fxOr, opts.align ?? "center")
+      : (fx && (fx.wave > 0 || scramble !== null)) || letters !== null
+        ? makeCharFx(L, fxOr, scramble, letters)
+        : null;
   const masked = reveal?.mode === "rise" || reveal?.mode === "slot";
   const slotIdx = reveal?.mode === "slot" ? slotWordIndex(L, opts.highlight) : -1;
   ctx.textAlign = "left";
@@ -1020,9 +1107,14 @@ export const textRenderer: LayerRenderer<TextLayer> = {
   measure(ctx, layer, st, env) {
     const L = cachedLayout(ctx, layer.props, envFont(env));
     const size = textBoxSize(L, layer.props);
-    // Глитч и волна выходят за рамку текста — запас промежуточному холсту.
-    const room = st.glitch > 0 ? L.size * 0.8 : st.wave > 0 ? L.size * 0.3 * st.wave : 0;
-    return room ? { w: size.w + room * 2, h: size.h + room } : size;
+    // Глитч, волна и текстовый аниматор выходят за рамку текста — запас промежуточному холсту.
+    let room = st.glitch > 0 ? L.size * 0.8 : st.wave > 0 ? L.size * 0.3 * st.wave : 0;
+    if (st.reveal?.mode === "animator") {
+      const r = animatorReach(resolveAnimator(st.reveal.animator));
+      const longest = Math.max(1, ...L.lines.map((l) => l.words.reduce((n, w) => n + w.g + 1, 0)));
+      room = Math.max(room, r.move + r.blur * 2 + L.size * (Math.max(0, r.grow) + (r.rot ? 0.5 : 0)) + (r.tracking * longest) / 2);
+    }
+    return room ? { w: size.w + room * 2, h: size.h + room * (st.reveal?.mode === "animator" ? 2 : 1) } : size;
   },
   draw(ctx, layer, st, env) {
     if (!layer.props.text) return;

@@ -59,6 +59,7 @@ import type { Levels } from "./levels";
 import { drawLayerGroup, planGroups } from "./groups";
 import type { BlendMode, CameraKey, CaptionWord, ChatMessage, Composition, Ctx2D, FxLayer, GroupLayer, Layer, LayerType, RenderEnv, SceneLayer, ScratchCanvas, TrackedTextLayer, TrailLayer, VoiceTrack } from "./types";
 import { layerUnit, refSize } from "./types";
+import { clipMask } from "./masks";
 
 const RENDERERS: Partial<Record<LayerType, LayerRenderer>> = {
   text: textRenderer as LayerRenderer,
@@ -653,8 +654,8 @@ function scratchFor(env: RenderEnv, w: number, h: number): { canvas: ScratchCanv
 /** Описанный прямоугольник повёрнутого слоя на холсте, с полями под обводку и тень. */
 function deviceBounds(st: LayerState, size: { w: number; h: number }, env: RenderEnv, margin: number) {
   const k = layerUnit(env) * st.scale;
-  const hw = (size.w / 2) * k + margin;
-  const hh = (size.h / 2) * k + margin;
+  const hw = (size.w / 2) * k * (st.sx ?? 1) + margin;
+  const hh = (size.h / 2) * k * (st.sy ?? 1) + margin;
   const a = (st.rotation * Math.PI) / 180;
   const c = Math.abs(Math.cos(a));
   const s = Math.abs(Math.sin(a));
@@ -675,11 +676,16 @@ function applyLayerTransform(ctx: Ctx2D, st: LayerState, env: RenderEnv, ox = 0,
   const k = layerUnit(env);
   ctx.translate(st.x * env.width - ox, st.y * env.height - oy);
   if (st.rotation) ctx.rotate((st.rotation * Math.PI) / 180);
-  ctx.scale(st.scale * k, st.scale * k);
+  // Растяжение по осям (цикл rubberBand) — в системе слоя, после поворота.
+  ctx.scale(st.scale * k * (st.sx ?? 1), st.scale * k * (st.sy ?? 1));
 }
 
-/** Маска wipe: раскрытие слева направо в системе слоя (поворачивается вместе с ним). */
+/**
+ * Маска wipe: раскрытие слева направо в системе слоя (поворачивается вместе с ним); фигурные маски входа
+ * (masks.ts: часы, жалюзи, пиксели…) — по рамке слоя с тем же запасом.
+ */
 function applyWipe(ctx: Ctx2D, st: LayerState, size: { w: number; h: number }): void {
+  if (st.mask && st.mask.p < 1) clipMask(ctx, st.mask, -size.w / 2 - 8, -size.h / 2 - 8, size.w + 16, size.h + 16);
   if (st.wipe >= 1) return;
   const pad = 60;
   const w = size.w + pad * 2;

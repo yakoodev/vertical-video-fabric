@@ -11,16 +11,20 @@ import { hashString, interpolateKeys, noise1, rand01 } from "./keys";
 import { pathPosition } from "./motionpath";
 import type { Crop, InOut, InOutType, Layer, LayerKeys, LayerType, Loop, LoopType } from "./types";
 import { reactAt, type Levels } from "./levels";
+import { behaviorDelta, isBehavior } from "./behaviors";
+import { isMaskKind, MASK_EASE, maskScale, mergeMask, type LayerMask } from "./masks";
+import type { TextAnimatorSpec } from "./textanim";
 import { REF_H, REF_W } from "./types";
 
 /**
  * chars — typewriter, words — слова с pop, rise — слова выезжают снизу из-под маски строки,
  * scramble — буквы перебираются случайными символами и «расшифровываются» слева направо;
  * входы слов: focus — из размытия в резкость, colorize — из серого в цвет, slot — одно слово
- * прокручивается барабаном, letters — буквы падают по одной (имя).
+ * прокручивается барабаном, letters — буквы падают по одной (имя); animator — текстовый аниматор (textanim.ts):
+ * его настройки в `animator`, зерно порядка «вразнобой» — `seed`.
  */
-export type RevealMode = "chars" | "words" | "rise" | "scramble" | "focus" | "colorize" | "slot" | "letters";
-export type Reveal = { mode: RevealMode; fraction: number };
+export type RevealMode = "chars" | "words" | "rise" | "scramble" | "focus" | "colorize" | "slot" | "letters" | "animator";
+export type Reveal = { mode: RevealMode; fraction: number; animator?: TextAnimatorSpec; seed?: number };
 
 /** Входы слов текста (in/out text): у остальных слоёв — fade. */
 export const WORD_ENTRANCES = ["focus", "colorize", "slot", "letters"] as const;
@@ -59,6 +63,11 @@ export type LayerState = {
   z: number;
   rotX: number;
   rotY: number;
+  /** Фигурная маска входа/выхода (masks.ts): clockWipe, blinds, pixelDissolve…; нет — без маски. */
+  mask?: LayerMask | null;
+  /** Растяжение по осям слоя (цикл rubberBand): множители к scale по x и y; нет — 1. */
+  sx?: number;
+  sy?: number;
 };
 
 export const DEFAULT_IN_DURATION = 0.35;
@@ -169,6 +178,8 @@ function effectiveType(type: InOutType, layerType: LayerType): InOutType {
   if ((type === "glitch" || type === "scramble") && layerType !== "text") return "fade";
   // Входы слов — только у текста (как нормализация бэкенда: у прочих — fade).
   if ((WORD_ENTRANCES as readonly string[]).includes(type) && layerType !== "text") return "fade";
+  // Текстовый аниматор — только у текста.
+  if (type === "animator" && layerType !== "text") return "fade";
   if (layerType === "fx" && type !== "none" && type !== "fade") return "fade";
   return type;
 }
@@ -192,10 +203,26 @@ const STOMP_HIT = 0.38;
  * (`in.ease`: "spring(0.5)", "outBack"…) вместо встроенной у сдвига, масштаба, поворота, wipe и draw; прозрачность
  * и размытие идут своей — им пружинить нельзя.
  */
-function applyInOut(st: LayerState, type: InOutType, a: number, seed: number, local: number, ref: { w: number; h: number }, curve?: string): void {
+function applyInOut(
+  st: LayerState,
+  type: InOutType,
+  a: number,
+  seed: number,
+  local: number,
+  ref: { w: number; h: number },
+  curve?: string,
+  animator?: TextAnimatorSpec,
+): void {
   if (a >= 1) return;
   const p = clamp01(a);
   const mv = (builtin: string) => ease(curve || builtin, p);
+  if (isMaskKind(type)) {
+    // Маска раскрывается своей кривой (in.ease её заменяет); у линзы слой ещё и «втягивается» из крупного.
+    const m = clamp01(mv(MASK_EASE[type]));
+    st.mask = mergeMask(st.mask, { kind: type, p: m });
+    st.scale *= maskScale(type, p);
+    return;
+  }
   switch (type) {
     case "none":
       return;
@@ -260,6 +287,10 @@ function applyInOut(st: LayerState, type: InOutType, a: number, seed: number, lo
     case "slot":
     case "letters":
       st.reveal = mergeReveal(st.reveal, { mode: type, fraction: p });
+      return;
+    case "animator":
+      // Свой ход у аниматора — его ease (пресет); p — линейная доля входа.
+      st.reveal = mergeReveal(st.reveal, { mode: "animator", fraction: p, animator, seed });
       return;
     case "glitch":
       // Расслоение и срезы сильные в начале и сходят на нет к концу входа; мерцает рендерер.
@@ -391,6 +422,20 @@ function applyLoop(st: LayerState, layer: Layer, loop: Loop, index: number, loca
       st.opacity *= 1 - Math.min(1, amount) * 0.85 * off;
       return;
     }
+    default: {
+      // Поведения данными (behaviors.ts): orbit, pendulum, heartbeat, rubberBand, strobe…
+      const kind = effectiveLoop(loop.type, layer.type);
+      if (!isBehavior(kind)) return;
+      const d = behaviorDelta(kind, local, speed, amount, base);
+      st.x += d.dx / ref.w;
+      st.y += d.dy / ref.h;
+      st.rotation += d.rot;
+      st.scale *= d.scale;
+      if (d.sx !== 1) st.sx = (st.sx ?? 1) * d.sx;
+      if (d.sy !== 1) st.sy = (st.sy ?? 1) * d.sy;
+      st.opacity *= d.opacity;
+      return;
+    }
   }
 }
 
@@ -480,9 +525,9 @@ export function resolveLayer(
 
   const seed = hashString(layer.id || "layer");
   const dIn = animDuration(layer.in, dur, DEFAULT_IN_DURATION);
-  if (dIn > 0 && layer.in) applyInOut(st, effectiveType(layer.in.type, layer.type), local / dIn, seed, local, ref, layer.in.ease);
+  if (dIn > 0 && layer.in) applyInOut(st, effectiveType(layer.in.type, layer.type), local / dIn, seed, local, ref, layer.in.ease, layer.in.animator);
   const dOut = animDuration(layer.out, dur, DEFAULT_OUT_DURATION);
-  if (dOut > 0 && layer.out) applyInOut(st, effectiveType(layer.out.type, layer.type), (dur - local) / dOut, seed, local, ref, layer.out.ease);
+  if (dOut > 0 && layer.out) applyInOut(st, effectiveType(layer.out.type, layer.type), (dur - local) / dOut, seed, local, ref, layer.out.ease, layer.out.animator);
   applyLoops(st, layer, local, ref);
   applyReact(st, layer, t, levels, ref);
 
