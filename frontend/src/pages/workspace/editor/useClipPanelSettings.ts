@@ -383,7 +383,7 @@ export function useClipPanelSettings({
   return {
     cutsRef, muteRef, gainRef, audioEditRef, flushSettings, presetId, subsOn, subId, subEngine, bannerOn, bannerId,
     musicOn, setMusicOn, trackId, setTrackId, musicStartSec, setMusicStartSec, mirror, transition, cover, layers,
-    camera, mute, aspect, layersFmt, setSettingsNonce, bannerHeightPct, bannerPosPct, subPosPct, patchTransition,
+    camera, mute, aspect, layersFmt, settingsNonce, setSettingsNonce, bannerHeightPct, bannerPosPct, subPosPct, patchTransition,
     patchCover, transitionOpts, agentRunningRef, applyToFavorites, setPresetId, setSubsOn, setSubId, setSubEngine,
     setBannerOn, setBannerId, setMirror, inserts, setInserts, setLayers, setCamera, layout, setLayout, cuts, setCuts,
     backdrop, setBackdrop, setMute, gain, setGain, audioEdit, setAudioEdit, mixSettings, setMixSettings, setAspect,

@@ -1,0 +1,92 @@
+/* Панель «Изменения ИИ» в редакторе (AiChangesPanel.tsx): что сделал ИИ с точки возврата. */
+.aic-btn { display: inline-flex; align-items: center; gap: 6px; }
+.aic-btn.on { border-color: var(--warn); }
+.aic-btn-count {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.aic-dock {
+  position: fixed;
+  right: 16px;
+  top: calc(var(--top-h) + 52px);
+  z-index: 61;
+  width: 360px;
+  max-height: min(70vh, 680px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--r);
+  background: rgba(21, 18, 30, 0.97);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-2), var(--inner-hi);
+  backdrop-filter: blur(8px);
+}
+.aic-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 13px; }
+.aic-head-title { display: grid; gap: 2px; }
+.aic-origins { font-size: 11.5px; }
+.aic-warn {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.aic-list { overflow: auto; display: grid; gap: 10px; min-height: 0; }
+.aic-group { display: grid; gap: 4px; }
+.aic-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  min-height: 24px;
+}
+.aic-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.aic-item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border-left: 2px solid var(--border);
+  font-size: 12.5px;
+}
+.aic-item--added { border-left-color: var(--success); }
+.aic-item--removed { border-left-color: var(--danger); }
+.aic-item--changed { border-left-color: var(--warn); }
+.aic-mark { font-size: 13px; text-align: center; }
+.aic-item--added .aic-mark { color: var(--success); }
+.aic-item--removed .aic-mark { color: var(--danger); }
+.aic-item--changed .aic-mark { color: var(--warn); }
+.aic-item--removed .aic-label { text-decoration: line-through; text-decoration-color: var(--text-dim); }
+.aic-text { display: grid; min-width: 0; }
+.aic-label, .aic-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aic-detail { font-size: 11px; }
+.aic-time {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+.aic-time:hover, .aic-time:focus-visible { color: var(--text); background: var(--surface-3); }
+.aic-undo { padding-inline: 8px; }
+.aic-steps { font-size: 11.5px; }
+.aic-steps summary { cursor: pointer; }
+.aic-steps ol { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; color: var(--text-dim); }
+.aic-actions { display: flex; gap: 8px; justify-content: flex-end; padding-top: 2px; }
+
+@media (max-width: 900px) {
+  .aic-dock { left: 16px; right: 16px; width: auto; top: auto; bottom: 16px; max-height: 55vh; }
+}
