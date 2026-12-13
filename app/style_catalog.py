@@ -428,6 +428,18 @@ def brief(card: dict) -> dict:
     return out
 
 
+def _slot_guidance(card: dict) -> dict:
+    """Слоты текста и самопроверка кадра из карточки оформления (app/style_cards.json) стиля с пометкой apply."""
+    if not card.get("apply"):
+        return {}
+    try:
+        from app.style_cards import get_style as styled, guidance
+
+        return guidance(styled(str(card["apply"])))
+    except KeyError:
+        return {}
+
+
 def agent_card(card: dict, rules: bool = False) -> dict:
     """Карточка для агента: вид, звук, можно/нельзя, промпт; ``rules`` — с общими правилами режиссуры и техники."""
     out = {**brief(card), "look": card.get("look") or "", "sound": card.get("sound") or "",
@@ -437,6 +449,7 @@ def agent_card(card: dict, rules: bool = False) -> dict:
         out["demo"] = _demo_url(card) or card["demo"]
     if card.get("apply"):
         out["apply_hint"] = f"apply_style(style=\"{card['apply']}\") ставит образ, субтитры, переход, фон и эффект"
+        out.update(_slot_guidance(card))
     if rules:
         out["director"] = director_rules()
         out["technique"] = technique_rules()
@@ -546,6 +559,11 @@ def _card_block(store: Any, clip_plan_id: int) -> str:
         lines.append("Грабли (проблема → исправление): " + "; ".join(card["pitfalls"]))
     if card.get("apply"):
         lines.append(f"Оформление одним вызовом: apply_style(style=\"{card['apply']}\").")
+        extra = _slot_guidance(card)
+        if extra.get("slots"):
+            lines.append("Слоты текста (лимиты, lint_clip slots): " + "; ".join(extra["slots"]))
+        if extra.get("self_check"):
+            lines.append("Самопроверка кадра (да/нет, по view_frame): " + " ".join(extra["self_check"]))
     lines.append(f"Порядок: {FIRST_FRAME_RULE} Правки и замки владельца главнее карточки.")
     return "\n".join(lines)
 

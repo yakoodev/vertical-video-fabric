@@ -14,7 +14,9 @@ CHECKS = ("ui_zones", "reading", "flashes", "freezes", "loop", "audio_mix", "mon
           "layout",
           # Моушн по плану (app/motion_lint*.py, идеи bang-motion): анти-презентация, кегль на телефоне,
           # «названное — показано», живость кадра.
-          "anti_ppt", "phone_text", "entities", "liveness")
+          "anti_ppt", "phone_text", "entities", "liveness",
+          # Слоты текста (app/template_slots.py): лимиты знаков/слов/слов цветом стиля клипа и шаблонов.
+          "slots")
 CHECK_LABELS = {"ui_zones": "зоны площадок", "reading": "темп чтения", "flashes": "вспышки", "freezes": "застывшие куски",
                 "loop": "луп", "audio_mix": "сведение звука", "montage": "монтаж", "fragments": "обрывки",
                 "sub_sync": "субтитры и голос", "voice": "озвучка", "frame0": "кадр 0", "dead": "мёртвые куски",
@@ -22,7 +24,7 @@ CHECK_LABELS = {"ui_zones": "зоны площадок", "reading": "темп ч
                 "slide_chrome": "слайдовая обвязка", "zero_scale": "рост из нуля", "entrances": "входы слов",
                 "assertions": "проверки клипа", "direction": "направление на склейках",
                 "layout": "раскладка графики", "anti_ppt": "не презентация", "phone_text": "текст на телефоне",
-                "entities": "названное — показано", "liveness": "живость кадра"}
+                "entities": "названное — показано", "liveness": "живость кадра", "slots": "слоты текста"}
 PRIORITIES = ("P0", "P1", "P2")
 CHECK_ALIASES = {
     "zones": "ui_zones", "ui": "ui_zones", "ui_zone": "ui_zones", "platform": "ui_zones", "buttons": "ui_zones",
@@ -44,6 +46,7 @@ CHECK_ALIASES = {
     "readability": "phone_text", "phone": "phone_text", "text_size": "phone_text", "читаемость": "phone_text",
     "entity": "entities", "named": "entities", "ner": "entities", "show_named": "entities",
     "alive": "liveness", "motion": "liveness", "живость": "liveness",
+    "slot": "slots", "limits": "slots", "text_limits": "slots", "слоты": "slots",
 }
 
 

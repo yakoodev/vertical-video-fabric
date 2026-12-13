@@ -114,10 +114,17 @@ def h_suggest_cuts(ctx: ToolContext, args: dict) -> dict:
 
     if args.get("pace"):
         return _pace_suggest(ctx, str(args["pace"]))
-    mode = args.get("mode") if args.get("mode") in ("pauses", "fillers", "both") else "both"
+    # Пресет монтажа клипа/проекта (app/edit_presets.py): без своих mode/min_pause/keep_pad режем по нему.
+    from app.edit_presets import pause_args, plan_preset
+
+    preset = plan_preset(ctx.store, ctx.plan_id)
+    by_preset = pause_args(preset) if preset else {}
+    if any(args.get(k) is not None for k in ("mode", "min_pause", "keep_pad")):
+        by_preset = {}
+    mode = args.get("mode") if args.get("mode") in ("pauses", "fillers", "both") else by_preset.get("mode", "both")
     # Явная проверка на None: keep_pad=0 («тишину у слов не оставлять») — законное значение.
-    min_pause = _num(args.get("min_pause"))
-    keep_pad = _num(args.get("keep_pad"))
+    min_pause = _num(args.get("min_pause"), by_preset.get("min_pause"))
+    keep_pad = _num(args.get("keep_pad"), by_preset.get("keep_pad"))
     out = suggest_for_plan(ctx.store, ctx.plan_id, mode, 0.45 if min_pause is None else float(min_pause),
                            0.12 if keep_pad is None else float(keep_pad))
     # Подсказки считаются по словам «кусками подряд» — агенту отдаём шкалу clip (как apply_cuts
@@ -127,6 +134,7 @@ def h_suggest_cuts(ctx: ToolContext, args: dict) -> dict:
             "items": plain_cuts_to_clip(clock, out.get("items") or []), "time": "clip",
             "before_sec": clock.clip_duration,
             "after_sec": round(max(0.0, clock.clip_duration - float(out.get("saved_sec") or 0)), 3),
+            **({"edit_preset": preset["id"]} if by_preset else {}),
             "note": "шкала clip (до вырезов, как слои и субтитры get_clip); передай cuts в apply_cuts как есть"}
 
 

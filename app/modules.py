@@ -568,6 +568,8 @@ CORE_TOOLS: frozenset[str] = frozenset({
     "camera_preset", "flow_transition", "frame_shots", "idle_drift", "add_annotation", "add_physics", "add_code_layer", "code_layer_examples", "add_glitch", "list_motion_templates", "add_motion_template", "set_template_controls", "list_3d_presets",
     # графика по типу фразы и карточки стилей ролика (app/phrase_graphics.py, app/style_cards.py)
     "suggest_graphics", "list_styles", "get_style", "apply_style", "style_brief",
+    # пресеты монтажа: манера (разговорный стрим, подкаст, топ) одним выбором + правила словами (app/edit_presets.py)
+    "list_edit_presets", "get_edit_preset", "apply_edit_preset",
     "check_3d_plan", "list_animations",
     "list_fonts", "upload_font", "search_emoji", "list_packs", "search_pack", "list_assets",
     "upload_image", "upload_video", "add_video_from_source", "freeze_frame", "set_backdrop", "add_insert",

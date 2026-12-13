@@ -48,6 +48,9 @@
   ``phone_text`` — кегль на телефоне (44 / 34 / 30 px при ширине 1080), ``entities`` — названное голосом видно в
   кадре ± 1.5 с, ``liveness`` — сцены дольше 2.5 с без движения (холст).
 
+* ``slots`` — слоты текста (``app/template_slots.py``): тексты слоёв против слотов карточки стиля клипа
+  (заголовок ≤ N знаков, слов цветом, слов на странице субтитров) и против слотов помеченных шаблонов.
+
 * ``sub_sync`` — субтитры против звука, без рендера. Страницы против распознанных слов (app/speech_heard.py, локальный
   whisper, один раз на набор кусков): страница раньше своих слов больше 0.6 с, позже больше 0.7 с, уплывший конец,
   слова, которых не слышно. VAD (app/speech_activity.py): строка в тишине, речь без субтитров перед строкой.
@@ -415,6 +418,15 @@ def lint_clip(store: Any, clip_plan_id: int, checks: Any = None, platforms: Any 
             for c in ("anti_ppt", "phone_text", "entities", "liveness"):
                 if c in wanted:
                     skipped.setdefault(c, f"не удалось проверить: {str(exc)[:160]}")
+
+    if "slots" in wanted:
+        # Слоты текста: лимиты стиля клипа (app/style_cards.json) и шаблонов (app/template_slots.py).
+        from app.template_slots import slot_findings
+
+        try:
+            findings += slot_findings(store, rs, [l for l in layers if isinstance(l, dict) and not l.get("hidden")])
+        except Exception as exc:  # noqa: BLE001 - проверка — подсказка, не роняет lint
+            skipped["slots"] = f"не удалось проверить: {str(exc)[:160]}"
 
     mode = _media_flag(media)
     clip, path = (None, None)

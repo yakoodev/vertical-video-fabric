@@ -65,6 +65,22 @@ def _detect_faces(img: np.ndarray, gray: np.ndarray, face_score: float = 0.7) ->
     return faces
 
 
+def _speaker_faces(img: np.ndarray, gray: np.ndarray, face_score: float):
+    """Лица для выбора говорящего (app/active_speaker): YuNet с точками рта, без модели — рамки Haar."""
+    from app.active_speaker import Face, faces_from_yunet
+
+    if _yunet is None:
+        return [Face(*map(float, f)) for f in _detect_faces(img, gray, face_score)]
+    h, w = img.shape[:2]
+    _yunet.setInputSize((w, h))
+    try:
+        _yunet.setScoreThreshold(float(face_score))
+    except Exception:  # noqa: BLE001 - older builds lack the setter
+        pass
+    ok, rows = _yunet.detect(img)
+    return faces_from_yunet(rows if ok else None)
+
+
 # Faces smaller than this fraction of the frame width are background extras /
 # false positives, not the subject — following them yanks the crop around.
 _MIN_FACE_W_FRAC = 0.05
@@ -280,18 +296,30 @@ def compute_segment_focus(
     per_sec = float(cfg["samples_per_sec"])
     n = samples if samples else max(12, min(120, round(dur * per_sec)))
     fps = n / dur
+    # Кадр по говорящему (app/active_speaker): при нескольких лицах — тот, у кого двигается рот. Лица и рты
+    # ищем на кадре крупнее (на 320 px рот гостя — пара пикселей), основной разбор идёт на прежних 320 px.
+    tracker = None
+    if bool(cfg.get("active_speaker", cfg["use_faces"])) and not first_person:
+        from app.active_speaker import SPEAKER_W, SpeakerTracker
+
+        tracker = SpeakerTracker()
 
     with tempfile.TemporaryDirectory() as td:
         out = Path(td) / "f_%03d.png"
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
-                "-ss", f"{max(0.0, start_sec):.3f}", "-t", f"{dur:.3f}", "-i", local,
-                "-vf", f"fps={fps:.5f},scale={_SAMPLE_W}:-2", "-frames:v", str(n + 1), str(out),
-            ],
-            capture_output=True,
-            timeout=180,
-        )
+        cmd = [
+            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            "-ss", f"{max(0.0, start_sec):.3f}", "-t", f"{dur:.3f}", "-i", local,
+        ]
+        if tracker is not None:
+            cmd += [
+                "-filter_complex",
+                f"fps={fps:.5f},split=2[a][b];[a]scale={_SAMPLE_W}:-2[lo];[b]scale='min({SPEAKER_W},iw)':-2[hi]",
+                "-map", "[lo]", "-frames:v", str(n + 1), str(out),
+                "-map", "[hi]", "-frames:v", str(n + 1), "-q:v", "3", str(Path(td) / "h_%03d.jpg"),
+            ]
+        else:
+            cmd += ["-vf", f"fps={fps:.5f},scale={_SAMPLE_W}:-2", "-frames:v", str(n + 1), str(out)]
+        subprocess.run(cmd, capture_output=True, timeout=180)
         frames = sorted(Path(td).glob("f_*.png"))
         if not frames:
             raise ValueError("ffmpeg produced no frames")
@@ -320,6 +348,13 @@ def compute_segment_focus(
                 # New shot — nothing from the old one should influence it.
                 prev_x = None
                 prev_gray = None
+            if tracker is not None:
+                hi = cv2.imread(str(Path(td) / fp.name.replace("f_", "h_").replace(".png", ".jpg")))
+                if hi is not None:
+                    hi_gray = cv2.cvtColor(hi, cv2.COLOR_BGR2GRAY)
+                    tracker.update(t, hi_gray, _speaker_faces(hi, hi_gray, float(cfg["face_score"])), is_cut)
+                else:  # без кадра — выборка без лиц, чтобы номера совпали с points
+                    tracker.update(t, gray, [], is_cut)
 
             x: float | None = None
             y = 0.5
@@ -387,6 +422,10 @@ def compute_segment_focus(
             if aim is not None:
                 return [{"t": 0.0, "x": aim, "y": 0.5, "aim": True}]
 
+        # Кадр по говорящему: план с двумя и больше лицами, где ясно, у кого двигается рот, — окно на
+        # говорящем (одна рамка на реплику), смены не чаще MIN_HOLD_SEC. Такие планы Gemini не отдаём.
+        speaker_shots = _apply_speakers(points, tracker.segments() if tracker is not None else None)
+
         # Grab the frames for the VLM while the temp dir still exists: one per shot, or
         # one per reply on a long dialogue shot; the VLM pass itself runs after the CV
         # post-processing below.
@@ -397,6 +436,8 @@ def compute_segment_focus(
             spans = [(float(points[lo]["t"]), float(points[hi]["t"]) if hi < len(points) else dur)
                      for lo, hi in shot_ranges]
             for unit in plan_units(spans, speech_words, _VLM_MAX_SHOTS):
+                if unit["shot"] in speaker_shots:
+                    continue
                 lo, hi = shot_ranges[unit["shot"]]
                 mid = (float(unit["start"]) + float(unit["end"])) / 2
                 pick = min(range(lo, hi), key=lambda k: abs(float(points[k]["t"]) - mid))
@@ -429,7 +470,8 @@ def compute_segment_focus(
         # One framing per shot: per-frame estimates on busy content are near-random
         # and any smoothing still swings edge to edge. A human editor picks one
         # framing per shot and cuts — hold the shot median, jump only at the cut.
-        for shot in _split_on_cuts(points):
+        # Реплика говорящего внутри плана — своя рамка (переход плавный, не склейка).
+        for shot in _split_on_speakers(_split_on_cuts(points)):
             for axis in ("x", "y"):
                 values = sorted(p[axis] for p in shot)
                 mid = round(values[len(values) // 2], 4)
@@ -453,7 +495,39 @@ def compute_segment_focus(
     # быстрыми собеседниками (findings п. 54, app/split_rules.py). Склейка плана — смена всегда.
     from app.split_rules import hold_targets
 
+    for p in points:
+        p.pop("_spk", None)
     return hold_targets(points)
+
+
+def _apply_speakers(points: list[dict], speakers: list[dict | None] | None) -> set[int]:
+    """Точки выборок с решённым говорящим — на его лицо; номера планов, где решал говорящий."""
+    owned: set[int] = set()
+    if not speakers:
+        return owned
+    for index, (lo, hi) in enumerate(_shot_ranges(points)):
+        for k in range(lo, min(hi, len(speakers))):
+            s = speakers[k]
+            if s is None:
+                continue
+            points[k]["x"], points[k]["y"], points[k]["_spk"] = s["x"], s["y"], s["id"]
+            owned.add(index)
+    return owned
+
+
+def _split_on_speakers(shots: list[list[dict]]) -> list[list[dict]]:
+    """Планы → куски одного говорящего (план без говорящего — как есть)."""
+    out: list[list[dict]] = []
+    for shot in shots:
+        current: list[dict] = []
+        for p in shot:
+            if current and p.get("_spk") != current[-1].get("_spk"):
+                out.append(current)
+                current = []
+            current.append(p)
+        if current:
+            out.append(current)
+    return out
 
 
 def _resolve_strategy(strategy: str, points: list[dict]) -> str:

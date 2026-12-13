@@ -357,6 +357,11 @@ def run_agent(
     style = style_block(store, clip_plan_id)  # стиль клипа или проекта из каталога (app/style_catalog.py)
     if style:
         first += f"\n\n---\n{style}"
+    from app.edit_presets import block_for_plan as edit_block
+
+    edit_preset = edit_block(store, clip_plan_id)  # пресет монтажа клипа или проекта: шапка + правила словами
+    if edit_preset:
+        first += f"\n\n---\n{edit_preset}"
     marks_block, mark_images = _frame_marks_context(store, clip_plan_id, message)
     if marks_block:
         first += f"\n\n---\n{marks_block}"

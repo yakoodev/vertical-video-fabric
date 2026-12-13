@@ -410,6 +410,10 @@ from app.style_catalog_api import build_style_catalog_router  # noqa: E402
 
 app.include_router(build_style_catalog_router(AuthDep, lambda: store))
 
+from app.edit_presets_api import build_edit_presets_router  # noqa: E402
+
+app.include_router(build_edit_presets_router(AuthDep, lambda: store))
+
 from app.clip_plans_api import build_clip_plans_router  # noqa: E402
 
 app.include_router(build_clip_plans_router(AuthDep, lambda: store, lambda: clip_render_service))

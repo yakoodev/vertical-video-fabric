@@ -131,6 +131,7 @@ from app.motion_template_tools import tools as motion_template_tools
 from app.phrase_graphics import tools as phrase_graphics_tools
 from app.style_cards import tools as style_tools
 from app.presets3d_tools import tools as presets3d_tools
+from app.edit_presets import tools as edit_preset_tools
 from app.sound_tools import tools as sound_tools
 from app.source_tools import tools as source_tools
 from app.subtitle_tools import tools as subtitle_tools
@@ -158,6 +159,7 @@ def h_get_clip(ctx: ToolContext, _args: dict) -> dict:
         **({"human": human} if human else {}),
         "description": plan.get("description") or "",
         **_project_view(ctx, source),
+        **_edit_preset_view(ctx),  # пресет монтажа клипа/проекта с правилами словами (app/edit_presets.py)
         "source": {"id": source["id"], "name": source.get("original_filename") or "",
                    "width": source.get("width"), "height": source.get("height"),
                    "audio": _source_audio_view(source)},
@@ -201,6 +203,12 @@ def h_get_clip(ctx: ToolContext, _args: dict) -> dict:
         "owner": _owner_marks(ctx),
         "renders": _renders_view(ctx),
     }
+
+
+def _edit_preset_view(ctx: ToolContext) -> dict:
+    from app.edit_presets import clip_view
+
+    return clip_view(ctx.store, ctx.plan_id)
 
 
 def _renders_view(ctx: ToolContext) -> dict:
@@ -679,7 +687,7 @@ def _clip_view_tools() -> list[Tool]:
 def _build_registry() -> list[Tool]:
     rank = {name: index for index, name in enumerate(TOOL_ORDER)}
     entries = [*_clip_view_tools(), *subtitle_tools(), *asset_tools(), *framing_tools(), *layer_tools(), *group_tools(),
-               *motion_template_tools(), *phrase_graphics_tools(), *style_tools(), *presets3d_tools(), *sound_tools(),
+               *motion_template_tools(), *phrase_graphics_tools(), *style_tools(), *edit_preset_tools(), *presets3d_tools(), *sound_tools(),
                *cut_tools(), *source_tools(), *brand_tools(), *frame_marks_tools(), *tacks_tools(),
                *takes_tools()]
     return sorted(entries, key=lambda tool: rank.get(tool.name, len(rank)))
