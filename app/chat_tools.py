@@ -45,7 +45,9 @@ BASE = ("list_projects", "list_clips", "get_clip", "get_transcript", "view_frame
         "get_performance", "get_playbook", "lint_clip", "render_clip", "render_status")
 
 GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "montage": ("слои, камера, мемы-вставки, автомонтаж, переходы, бренд, обложка, привязка к долям", (
+    "montage": ("слои, камера, мемы-вставки, автомонтаж, пресет монтажа (манера: стрим, подкаст, топ), переходы, бренд, "
+                "обложка, привязка к долям", (
+        "list_edit_presets", "get_edit_preset", "apply_edit_preset",
         "auto_edit", "add_layers", "update_layer", "remove_layers", "clear_layers", "group_layers", "ungroup_layers",
         "set_camera", "camera_preset", "flow_transition", "frame_shots", "idle_drift", "add_annotation", "add_physics", "set_motion_blur", "add_glitch",
         "add_insert", "remove_insert", "search_video_memes", "place_video_meme", "describe_video_meme",
@@ -146,7 +148,7 @@ _PRELOAD = {
     "montage": ("смонтир", "монтаж", "хук", "слой", "титр", "наезд", "камер", "мем", "гифк", "панчлайн", "обложк",
                 "в такт", "долям", "доли", "в бит", "битам", "3d", "3д", "сцен", "анимац", "на поверхн", "граффити",
                 "превью", "миниатюр", "thumbnail",
-                "гранат", "траектор", "след броска"),
+                "гранат", "траектор", "след броска", "пресет монтаж", "подкаст", "топ-спис"),
     "subtitles": ("субтитр", "сабы", "подпис", "перевод", "переведи", "ключев", "эмфаз", "текст песни", "мувик",
                   "align_lyrics", "lyric_layers"),
     "voice": ("озвуч", "голос", "диктор", "закадр", "tts", "начитк", "реклам", "склей", "дубл"),

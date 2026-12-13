@@ -590,6 +590,10 @@ def build_clip_plans_router(
                 # Стиль ролика ставит apply_style / кнопка «Стиль»: автосохранение редактора без поля его не стирает.
                 current = get_store().get_clip_plan(clip_plan_id, include_segments=False).get("render_settings") or {}
                 settings_in["style"] = current.get("style")
+            if "edit_preset" not in settings_in:
+                # Пресет монтажа (app/edit_presets.py) — так же: автосохранение редактора без поля его не стирает.
+                current = get_store().get_clip_plan(clip_plan_id, include_segments=False).get("render_settings") or {}
+                settings_in["edit_preset"] = current.get("edit_preset")
             if "motion_blur" not in settings_in:
                 # Motion blur клипа ставит агент (set_motion_blur): клиент без этого поля его не стирает.
                 current = get_store().get_clip_plan(clip_plan_id, include_segments=False).get("render_settings") or {}

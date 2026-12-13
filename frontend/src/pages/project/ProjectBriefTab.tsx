@@ -10,6 +10,7 @@ import { useToast } from "@/components/Toast";
 import { Loading, formatDuration, plural } from "@/components/ui";
 import { videoPath } from "@/lib/paths";
 import { ProjectStylePicker } from "@/pages/workspace/motion/StyleGallery";
+import { ProjectEditPresetPicker } from "@/pages/workspace/editor/inspector/EditPresetPicker";
 
 /** Подвкладка «Резюме» в «Лор и правила»: о проекте, его видео, лор и что уже нарезано. */
 
@@ -134,6 +135,7 @@ export function ProjectBriefTab({ project }: { project: ChannelProject }) {
             <h3>Стиль роликов</h3>
           </div>
           <ProjectStylePicker projectId={id} />
+          <ProjectEditPresetPicker projectId={id} />
         </section>
         <SourcesPanel project={project} />
         <section className="panel series-panel">

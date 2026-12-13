@@ -205,7 +205,17 @@ def normalize_render_settings(raw: object) -> dict:
     }
     # Правки и замки человека (app/human_edits.py): только непустые — клип без них нормализуется как раньше.
     out.update(normalize_marks(src, layers))
+    # Пресет монтажа (app/edit_presets.py, apply_edit_preset): {id, version}; только если поставлен.
+    edit_preset = _edit_preset_mark(src.get("edit_preset"))
+    if edit_preset:
+        out["edit_preset"] = edit_preset
     return out
+
+
+def _edit_preset_mark(raw: object) -> dict | None:
+    from app.edit_presets import normalize_mark
+
+    return normalize_mark(raw)
 
 
 def _style_mark(raw: object) -> dict | None:

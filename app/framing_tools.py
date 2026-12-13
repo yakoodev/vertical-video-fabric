@@ -202,6 +202,11 @@ def h_auto_focus(ctx: ToolContext, args: dict) -> dict:
             def resolver(images, hints=None, _fmt=fmt):  # noqa: E306 - замыкание на формат
                 return shots_focus_x(images, hints=hints, output_format=_fmt)
     words = (ctx.store.get_clip_plan_subtitles(ctx.plan_id) or {}).get("words") or []
+    # Пресет кадра из пресета монтажа клипа (app/edit_presets.py: подкаст — «talking», стрим — «stream»).
+    # Пресет у самого исходника, выбранный владельцем, главнее.
+    from app.edit_presets import plan_focus_preset
+
+    focus_preset = None if source.get("focus_preset") else plan_focus_preset(ctx.store, ctx.plan_id)
     done = []
     for index in indexes:
         piece = pieces[index]
@@ -212,6 +217,8 @@ def h_auto_focus(ctx: ToolContext, args: dict) -> dict:
         kwargs = {"speech_words": piece_words} if piece_words else {}
         if first_person is not False:
             kwargs["first_person"] = first_person
+        if focus_preset:
+            kwargs["preset"] = focus_preset
         points = compute_segment_focus(source, float(piece["source_start"]), float(piece["source_end"]),
                                        vlm_resolver=resolver, **kwargs)
         aim = bool(points) and all(p.get("aim") for p in points)

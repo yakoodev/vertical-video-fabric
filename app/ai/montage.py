@@ -492,6 +492,11 @@ def propose_montage(
     lore = block_for_plan(store, clip_plan_id)
     if lore:
         request += f"\n{lore}\n"
+    from app.edit_presets import block_for_plan as edit_block
+
+    edit_preset = edit_block(store, clip_plan_id)  # пресет монтажа (app/edit_presets.py): манера и правила словами
+    if edit_preset:
+        request += f"\n{edit_preset}\n"
     request += (f"\nПожелание владельца: {goal.strip()}\n" if goal.strip() else "") + "\nКлип (JSON):\n"
     request += json.dumps(context, ensure_ascii=False)
     contents: list[dict] = [{"role": "user", "parts": [{"text": request}]}]

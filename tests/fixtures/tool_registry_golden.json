@@ -1244,6 +1244,39 @@
 "label": true
 },
 {
+"name": "list_edit_presets",
+"title": "Смотрю пресеты монтажа",
+"description": "7a3a8da5d73b70fe",
+"parameters": "47055dafa1144126",
+"mutating": false,
+"scope": "global",
+"module": null,
+"handler": "h_list",
+"label": false
+},
+{
+"name": "get_edit_preset",
+"title": "Читаю пресет монтажа",
+"description": "254a3b45ad7d514f",
+"parameters": "46804bb8fb47c05b",
+"mutating": false,
+"scope": "global",
+"module": null,
+"handler": "h_get",
+"label": false
+},
+{
+"name": "apply_edit_preset",
+"title": "Ставлю пресет монтажа",
+"description": "15a8d2d3a6148a77",
+"parameters": "33fc6e91582424f5",
+"mutating": true,
+"scope": "clip",
+"module": null,
+"handler": "h_apply",
+"label": true
+},
+{
 "name": "voice_trim",
 "title": "Чищу голос",
 "description": "91f1b1fe17a93879",
