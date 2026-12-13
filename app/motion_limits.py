@@ -54,6 +54,8 @@ LAYER_TYPES = (
     # Группа слоёв (frontend/src/motion/groups.ts, app/layer_groups.py): сама не рисуется, двигает детей
     # (слои с parent = id группы) общим трансформом.
     "group",
+    # Код-слой («мотив»): страница агента с render(t), рендер покадрово нашими часами (app/code_layer.py).
+    "code",
 )
 VISUAL_TYPES = tuple(t for t in LAYER_TYPES if t not in ("audio", "transition", "group"))
 # logo_reveal: как открывается логотип и как уходит (LOGO_REVEALS / LOGO_EXITS в logoreveal.ts).

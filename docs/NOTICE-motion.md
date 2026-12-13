@@ -190,3 +190,34 @@ ideas: bang-motion (MIT) — объяснялки на GSAP/Three.js. Взяты
   карточка правки опирается на `fix_proof`.
 - Где лежит: `app/pacing_rules.py`, `app/ai/montage.py`, `app/ai/editor_agent_prompts.py`, `app/brand_tools.py`,
   `docs/playbooks/gauntlet.md`.
+
+## WeftCut (docs/motif-authoring.md) — MIT License
+
+- Проект: WeftCut, https://github.com/WeftCut/WeftCut.
+
+  > MIT License
+  >
+  > Copyright (c) 2026 UncleChair
+  >
+  > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  > documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  > the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+  > to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+  >
+  > The above copyright notice and this permission notice shall be included in all copies or substantial portions
+  > of the Software.
+  >
+  > THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+  > THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  > AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+  > CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+  > IN THE SOFTWARE.
+
+- Что взято: правила авторства «мотивов» из `docs/motif-authoring.md` — одна цель на слой («если описание требует
+  „и“ — это два слоя»), моменты свойствами `cue_<имя>_s`, лесенка сдвигом слоёв, а не задержками внутри страницы,
+  без движущегося видео внутри, кадр снимает обвязка, которая владеет часами; список запрещённого (часы, таймеры,
+  сеть, случайность без зерна, eval). Идея `render(t)` — также LumReels `engine/AUTHORING.md` (MIT).
+- Изменения: пересказано по-русски своими словами; контракт свой (`render(t, props, vvf)` вместо
+  `motif.define`/`frame`, манифест в свойствах слоя, типы number/color/string/enum/bool), код не брался.
+- Где лежит: `app/code_layer.py`, `app/code_layer_runtime.js`, `frontend/src/motion/coderuntime.ts`,
+  `docs/motion/code-layer.md`.

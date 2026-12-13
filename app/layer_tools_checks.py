@@ -91,6 +91,7 @@ def _layer_summary(layer: dict) -> str:
         "nameplate": lambda: f"плашка канала {props.get('platform') or ''} «{_short(props.get('handle'))}»",
         "social": lambda: ("пост" if props.get("style") == "post" else "комментарий")
         + f" {props.get('name') or ''} «{_short(props.get('text'))}»",
+        "code": lambda: f"код-слой «{_short(props.get('goal')) or 'страница'}»",
         "page": lambda: f"страница #{props.get('page_id') or ''} v{props.get('version') or 1}"
         + (" в телефоне" if props.get("device") == "phone" else ""),
         "bubbles": lambda: f"облако пузырей ×{len(props.get('items') or [])}",

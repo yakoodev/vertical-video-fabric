@@ -1061,6 +1061,34 @@ export type TrailProps = {
   blend?: "normal" | "screen" | "add";
 };
 
+/** Свойство манифеста код-слоя (app/code_layer.norm_prop): моменты — number `cue_<имя>_s`, секунды слоя. */
+export type CodeManifestProp = {
+  name: string;
+  type: "number" | "color" | "string" | "enum" | "bool";
+  default: string | number | boolean;
+  label?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  options?: string[];
+  max_length?: number;
+  multiline?: boolean;
+};
+
+/**
+ * Код-слой («мотив», layers/code.ts, docs/motion/code-layer.md): страница агента с `render(t)`. Рендер — покадрово
+ * нашими часами в headless Chromium (app/code_layer.py) и дальше как анимация картинки; превью — та же страница в
+ * iframe поверх холста (codeframes.ts). `w`×`h` — размер страницы в опорных px.
+ */
+export type CodeProps = {
+  html: string;
+  manifest: CodeManifestProp[];
+  values?: Record<string, string | number | boolean>;
+  goal?: string;
+  w: number;
+  h: number;
+};
+
 export type LayerPropsMap = {
   text: TextProps;
   tracked_text: TrackedTextProps;
@@ -1103,6 +1131,8 @@ export type LayerPropsMap = {
    * трансформом — позиция, масштаб, поворот, прозрачность, ключи, вход/выход, петли.
    */
   group: GroupProps;
+  /** Код-слой: страница с render(t) и манифест свойств (layers/code.ts). */
+  code: CodeProps;
 };
 
 /**
@@ -1262,6 +1292,7 @@ export type UiLayer = LayerOf<"ui">;
 export type LogoRevealLayer = LayerOf<"logo_reveal">;
 export type TransitionLayerOf = LayerOf<"transition">;
 export type GroupLayer = LayerOf<"group">;
+export type CodeLayer = LayerOf<"code">;
 
 export type Layer =
   | TextLayer
@@ -1295,7 +1326,8 @@ export type Layer =
   | UiLayer
   | LogoRevealLayer
   | TransitionLayerOf
-  | GroupLayer;
+  | GroupLayer
+  | CodeLayer;
 
 /**
  * Как ключ камеры понимает свои x/y: `"center"` (по умолчанию) — центр окна камеры

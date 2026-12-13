@@ -1,0 +1,16 @@
+{
+  "title": "Терминал с печатью",
+  "goal": "команды печатаются в окне терминала",
+  "w": 980,
+  "h": 640,
+  "duration": 5,
+  "manifest": [
+    {"name": "title", "type": "string", "default": "bash — 80×24", "max_length": 40, "label": "Заголовок окна"},
+    {"name": "lines", "type": "string", "multiline": true, "max_length": 600, "label": "Строки ($ — команда)",
+     "default": "$ npm run build\n✓ 214 modules transformed\n✓ built in 1.84s\n$ git push\nEverything up-to-date"},
+    {"name": "accent", "type": "color", "default": "#22d3ee", "label": "Цвет приглашения"},
+    {"name": "cps", "type": "number", "default": 18, "min": 4, "max": 80, "step": 1, "label": "Букв в секунду"},
+    {"name": "enter_pause_s", "type": "number", "default": 0.35, "min": 0, "max": 2, "step": 0.05, "label": "Пауза перед Enter, с"},
+    {"name": "cue_type_s", "type": "number", "default": 0.4, "min": 0, "max": 20, "step": 0.05, "label": "Печать начинается, с"}
+  ]
+}

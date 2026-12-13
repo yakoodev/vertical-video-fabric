@@ -1,0 +1,18 @@
+{
+  "title": "Столбчатая диаграмма",
+  "goal": "столбики значений растут из нуля",
+  "w": 960,
+  "h": 900,
+  "duration": 4,
+  "manifest": [
+    {"name": "title", "type": "string", "default": "Просмотры за неделю", "max_length": 40, "label": "Заголовок"},
+    {"name": "labels", "type": "string", "default": "Пн, Вт, Ср, Чт, Пт", "max_length": 120, "label": "Подписи через запятую"},
+    {"name": "values", "type": "string", "default": "12, 18, 9, 27, 41", "max_length": 120, "label": "Числа через запятую"},
+    {"name": "unit", "type": "string", "default": "K", "max_length": 6, "label": "Единица"},
+    {"name": "accent", "type": "color", "default": "#ffd400", "label": "Цвет столбиков"},
+    {"name": "ink", "type": "color", "default": "#ffffff", "label": "Цвет текста"},
+    {"name": "cue_grow_s", "type": "number", "default": 0.4, "min": 0, "max": 20, "step": 0.05, "label": "Рост начинается, с"},
+    {"name": "grow_s", "type": "number", "default": 1.1, "min": 0.2, "max": 5, "step": 0.05, "label": "Рост одного столбика, с"},
+    {"name": "gap_s", "type": "number", "default": 0.12, "min": 0, "max": 1, "step": 0.01, "label": "Сдвиг соседнего, с"}
+  ]
+}

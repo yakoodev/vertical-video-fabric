@@ -268,7 +268,7 @@
 "name": "add_layers",
 "title": "Добавляю слои",
 "description": "db15a9c5320874b4",
-"parameters": "50e31d81893fe427",
+"parameters": "970503899961ae78",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -417,6 +417,28 @@
 "module": null,
 "handler": "h_add_physics",
 "label": true
+},
+{
+"name": "add_code_layer",
+"title": "Ставлю код-слой",
+"description": "b418980c172dac50",
+"parameters": "f177932558974b75",
+"mutating": true,
+"scope": "clip",
+"module": null,
+"handler": "h_add_code_layer",
+"label": true
+},
+{
+"name": "code_layer_examples",
+"title": "Смотрю примеры код-слоёв",
+"description": "79ba025cc8272d4b",
+"parameters": "aecc1fd2574db119",
+"mutating": false,
+"scope": "global",
+"module": null,
+"handler": "h_code_layer_examples",
+"label": false
 },
 {
 "name": "list_motion_templates",

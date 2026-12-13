@@ -52,6 +52,7 @@ import { drawKaraoke, type SubtitleStyle, type SubtitleWord } from "@/pages/work
 import { browserEnv } from "@/pages/workspace/motion/runtime";
 import { drawSelection, drawSizeBadge } from "@/pages/workspace/motion/edit";
 import type { LayerBox } from "@/motion";
+import { hasCodeFrames, syncCodeLayers } from "@/pages/workspace/preview/codeFrames";
 
 /**
  * Рамка выделенного слоя с последнего кадра — по холсту: кнопка «Спросить ИИ про это» встаёт рядом с ней.
@@ -679,6 +680,11 @@ export function composeFrame(input: ComposeInput): void {
       env,
       key ? "front" : undefined,
     );
+  }
+  // Код-слои — страницы в песочнице iframe поверх холста, тем же render(t), что в рендере (codeFrames.ts).
+  if (motion?.layers.some((l) => l.type === "code") || hasCodeFrames(ov)) {
+    const env = browserEnv(ov.width, ov.height, format);
+    syncCodeLayers(ov, octx, shownLayers, clipT, env, { words: motion?.words, chat: motion?.chat, voice: motion?.voice, levels: motion?.levels }, followCam, motion?.fps || 30);
   }
   // Порядок как в рендере: баннер в кадре, поверх него вставки и субтитры.
   if (input.banner?.img) drawBanner(octx, ov, input.banner.img, input.banner.height, input.banner.pos);

@@ -43,6 +43,7 @@ import { sceneRenderer, sceneViewport } from "./layers/scene";
 import { shapeRenderer } from "./layers/shape";
 import { socialRenderer } from "./layers/social";
 import { pageRenderer } from "./layers/page";
+import { codeRenderer } from "./layers/code";
 import { bubblesRenderer } from "./layers/bubbles";
 import { carouselRenderer } from "./layers/carousel";
 import { flowRenderer } from "./layers/flow";
@@ -78,6 +79,7 @@ const RENDERERS: Partial<Record<LayerType, LayerRenderer>> = {
   nameplate: nameplateRenderer as LayerRenderer,
   social: socialRenderer as LayerRenderer,
   page: pageRenderer as LayerRenderer,
+  code: codeRenderer as LayerRenderer,
   captions: captionsRenderer as LayerRenderer,
   chat: chatRenderer as LayerRenderer,
   pngtuber: pngtuberRenderer as LayerRenderer,

@@ -245,6 +245,8 @@ export {
 export { splitPhrase, breakCost, bareWord, endsWithPausePunct, FUNCTION_WORDS, WEAK_WORDS, ATTACH_WORDS } from "./layers/phrasing";
 export type { FrameInfo } from "./layers/common";
 export type { FrameData } from "./render";
+export { codeRenderer, codeSize, CODE_DEFAULT_W, CODE_DEFAULT_H } from "./layers/code";
+export { CODE_RUNTIME, codeDocument, codeValues, coerceCodeValue } from "./coderuntime";
 export {
   CHAT_STYLES,
   chatImageRef,

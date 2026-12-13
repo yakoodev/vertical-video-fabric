@@ -385,6 +385,8 @@ export function layerTitle(layer: Layer): string {
       return "Логотип кистью";
     case "group":
       return "Группа";
+    case "code":
+      return layer.props.goal ? `Код: ${layer.props.goal.slice(0, 30)}` : "Код-слой";
     case "ui": {
       const title = layer.props.title || layer.props.label || layer.props.text;
       const kind = UI_COMPONENT_TITLES[layer.props.component] ?? "Плоский UI";
@@ -465,6 +467,7 @@ export const LAYER_ICON: Record<Layer["type"], string> = {
   ui: "▣",
   transition: "⧉",
   group: "⊞",
+  code: "</>",
 };
 
 /** Подписи видов эффекта кадра (fx). */
