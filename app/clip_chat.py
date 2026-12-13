@@ -113,9 +113,9 @@ def run_clip_turn(store: Any, thread: dict, message: str, *, reply_id: int | Non
     def first_change() -> None:
         label = f"ИИ: {C._short(message)}"
         if reply_id is None:
-            snapshot(store, clip_id, label)
+            snapshot(store, clip_id, label, origin="chat")
             return
-        checkpoint = C._checkpoint(store, thread["id"], reply_id, clip_id, label)
+        checkpoint = C._checkpoint(store, thread["id"], reply_id, clip_id, label, origin="chat")
         if checkpoint:
             changes.append({"checkpoint_id": checkpoint, "clip_plan_id": clip_id})
 

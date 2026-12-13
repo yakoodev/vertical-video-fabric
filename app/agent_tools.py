@@ -878,6 +878,10 @@ def run_tool(ctx: ToolContext, name: str, args: dict | None, *, validate: bool =
     render_views.note_call(ctx, name, args, result, ok)  # «посмотрел рендер» — для сдачи в ленту (feed_add_version)
     if framing:
         _track_framing(ctx, framing, result, ok)
+    if ok and validate and getattr(ctx, "changed", False) and getattr(ctx, "clip_plan_id", None):
+        from app import ai_changes
+
+        ai_changes.touch(ctx.store, int(ctx.clip_plan_id))  # панель «Изменения»: каким шаг ИИ оставил клип
     return result, ok
 
 

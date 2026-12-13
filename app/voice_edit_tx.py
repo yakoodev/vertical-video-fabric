@@ -106,7 +106,7 @@ class VoiceTx:
 
         if str(clip_id) in self.before:
             return
-        state = snapshot(self.store, clip_id, self.label())  # Ctrl+Z в монтажке — вся команда
+        state = snapshot(self.store, clip_id, self.label(), origin="voice")  # Ctrl+Z в монтажке — вся команда
         if state is None:
             try:
                 state = capture(self.store, clip_id)

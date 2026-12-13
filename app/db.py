@@ -520,6 +520,27 @@ class Database:
                 """
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_clip_plan_redo ON clip_plan_redo(clip_plan_id, id)")
+            # Панель «Изменения»: точка возврата сессии правок ИИ и её шаги (app/ai_changes.py).
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS clip_ai_sessions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    clip_plan_id INTEGER NOT NULL,
+                    origin TEXT NOT NULL DEFAULT '',
+                    label TEXT NOT NULL DEFAULT '',
+                    steps_json TEXT NOT NULL DEFAULT '[]',
+                    before_json TEXT NOT NULL,
+                    after_fp TEXT NOT NULL DEFAULT '',
+                    mixed INTEGER NOT NULL DEFAULT 0,
+                    status TEXT NOT NULL DEFAULT 'open',
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_clip_ai_sessions ON clip_ai_sessions(clip_plan_id, status, id)"
+            )
             # Что уже залито в Gemini Files API: файл живёт там 48 часов и его
             # можно переиспользовать — повторный анализ не гоняет гигабайты заново.
             conn.execute(

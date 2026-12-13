@@ -336,7 +336,7 @@ def run_agent(
         store=store,
         clip_plan_id=clip_plan_id,
         on_first_change=on_first_change
-        or (lambda: snapshot(store, clip_plan_id, f"ИИ: {_short_request(message, 50)}")),
+        or (lambda: snapshot(store, clip_plan_id, f"ИИ: {_short_request(message, 50)}", origin="agent")),
         request=str(message or ""),
     )
     clip_state, _ok = agent_tools.run_tool(ctx, "get_clip", {})

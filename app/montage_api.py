@@ -76,8 +76,11 @@ def build_montage_router(
     )
     def api_clip_plan_ai_montage_apply(clip_plan_id: int, payload: AiMontageApplyRequest, _auth: auth_dep) -> dict:
         try:
-            snapshot_clip(get_store(), clip_plan_id, "ИИ-монтаж")
+            snapshot_clip(get_store(), clip_plan_id, "ИИ-монтаж", origin="montage")
             spec, changes = apply_montage(get_store(), clip_plan_id, payload.spec)
+            from app import ai_changes
+
+            ai_changes.touch(get_store(), clip_plan_id)
         except SpecError as exc:
             raise HTTPException(status_code=422, detail={"problems": exc.problems}) from exc
         except KeyError as exc:

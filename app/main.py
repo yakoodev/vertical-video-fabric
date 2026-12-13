@@ -427,6 +427,11 @@ from app.frame_marks_api import build_frame_marks_router  # noqa: E402
 
 app.include_router(build_frame_marks_router(AuthDep, lambda: store))
 
+# Панель «Изменения»: что ИИ поменял в клипе с точки возврата, принять / откатить (app/ai_changes_api.py).
+from app.ai_changes_api import build_ai_changes_router  # noqa: E402
+
+app.include_router(build_ai_changes_router(AuthDep, lambda: store))
+
 from app.subtitles_api import build_subtitles_router  # noqa: E402
 
 app.include_router(build_subtitles_router(AuthDep, lambda: store))
