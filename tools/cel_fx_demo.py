@@ -72,8 +72,9 @@ def hero() -> dict:
         {"clip": "Jump_Loop", "start": T_OFF + 0.08, "end": T_LAND, "fade": 0.1},
         {"clip": "Jump_Land", "start": T_LAND - 0.04, "end": T_HIT - 0.3, "fade": 0.06, "speed": 1.1},
         {"clip": "Idle_Loop", "start": T_HIT - 0.45, "end": T_HIT, "fade": 0.2, "offset": 0.6},
-        {"clip": "Hit_Knockback", "start": T_HIT - 0.02, "end": T_HIT + 0.9, "fade": 0.04, "speed": 0.95},
-        {"clip": "Idle_Loop", "start": T_HIT + 0.75, "fade": 0.3},
+        # Отлёт — только начало клипа (дальше он падает на спину), потом выпрямляется в стойку.
+        {"clip": "Hit_Knockback", "start": T_HIT - 0.02, "end": T_HIT + 0.42, "fade": 0.04, "speed": 0.9},
+        {"clip": "Idle_Loop", "start": T_HIT + 0.3, "fade": 0.3},
     ]
     poses = [
         # Ключевые позы (окна poses — для линии действия auto): присед перед прыжком, апекс, удар.
@@ -107,7 +108,7 @@ def animation(debug: bool = False, exaggeration: float = 0.7) -> dict:
         {"type": "smoke_ring", "at": _r(T_LAND), "char": "hero", "scale": 2.2, "on": 2},
         {"type": "speedlines", "mode": "parallel", "at": _r(T_HIT + 0.06), "char": "hero", "bone": "spine_02", "offset": [0.35, 0, -0.2],
          "dir": [-1, 0], "scale": 1.8, "drawings": 6},
-        {"type": "explosion", "at": T_BOOM, "pos": [2.4, 0, -7.5], "scale": 5.2, "shake": 0.035, "flash": 0.45},
+        {"type": "explosion", "at": T_BOOM, "pos": [1.0, 0, -7.0], "scale": 4.6, "shake": 0.035, "flash": 0.3},
         {"type": "sparkle", "at": T_SPARK, "char": "hero", "bone": "Head", "offset": [0, 0.12, 0], "scale": 0.9},
     ]
     impacts = [{"t": T_HIT, "char": "hero", "bone": "spine_03", "offset": [0.06, 0, 0.12], "size": 0.55, "freeze": 3, "shake": 0.03, "flash": 0.2}]
@@ -121,8 +122,9 @@ def camera() -> dict:
         {"t": 0, "position": [0.9, 1.5, 6.4], "target": [0.2, 1.05, -0.5], "ease": "linear"},
         {"t": T_HIT - 0.05, "position": [0.7, 1.45, 5.6], "target": [0.1, 1.0, -0.5], "ease": "linear"},
         {"t": T_HIT + 0.02, "position": [0.55, 1.25, 4.7], "target": [0.0, 1.0, -0.6], "cut": True},
-        {"t": T_BOOM - 0.2, "position": [0.3, 1.3, 5.2], "target": [0.3, 1.2, -1.0], "ease": "linear"},
-        {"t": DUR, "position": [0.2, 1.35, 5.6], "target": [0.4, 1.3, -1.2], "ease": "linear"},
+        {"t": T_HIT + 0.6, "position": [0.45, 1.3, 5.0], "target": [-0.1, 1.05, -0.6], "ease": "linear"},
+        {"t": T_BOOM - 0.15, "position": [0.1, 1.45, 6.6], "target": [0.25, 1.5, -2.0], "cut": True},
+        {"t": DUR, "position": [0.05, 1.45, 6.2], "target": [0.25, 1.5, -2.0], "ease": "linear"},
     ]}
 
 
@@ -219,6 +221,8 @@ def main() -> int:
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--gl", default="gpu")
     a = ap.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     out = Path(a.out)
     work = out / "cel_fx_work"
     work.mkdir(parents=True, exist_ok=True)

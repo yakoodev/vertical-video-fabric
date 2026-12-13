@@ -114,14 +114,15 @@ export class CelFx {
       const g = canvas.getContext("2d")!;
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
-      const onTop = s.onTop ?? f.onTop;
+      // Полосы скорости (parallel) — за героем (глубина), фокус-линии и звезда — поверх всего.
+      const onTop = s.onTop ?? (s.type === "speedlines" && s.mode === "parallel" ? false : f.onTop);
       let obj: THREE.Sprite | THREE.Mesh;
       if (screen) {
-        const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+        const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
         obj = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
         obj.renderOrder = 30;
       } else {
-        const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: !onTop, depthWrite: false, toneMapped: false, alphaTest: 0.02 });
+        const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: !onTop, depthWrite: false, toneMapped: false, alphaTest: 0.02, fog: false });
         const sp = new THREE.Sprite(m);
         sp.center.set(0.5, 0.5 + (f.anchorY * f.aspect) / 2);
         sp.renderOrder = onTop ? 22 : 12;

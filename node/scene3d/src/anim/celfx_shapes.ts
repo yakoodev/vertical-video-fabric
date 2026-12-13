@@ -289,10 +289,10 @@ function dust(s: CelFxSpec, d: number, n: number, r: () => number): Drawing {
   if (d <= 3) {
     // Камешки: острые треугольнички летят дугой в стороны.
     const bits: number[][][] = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       const side = i % 2 ? 1 : -1;
       const x = side * (0.2 + 0.45 * grow + r() * 0.12), y = ground + 0.1 + 0.35 * Math.sin(Math.PI * clamp01(u * 2.2)) * (0.5 + r() * 0.5);
-      const z = 0.018 + r() * 0.015;
+      const z = 0.009 + r() * 0.008;
       bits.push([[x - z, y - z], [x + z * 1.3, y - z * 0.4], [x - z * 0.2, y + z * 1.4]]);
     }
     layers.push({ kind: "poly", polys: bits, fill: c.shade, ink: c.ink, inkW: 0.01 });
@@ -443,7 +443,7 @@ function explosion(s: CelFxSpec, d: number, n: number, r: () => number): Drawing
       { kind: "poly", polys: rays, fill: c.light, ink: c.ink, inkW: 0.02 },
       { kind: "blobs", blobs: all.map((b) => ({ ...b, r: b.r + 0.035 })), fill: c.rim, ink: c.ink, inkW: 0.03 },
       { kind: "blobs", blobs: all.slice().sort((a, b) => b.y - a.y), fill: c.fill, light: c.light, shade: c.shade, lightDir: [0, 1] },
-      { kind: "blobs", blobs: d <= 3 ? [{ x: 0, y: base + 0.3, r: 0.16 - 0.05 * (d - 2) }] : [], fill: c.core },
+      { kind: "poly", polys: d <= 3 ? [starPoly(0, base + 0.32, 7, 0.06, 0.17 - 0.05 * (d - 2), r, 0.4, a0)] : [], fill: c.core },
     ] };
   }
   // Дым: шары темнеют, поднимаются, редеют и мельчают; первые два рисунка — с огнём внутри.
