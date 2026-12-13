@@ -2117,12 +2117,26 @@
 {
 "name": "render_notes",
 "title": "Ноты → звук",
-"description": "9bf581498ae477cf",
+"description": "6774163621e4da43",
 "parameters": "d564c03a0e683452",
 "mutating": true,
 "scope": "global",
 "module": null,
 "handler": "h_render_notes",
+"label": true,
+"cost": [
+"cpu"
+]
+},
+{
+"name": "render_song",
+"title": "Музыка (несколько дорожек)",
+"description": "921182ed0362ea9b",
+"parameters": "9fe0a87dd670bf93",
+"mutating": true,
+"scope": "global",
+"module": null,
+"handler": "h_render_song",
 "label": true,
 "cost": [
 "cpu"
