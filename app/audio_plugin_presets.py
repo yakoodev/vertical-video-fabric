@@ -224,11 +224,15 @@ _SURGE_BASE = {"a_osc_1_type": "Classic", "a_volume": -4.0}
 INSTRUMENT_PRESETS: dict[str, dict] = {
     "surge-bass": {
         "label": "🎸 Бас (Surge XT)", "plugin": SURGE, "range": [36, 60], "default_root": 36,
-        "params": {**_SURGE_BASE, "a_play_mode": "Mono", "a_osc_1_octave": -1, "a_osc_1_sub_mix": 60,
-                   "a_filter_1_type": "LP 24 dB", "a_filter_1_cutoff": 380, "a_filter_1_resonance": 25,
-                   "a_filter_1_feg_mod_amount": 24, "a_filter_eg_attack": 0, "a_filter_eg_decay": 180,
-                   "a_filter_eg_sustain": 15, "a_amp_eg_attack": 2, "a_amp_eg_decay": 300, "a_amp_eg_sustain": 80,
-                   "a_amp_eg_release": 80},
+        # Ноты 36…48 уже басовый регистр: без сдвига октавы и с умеренным сабом — иначе гул ниже 40 Гц.
+        "params": {**_SURGE_BASE, "a_play_mode": "Mono", "a_osc_1_octave": 0, "a_osc_1_sub_mix": 22,
+                   "a_filter_1_type": "LP 24 dB", "a_filter_1_cutoff": 720, "a_filter_1_resonance": 18,
+                   "a_filter_1_feg_mod_amount": 30, "a_filter_eg_attack": 0, "a_filter_eg_decay": 140,
+                   "a_filter_eg_sustain": 20, "a_amp_eg_attack": 1, "a_amp_eg_decay": 250, "a_amp_eg_sustain": 70,
+                   "a_amp_eg_release": 40},
+        "post": [{"plugin": "builtin:HighpassFilter", "params": {"cutoff_frequency_hz": 35}},
+                 {"plugin": "builtin:Compressor", "params": {"threshold_db": -16, "ratio": 3, "attack_ms": 8,
+                                                              "release_ms": 120}}],
     },
     "surge-pad": {
         "label": "☁ Пэд (Surge XT)", "plugin": SURGE, "range": [48, 84], "default_root": 60, "tail": 2.0,
