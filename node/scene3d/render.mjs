@@ -13,6 +13,7 @@
  * node node/scene3d/render.mjs --spec scene.json --out out.mp4 [--packs vendor/packs] [--workers 3]
  *   [--fps 30] [--duration 9] [--frames A:B] [--preview 0,2.5,5 --preview-dir DIR] [--inspect T] [--inspect-list T1,T2,…]
  *   [--gl swiftshader|gpu] [--format jpeg|png] [--quality 92] [--crf 18] [--chrome PATH] [--ffmpeg ffmpeg]
+ *   [--anim-log FILE.jsonl — журнал кадров слоя анимации: линия действия героев и видимые 2D-эффекты, строка на кадр]
  *   [--canvas2d cpu|gpu — 2D-холст кадра; по умолчанию cpu при SwiftShader: GPU-2D через программный GL в 3–4 раза
  *    медленнее (13.11, 3D-серия 4: 5 с на кадр против 1,4 с), картинка та же]
  *   [--timeout 1800] [--site DIR — скриншоты сайта для телефона «site», отдаются как /site/…]
@@ -104,6 +105,7 @@ export function parseArgs(argv) {
     crf: Math.round(num("crf", 18, 0, 51)),
     chrome: out.chrome || process.env.SCENE3D_CHROMIUM || process.env.SVG_CHROMIUM || process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || "",
     ffmpeg: out.ffmpeg || "ffmpeg",
+    animLog: out.animLog ? resolve(out.animLog) : null,
     timeout: num("timeout", 1800, 10, 24 * 3600),
   };
 }
@@ -549,6 +551,7 @@ export async function renderChunk(opts, spec, fps, [a, b], segPath, log = () => 
   const ffDone = new Promise((resolve) => ff.on("close", resolve));
   const luma = [];
   const presence = [];
+  const anim = [];
   let code;
   try {
     for (let i = a; i < b; i++) {
@@ -556,6 +559,7 @@ export async function renderChunk(opts, spec, fps, [a, b], segPath, log = () => 
       const problem = frameProblem(st);
       if (problem) throw new FrameError(`кадр ${i} (t=${(i / fps).toFixed(3)}): ${problem}`);
       luma.push(st.luma);
+      if (st?.anim) anim.push({ frame: i, t: Math.round((i / fps) * 1000) / 1000, ...st.anim });
       if (st?.presence) presence.push({ frame: i, ...st.presence, problem: null });
       await write(ff.stdin, await scene.shot(opts.format, opts.quality));
       if ((i - a + 1) % 30 === 0 || i + 1 === b) log(`кусок ${a}-${b}: ${i - a + 1}/${b - a}`);
@@ -567,7 +571,21 @@ export async function renderChunk(opts, spec, fps, [a, b], segPath, log = () => 
     code = await ffDone;
   }
   if (code !== 0) throw new Error(`ffmpeg: ${ffErr.trim() || `код ${code}`}`);
-  return { luma, presence, warnings: scene.info?.warnings || [] };
+  return { luma, presence, anim, warnings: scene.info?.warnings || [] };
+}
+
+/** Сводка журнала слоя анимации: кадров с линией действия, «деревянных» (stiff), средняя жёсткость, усиленных. */
+export function animSummary(frames) {
+  const loa = frames.flatMap((f) => Object.values(f.loa || {}));
+  if (!loa.length && !frames.some((f) => f.fx?.length)) return null;
+  const mean = loa.length ? loa.reduce((s, x) => s + x.stiffness, 0) / loa.length : null;
+  return {
+    loa_samples: loa.length,
+    loa_stiff: loa.filter((x) => x.stiff).length,
+    loa_pushed: loa.filter((x) => x.push).length,
+    loa_mean_stiffness: mean === null ? null : Math.round(mean * 1000) / 1000,
+    fx_frames: frames.filter((f) => f.fx?.length).length,
+  };
 }
 
 /** Кусок с одной пересъёмкой после FrameError (сбой GPU под нагрузкой); вторая подряд — ошибка рендера. */
@@ -628,6 +646,9 @@ export async function renderVideo(opts, spec, log = () => {}) {
     const luma = results.flatMap((r) => r.luma);
     const black = luma.map((v, i) => [i + from, v]).filter(([, v]) => v < BLACK_LUMA).map(([i]) => i);
     const presence = presenceSummary(results);
+    const animFrames = results.flatMap((r) => r.anim || []);
+    if (opts.animLog && animFrames.length) writeFileSync(opts.animLog, animFrames.map((f) => JSON.stringify(f)).join("\n") + "\n");
+    const anim = animSummary(animFrames);
     return {
       ok: black.length === 0 && !(presence?.missing > 0),
       frames: to - from,
@@ -642,6 +663,7 @@ export async function renderVideo(opts, spec, log = () => {}) {
       seconds: Math.round((Date.now() - started) / 100) / 10,
       warnings: [...new Set(results.flatMap((r) => r.warnings))],
       ...(presence ? { presence } : {}),
+      ...(anim ? { anim } : {}),
       retried: results.map((r) => r.retried).filter(Boolean),
     };
   } finally {
@@ -660,7 +682,7 @@ export async function renderPreviews(opts, spec, log = () => {}) {
       const st = await scene.render(t);
       const file = join(dir, `frame_${t.toFixed(2).replace(".", "_")}.png`);
       writeFileSync(file, await scene.shot("png"));
-      out.push({ t, file, luma: Math.round(st.luma * 10) / 10 });
+      out.push({ t, file, luma: Math.round(st.luma * 10) / 10, ...(st.anim ? { anim: st.anim } : {}) });
     }
     return { ok: true, previews: out, warnings: await scene.warnings(), console: scene.console.slice(-10) };
   } finally {
