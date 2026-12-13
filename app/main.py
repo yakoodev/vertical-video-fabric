@@ -422,6 +422,11 @@ from app.human_edits_api import build_human_edits_router  # noqa: E402
 
 app.include_router(build_human_edits_router(AuthDep, lambda: store))
 
+# Пометки на кадре для ИИ-правок: цели 1A, 1B…, просьбы, слои под ними, снимок кадра (app/frame_marks_api.py).
+from app.frame_marks_api import build_frame_marks_router  # noqa: E402
+
+app.include_router(build_frame_marks_router(AuthDep, lambda: store))
+
 from app.subtitles_api import build_subtitles_router  # noqa: E402
 
 app.include_router(build_subtitles_router(AuthDep, lambda: store))

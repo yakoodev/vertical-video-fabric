@@ -1,0 +1,130 @@
+/* «✎ Пометить»: метки 1A, 1B… поверх кадра превью и панель пометок под плеером (pages/workspace/editor/frameMarks.tsx). */
+.fm-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+}
+.fm-layer--catch {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+  background: rgba(10, 8, 20, 0.18);
+  box-shadow: inset 0 0 0 2px rgba(255, 77, 141, 0.7);
+}
+.fm-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 999px;
+  padding: 3px 10px;
+  pointer-events: none;
+}
+.fm-rect {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--fm-c, #ff4d8d);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.fm-rect--drag { border-style: dashed; --fm-c: #ff4d8d; background: rgba(255, 77, 141, 0.1); }
+.fm-point {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  pointer-events: none;
+  border: 2px solid var(--fm-c, #ff4d8d);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.fm-point::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: var(--fm-c, #ff4d8d);
+}
+.fm-tag {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  margin-bottom: 2px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #14101c;
+  background: var(--fm-c, #ff4d8d);
+  white-space: nowrap;
+}
+.fm-point .fm-tag { left: 16px; bottom: 14px; }
+.fm-rect--top .fm-tag { bottom: auto; top: 2px; left: 2px; margin: 0; }
+
+.fm-btns { display: inline-flex; gap: 4px; }
+.fm-btns .btn.active { border-color: #ff4d8d; color: #ff4d8d; }
+.fm-count { font-variant-numeric: tabular-nums; }
+
+.fm-panel {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  max-height: 340px;
+  overflow: auto;
+  font-size: 12.5px;
+}
+.fm-head { display: flex; align-items: center; gap: 8px; }
+.fm-spacer { flex: 1; }
+.fm-empty { margin: 0; }
+.fm-sels, .fm-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fm-sel, .fm-item {
+  display: grid;
+  gap: 5px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.fm-sel-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fm-sel-row .input { min-width: 0; flex: 1; }
+.fm-sel-row select.input { flex: 0 0 auto; width: auto; }
+.fm-sel-meta { font-size: 11.5px; color: var(--text-dim); overflow-wrap: anywhere; }
+.fm-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 26px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #14101c;
+  background: var(--fm-c, #ff4d8d);
+}
+.fm-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.fm-chip--btn { border: 0; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; max-width: 100%; }
+.fm-chip--btn:hover { filter: brightness(1.1); }
+.fm-chip-note { font-weight: 500; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-comment { width: 100%; resize: vertical; font-size: 12.5px; }
+.fm-actions { display: flex; gap: 8px; }
+.fm-item.is-focus { border-color: #ffb84d; }
+.fm-item.is-done { opacity: 0.72; }
+.fm-item-title { border: 0; background: none; padding: 0; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.fm-item-title:hover { text-decoration: underline; }
+.fm-status { font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-dim); }
+.fm-status--open { color: #ffb84d; border-color: rgba(255, 184, 77, 0.5); }
+.fm-status--resolved { color: #34d399; border-color: rgba(52, 211, 153, 0.5); }

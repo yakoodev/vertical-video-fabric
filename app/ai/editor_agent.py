@@ -357,7 +357,10 @@ def run_agent(
     style = style_block(store, clip_plan_id)  # стиль клипа или проекта из каталога (app/style_catalog.py)
     if style:
         first += f"\n\n---\n{style}"
-    contents = _history_contents(history or []) + [{"role": "user", "parts": [{"text": first}]}]
+    marks_block, mark_images = _frame_marks_context(store, clip_plan_id, message)
+    if marks_block:
+        first += f"\n\n---\n{marks_block}"
+    contents = _history_contents(history or []) + [{"role": "user", "parts": [{"text": first}, *mark_images]}]
     if len(contents) > 1 and contents[-2]["role"] == "user":  # история кончилась вопросом без ответа
         contents[-2]["parts"][0]["text"] += "\n\n(ответа не было)"
         contents.insert(-1, {"role": "model", "parts": [{"text": "(ответ прерван)"}]})
@@ -369,6 +372,33 @@ def run_agent(
         text, state = run_loop(policy, gemini, used_model, contents, limit=limit, should_cancel=should_cancel,
                                on_step=on_step, run=run)
     return {"text": text, "steps": state.steps, "changed": ctx.changed, "model": used_model, "rounds": state.rounds}
+
+
+MAX_MARK_IMAGES = 2  # снимков пометок в первом запросе хода (каждый — токены)
+
+
+def _frame_marks_context(store: Any, clip_plan_id: int, message: str) -> tuple[str, list[dict]]:
+    """Пометки владельца на кадре (app/frame_marks.py): присланные в этой реплике — снимком кадра с метками (полный блок
+    уже в тексте реплики), остальные открытые — коротким списком."""
+    from app import frame_marks as FM
+
+    mentioned = FM.mentioned_ids(message)
+    images: list[dict] = []
+    for mark_id in mentioned:
+        if len(images) >= MAX_MARK_IMAGES * 2:
+            break
+        try:
+            item = FM.get(store, mark_id)
+        except KeyError:
+            continue
+        if item["clip_plan_id"] != int(clip_plan_id):
+            continue
+        part = FM.image_part(store, mark_id)
+        if part:
+            labels = ", ".join(s["label"] for s in item["selections"])
+            images += [{"text": f"Снимок кадра пометок №{item['number']} на {item['t']:g} с клипа, метки целей "
+                                f"нарисованы рамками ({labels}):"}, part]
+    return FM.open_block(store, clip_plan_id, skip=set(mentioned)), images
 
 
 # Сколько раз подталкивать модель, замолчавшую посреди работы (пустой ответ без вызовов).

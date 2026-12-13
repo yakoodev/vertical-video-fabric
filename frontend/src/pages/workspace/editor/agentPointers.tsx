@@ -15,6 +15,7 @@ import { pieceBounds } from "@/pages/workspace/ClipTimeline";
 import { boxExtent, layerTitle } from "@/pages/workspace/motion/edit";
 import { selectionBoxes } from "@/pages/workspace/preview/frame";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
+import { focusFrameMarks } from "@/pages/workspace/editor/frameMarks";
 import "@/styles/agent-pointers.css";
 
 /**
@@ -122,6 +123,11 @@ export function useAgentPointers(session: DraftsEditorSession) {
           if (ref.sel) s.setTlSelected({ kind: ref.sel.kind, index: ref.sel.index });
           s.seekClipTime(ref.start, false);
           setFlash({ kind: "range", start: ref.start, end: ref.end, until });
+          return;
+        }
+        if (ref.kind === "marks") {
+          // Пометки на кадре: курсор на их кадр, метки поверх превью, строка в списке пометок.
+          focusFrameMarks(ref.id);
           return;
         }
         if (ref.t != null) s.seekClipTime(ref.t, false);

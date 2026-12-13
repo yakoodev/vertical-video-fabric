@@ -563,7 +563,7 @@ def _run_turn(store: Any, thread: dict, message: str, *, actor: str, message_id:
 # --------------------------------------------------------------------------- #
 
 
-def _attachments_note(attachments: list[dict]) -> tuple[str, list[dict]]:
+def _attachments_note(attachments: list[dict], store: Any = None) -> tuple[str, list[dict]]:
     from app.editor_pointers import POINTER_KINDS, attachment_line, clean_pointer
 
     clean, lines = [], []
@@ -571,7 +571,13 @@ def _attachments_note(attachments: list[dict]) -> tuple[str, list[dict]]:
         kind = str(item.get("kind") or "")
         if kind in POINTER_KINDS:  # «Показать агенту» из монтажки: слой, момент, отрезок, область кадра
             pointer = clean_pointer(item)
-            if pointer:
+            if pointer and pointer["kind"] == "marks" and store is not None:
+                # Пометки на кадре: полный блок из базы (цели, просьбы, слои под ними); снимок даст ИИ-монтажёр.
+                from app.frame_marks import attachment_line as marks_line
+
+                lines.append(marks_line(store, pointer))
+                clean.append(pointer)
+            elif pointer:
                 lines.append(attachment_line(pointer))
                 clean.append(pointer)
             continue
@@ -597,7 +603,7 @@ def send_to_thread(store: Any, thread_id: int, text: str, *, origin: str = "ui",
                    max_steps: int | None = None) -> dict:
     """Сообщение владельца → ход агента в фоне. Возвращает {message_id, reply_id, thread_id}."""
     text = str(text or "").strip()
-    note, files = _attachments_note(attachments or [])
+    note, files = _attachments_note(attachments or [], store)
     if not text and not files:
         raise ValueError("пустое сообщение")
     thread = get_thread(store, thread_id)
@@ -605,8 +611,9 @@ def send_to_thread(store: Any, thread_id: int, text: str, *, origin: str = "ui",
         if _live(_RUNS.get(int(thread_id))):
             raise ChatBusy("агент ещё отвечает на прошлое сообщение")
         history = model_history(store, thread)
-        only_pointers = files and all(f["kind"] in ("layer", "moment", "range", "area") for f in files)
-        shown = text or ("(показал в монтажке)" if only_pointers else "(файл)")
+        only_pointers = files and all(f["kind"] in ("layer", "moment", "range", "area", "marks") for f in files)
+        only_marks = files and all(f["kind"] == "marks" for f in files)
+        shown = text or ("(пометил на кадре)" if only_marks else "(показал в монтажке)" if only_pointers else "(файл)")
         user_id = add_thread_message(store, thread_id, "user", shown, origin=origin,
                                      meta={"attachments": files} if files else None)
         used_model = model or thread.get("model") or settings.gemini_agent_model

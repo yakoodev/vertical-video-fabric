@@ -4,9 +4,10 @@ import { FRAME_SEC, formatTimecode } from "@/pages/workspace/editor/editorHelper
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
 import { MontagePlayer } from "@/pages/workspace/preview/MontagePlayer";
 import { AgentPreviewOverlay, type AgentPointers } from "@/pages/workspace/editor/agentPointers";
+import { FrameMarksButton, FrameMarksOverlay, FrameMarksPanel, type FrameMarks } from "@/pages/workspace/editor/frameMarks";
 
 /** Середина редактора: кадр как на телефоне и управление плеером. */
-export function EditorCenter({ session, pointers }: { session: DraftsEditorSession; pointers?: AgentPointers }) {
+export function EditorCenter({ session, pointers, marks }: { session: DraftsEditorSession; pointers?: AgentPointers; marks?: FrameMarks }) {
   const {
     toast, phoneRef, phoneOverlayRef, tcRef, recordMissing, proxyReady, sourceMissing, playRanges, togglePlay,
     reframedView, inlineCancelRef, planSubs, autofocus, setFixedFrame, activePlan, selectedPreset, lookCss, loop,
@@ -101,6 +102,7 @@ export function EditorCenter({ session, pointers }: { session: DraftsEditorSessi
             ) : null}
             <span className="ed-phone-tag mono">{aspect}</span>
             {pointers && activePlan ? <AgentPreviewOverlay session={session} pointers={pointers} /> : null}
+            {marks && activePlan && !sourceMissing ? <FrameMarksOverlay session={session} marks={marks} /> : null}
             {/* Весь монтаж прямо здесь: ролик поверх кадра правки, пока играет; на весь экран — он же. */}
             {!sourceMissing && activePlan ? (
               <div
@@ -245,6 +247,7 @@ export function EditorCenter({ session, pointers }: { session: DraftsEditorSessi
             ▭ Область для ИИ
           </button>
         ) : null}
+        {marks && activePlan && moduleOn("editor_agent") ? <FrameMarksButton marks={marks} /> : null}
         {/* Холст — кадр 9:16 целиком: рамку двигать некуда. */}
         {activePlan && !isCanvas
           ? (() => {
@@ -279,6 +282,7 @@ export function EditorCenter({ session, pointers }: { session: DraftsEditorSessi
             })()
           : null}
       </div>}
+      {marks && activePlan && !sourceMissing ? <FrameMarksPanel marks={marks} /> : null}
     </div>
   );
 }
