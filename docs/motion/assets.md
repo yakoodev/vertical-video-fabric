@@ -55,7 +55,8 @@ Impact свободной версии не бывает, у Anton и Bebas Neue
 **imgflip из РФ-сетей**: `i.imgflip.com` (Cloudflare) режется на TLS, а `imgflip.com/s/meme/…`
 (запасной адрес, его скрипт тоже пробует) зависает после первых ~20 КБ (проверено 19.10.2026). Тогда пак остаётся пустым,
 сборка не падает. Лечится прокси: `docker build --build-arg HTTPS_PROXY=… ` (urllib его понимает)
-или `--build-arg PACKS_SKIP=imgflip`, чтобы не ждать таймаутов (~1 мин).
+или `--build-arg PACKS_SKIP=imgflip`, чтобы не ждать таймаутов (~1 мин). Паки качает сборка базового образа
+(`docker/base/Dockerfile`, docs/deploy.md), не сборка сервиса.
 
 ## Ссылки на элементы (`src` у `image`, `asset_id` у `audio`)
 

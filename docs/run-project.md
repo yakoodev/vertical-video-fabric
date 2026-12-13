@@ -21,7 +21,13 @@
 
    `.env` не коммитится. Держите реальные ключи только локально или в secret-хранилище деплоя.
 
-3. Соберите и запустите контейнер:
+3. Соберите базовый образ (один раз; системные пакеты, pip с torch, паки — docs/deploy.md, «Базовый образ»):
+
+   ```powershell
+   docker build -f docker/base/Dockerfile --build-arg BASE_INPUTS=$(python docker/base/tag.py --hash) -t vertical-video-fabric-base:latest .
+   ```
+
+   Затем соберите и запустите контейнер (поверх базы, быстро):
 
    ```powershell
    docker compose up --build -d
@@ -60,7 +66,8 @@
 docker compose up -d --force-recreate app
 ```
 
-Если менялись зависимости, Dockerfile или системные пакеты:
+Если менялся код или Dockerfile (база не трогается). Если менялись `requirements.txt`, `package.json`, паки или системные
+пакеты — сначала пересобрать базу (docs/deploy.md, «Базовый образ»; проверка: `python docker/base/tag.py --check vertical-video-fabric-base:latest`):
 
 ```powershell
 docker compose up --build -d

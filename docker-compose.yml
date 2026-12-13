@@ -2,6 +2,10 @@ services:
   app:
     build:
       context: .
+      # Код сверху базового образа (docker/base/Dockerfile): базу собирают отдельно и редко — docs/deploy.md,
+      # «Базовый образ». BASE_IMAGE в .env или окружении — собрать на конкретной базе (тег с датой и хэшем).
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-vertical-video-fabric-base:latest}
     env_file:
       - path: .env
         required: false

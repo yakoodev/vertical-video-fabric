@@ -1,0 +1,13 @@
+# Контекст базового образа — корень репозитория, но в него уходят только эти файлы
+# (docker build -f docker/base/Dockerfile .). Правка app/, node/, frontend/ и прочего кода базу не пересобирает.
+# Новый COPY в docker/base/Dockerfile — добавить сюда (tests/test_docker_base.py это проверяет).
+*
+!requirements.txt
+!package.json
+!package-lock.json
+!tools/fetch_packs.py
+!tools/fetch_music.py
+!tools/fetch_sfx.py
+!vendor/yunet.onnx
+!vendor/yolox_nano.onnx
+!vendor/fonts
