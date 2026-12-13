@@ -476,7 +476,7 @@
 {
 "name": "search_pack",
 "title": "Ищу в паке",
-"description": "ec9f1c09f9a6830d",
+"description": "b7173aa8e46ef0cf",
 "parameters": "f0d6a82ee4959c39",
 "mutating": false,
 "scope": "global",

@@ -190,11 +190,26 @@ def _item_ref(pack: dict, file: str) -> str:
     return f"{pack.get('kind', 'sticker')}:{pack['id']}/{file}"
 
 
+def _passport(ref: str) -> dict:
+    """Паспорт звука (app/sfx_meta.py): точка синхронизации, когда ставить, приглушение под голосом."""
+    if not ref.startswith("sfx:"):
+        return {}
+    try:
+        from app.sfx_meta import public
+
+        found = public(ref)
+    except Exception:  # noqa: BLE001 - паспорт — подсказка, без него элемент пака всё равно годится
+        return {}
+    return {"passport": found} if found else {}
+
+
 def _public_item(pack: dict, item: dict) -> dict:
+    ref = _item_ref(pack, item["file"])
     return {
         **item,
-        "ref": _item_ref(pack, item["file"]),
+        "ref": ref,
         "url": f"/api/motion/packs/{pack['id']}/{item['file']}",
+        **_passport(ref),
     }
 
 
@@ -445,6 +460,7 @@ def pack_item_info(ref: str) -> dict | None:
         "license": pack.get("license", ""),
         "attribution": pack.get("attribution", ""),
         "url": f"/api/motion/packs/{pack_id}/{file}",
+        **_passport(_item_ref(pack, file)),
     }
 
 
