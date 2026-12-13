@@ -1,0 +1,179 @@
+/* Метки агента на таймлайне и дубли слоёв/кусков (editor/tacks.tsx). */
+
+/* ---- метки над дорожками: отрезок на линейке, цвет по виду */
+.tk-mark {
+  --tk: var(--info);
+  position: absolute;
+  top: 1px;
+  height: 20px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 5px 0 2px;
+  border: 1px solid var(--tk);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--tk) 22%, var(--bg-2, #15121e));
+  color: var(--text);
+  font-size: 10.5px;
+  line-height: 1;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tk-mark--question { --tk: var(--info); }
+.tk-mark--note { --tk: var(--text-dim); }
+.tk-mark--problem { --tk: var(--danger); }
+.tk-mark:hover,
+.tk-mark:focus-visible,
+.tk-mark.on { background: color-mix(in srgb, var(--tk) 40%, var(--bg-2, #15121e)); outline: none; }
+.tk-mark.is-answered { --tk: var(--success); }
+.tk-mark.is-stale { border-style: dashed; opacity: 0.7; }
+.tk-mark-ico {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--tk);
+  color: #10131a;
+  font-weight: 700;
+  font-size: 10px;
+}
+.tk-mark-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tk-line {
+  position: absolute;
+  top: 24px;
+  bottom: 0;
+  width: 0;
+  z-index: 4;
+  pointer-events: none;
+  border-left: 1px dashed color-mix(in srgb, var(--info) 70%, transparent);
+}
+
+/* ---- кнопка и панель меток */
+.tk-btn { display: inline-flex; align-items: center; gap: 6px; }
+.tk-btn.on { border-color: var(--info); }
+.tk-btn-count {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  color: var(--text-dim);
+}
+.tk-btn.is-waiting .tk-btn-count { background: var(--info-soft); color: var(--info); }
+
+.tk-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 61;
+  width: 380px;
+  max-height: min(60vh, 620px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--r);
+  background: rgba(21, 18, 30, 0.97);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-2), var(--inner-hi);
+  backdrop-filter: blur(8px);
+}
+.tk-dock-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.tk-all { margin-left: auto; font-size: 11.5px; display: inline-flex; align-items: center; gap: 4px; }
+.tk-empty { margin: 0; font-size: 12px; }
+.tk-list { list-style: none; margin: 0; padding: 0; overflow: auto; display: grid; gap: 6px; min-height: 0; }
+.tk-card {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border-left: 2px solid var(--info);
+  font-size: 12.5px;
+}
+.tk-card--note { border-left-color: var(--text-dim); }
+.tk-card--problem { border-left-color: var(--danger); }
+.tk-card.on { box-shadow: 0 0 0 1px var(--info); }
+.tk-card.is-done { opacity: 0.65; }
+.tk-card-head { display: flex; align-items: center; gap: 6px; min-height: 22px; }
+.tk-kind { font-size: 11px; font-weight: 600; color: var(--info); }
+.tk-kind--note { color: var(--text-dim); }
+.tk-kind--problem { color: var(--danger); }
+.tk-time {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  font-size: 11px;
+  color: var(--text-dim);
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+.tk-time:hover, .tk-time:focus-visible { color: var(--text); background: var(--surface-3); }
+.tk-anchor { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-del { margin-left: auto; padding-inline: 6px; }
+.tk-text { margin: 0; line-height: 1.4; white-space: pre-wrap; }
+.tk-stale {
+  margin: 0;
+  font-size: 11.5px;
+  padding: 3px 6px;
+  border-radius: var(--r-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.tk-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.tk-msg { display: flex; gap: 6px; font-size: 12px; line-height: 1.35; }
+.tk-who { flex: none; font-size: 11px; color: var(--text-dim); min-width: 40px; }
+.tk-msg--owner .tk-who { color: var(--success); }
+.tk-choices { display: flex; flex-wrap: wrap; gap: 4px; }
+.tk-reply { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; align-items: start; }
+.tk-reply textarea { min-height: 30px; resize: vertical; font-size: 12.5px; }
+.tk-wait { margin: 0; font-size: 11px; }
+
+/* ---- дубли: «2/3» на блоке и полоска выделенного в шапке */
+.ctl-take {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  padding: 0 4px;
+  height: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 4px;
+  background: rgba(10, 8, 16, 0.55);
+  color: #fff;
+  font: 600 10px/14px var(--mono);
+  cursor: pointer;
+}
+.ctl-take:hover, .ctl-take:focus-visible { background: rgba(10, 8, 16, 0.8); border-color: #fff; outline: none; }
+.tk-takes { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; }
+.tk-takes-title { font-size: 11.5px; }
+.tk-take {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  overflow: hidden;
+}
+.tk-take.on { border-color: var(--accent); background: var(--accent-soft); }
+.tk-take-pick, .tk-take-x {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  cursor: pointer;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tk-take.on .tk-take-pick { cursor: default; }
+.tk-take-x { padding: 2px 6px 2px 0; color: var(--text-dim); }
+.tk-take-pick:hover:not(:disabled), .tk-take-x:hover:not(:disabled) { color: var(--text); }
+
+@media (max-width: 900px) {
+  .tk-dock { left: 16px; right: 16px; width: auto; max-height: 55vh; }
+}

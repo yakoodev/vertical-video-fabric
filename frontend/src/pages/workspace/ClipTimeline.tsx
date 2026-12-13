@@ -144,12 +144,17 @@ export function ClipTimeline({
   overlay,
   agentLocks,
   onToggleAgentLock,
+  takeBadges,
+  onTakeStep,
 }: {
   /** Поверх дорожек (как плейхед): метки и каретка агента голосового монтажа. */
   overlay?: (pps: number, duration: number) => React.ReactNode;
   /** 🔒 Дорожки, запертые для агентов (g0…g7, audio, camera, inserts — app/human_edits.py); нет — замков не видно. */
   agentLocks?: string[];
   onToggleAgentLock?: (track: string, locked: boolean) => void;
+  /** Дубли (app/takes.py): «2/3» на блоке слоя (layer:<id>) или куска (piece:<номер>); клик — следующий, Shift — назад. */
+  takeBadges?: Record<string, { index: number; count: number; label: string }>;
+  onTakeStep?: (key: string, dir: 1 | -1) => void;
   pieces: AiSegment[];
   inserts: MontageInsert[];
   subLines: SubtitleLine[];
@@ -440,6 +445,26 @@ export function ClipTimeline({
       setDropX(xToClip(e.clientX) * pps);
     }
   };
+  // Дубли блока: «2/3» — какой вариант идёт в рендер; клик — следующий (Shift — предыдущий), как клавиша T.
+  const takeBadge = (key: string) => {
+    const b = takeBadges?.[key];
+    if (!b || !onTakeStep) return null;
+    return (
+      <button
+        type="button"
+        className="ctl-take"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          onTakeStep(key, e.shiftKey ? -1 : 1);
+        }}
+        title={`Дубль ${b.index + 1} из ${b.count}: «${b.label}». Клик или T — следующий, Shift — предыдущий`}
+      >
+        {b.index + 1}/{b.count}
+      </button>
+    );
+  };
+
   const layerBlock = (l: Layer) => {
     const i = layerIndex.get(l.id) ?? 0;
     const lv = live("layer", i, l.start, l.end);
@@ -456,6 +481,7 @@ export function ClipTimeline({
         <span className="ctl-grip" data-resize="start" />
         <span className="ctl-layer-ico">{layerIcon(l)}</span>
         <span className="ctl-block-label">{layerTitle(l)}</span>
+        {takeBadge(`layer:${l.id}`)}
         {[...keyTimes].map((kt) => (
           <span key={kt} className="ctl-key" style={{ left: kt * pps }} />
         ))}
@@ -776,6 +802,7 @@ export function ClipTimeline({
                     <span className="ctl-block-label">
                       {canvas ? canvasLabel(canvas.bg) : row.piece.title || `Кусок ${i + 1}`}
                     </span>
+                    {takeBadge(`piece:${i}`)}
                     <span className="ctl-grip" data-resize="end" />
                   </div>
                 );

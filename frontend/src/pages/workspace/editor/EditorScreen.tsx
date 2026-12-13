@@ -14,6 +14,7 @@ import { VoiceLog } from "@/pages/workspace/editor/voice/VoicePanel";
 import { useAgentPointers } from "@/pages/workspace/editor/agentPointers";
 import { useFrameMarks } from "@/pages/workspace/editor/frameMarks";
 import { AiChangesButton } from "@/pages/workspace/editor/AiChangesPanel";
+import { useTacks, useTakes } from "@/pages/workspace/editor/tacks";
 
 /** Шапка редактора: назад к клипу или черновикам, название, шаг назад, ИИ-монтаж и режим Базовый/Про. */
 export function EditorViewBar({ session }: { session: DraftsEditorSession }) {
@@ -127,6 +128,9 @@ export function EditorScreen({ session }: { session: DraftsEditorSession }) {
   const basicCls = uiV2 && prefs.editorMode === "basic" ? " ed--basic" : "";
   // «✎ Пометить»: цели 1A, 1B… на кадре с просьбами — ИИ-ассистенту в чат клипа.
   const marks = useFrameMarks(session);
+  // Метки агента на таймлайне (вопросы с ответами) и дубли слоёв/кусков (T — следующий вариант).
+  const tacks = useTacks(session);
+  const takes = useTakes(session);
   return (
     <div className={`ed${libTab === "frame" ? " ed--wide-lib" : ""}${basicCls}`}>
       <EditorLibrary session={session} />
@@ -135,7 +139,7 @@ export function EditorScreen({ session }: { session: DraftsEditorSession }) {
 
       <EditorInspector session={session} />
 
-      <EditorTimeline session={session} voice={voice} pointers={pointers} />
+      <EditorTimeline session={session} voice={voice} pointers={pointers} tacks={tacks} takes={takes} />
 
       <VoiceLog voice={voice} />
     </div>

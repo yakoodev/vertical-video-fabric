@@ -9,9 +9,23 @@ import { VoiceTimelineOverlay } from "@/pages/workspace/editor/voice/VoiceTimeli
 import { VoiceBar } from "@/pages/workspace/editor/voice/VoicePanel";
 import { PointerTimelineBand, type AgentPointers } from "@/pages/workspace/editor/agentPointers";
 import { useAgentGuard } from "@/pages/workspace/editor/useAgentGuard";
+import { TackTimelineBand, TacksButton, TakesBar, type TacksState, type TakesState } from "@/pages/workspace/editor/tacks";
 
 /** Низ редактора: заголовок клипа и таймлайн. */
-export function EditorTimeline({ session, voice, pointers }: { session: DraftsEditorSession; voice?: VoiceEdit; pointers?: AgentPointers }) {
+export function EditorTimeline({
+  session,
+  voice,
+  pointers,
+  tacks,
+  takes,
+}: {
+  session: DraftsEditorSession;
+  voice?: VoiceEdit;
+  pointers?: AgentPointers;
+  /** Метки агента на таймлайне (вопросы владельцу) и дубли слоёв/кусков — editor/tacks.tsx. */
+  tacks?: TacksState;
+  takes?: TakesState;
+}) {
   const { uiV2, prefs, updatePrefs } = useWorkspacePrefs();
   const {
     toast, videoRef, subLinesRef, sourceMissing, assetsQuery, planWave, snapBeats, commit,
@@ -32,6 +46,8 @@ export function EditorTimeline({ session, voice, pointers }: { session: DraftsEd
             {activePlan ? `${formatDuration(planDur(activePlan))} · ${activePlan.segments.length} сегм.` : ""}
           </span>
           {voice ? <VoiceBar voice={voice} playhead={session.clipTimeExact} /> : null}
+          {takes && activePlan ? <TakesBar takes={takes} /> : null}
+          {tacks ? <TacksButton tacks={tacks} /> : null}
           {activePlan ? (
             <button
               className={`mo-act${activePlan.favorite ? " fav" : ""}`}
@@ -81,10 +97,13 @@ export function EditorTimeline({ session, voice, pointers }: { session: DraftsEd
             <>
               {voice ? <VoiceTimelineOverlay voice={voice} pps={pps} duration={dur} /> : null}
               {pointers ? <PointerTimelineBand pointers={pointers} pps={pps} duration={dur} /> : null}
+              {tacks ? <TackTimelineBand tacks={tacks} pps={pps} duration={dur} /> : null}
             </>
           )}
           agentLocks={activePlan ? agentGuard.guard.locks.tracks : undefined}
           onToggleAgentLock={(track, locked) => void agentGuard.setLock({ track }, locked)}
+          takeBadges={takes?.badges}
+          onTakeStep={takes ? (key, dir) => takes.step(key, dir) : undefined}
           canvas={isCanvas ? { bg: backdrop, accent: clipAccent(layers), tileAspect: frameSize(aspect).w / frameSize(aspect).h } : null}
           peaks={planWave.data?.peaks}
           pieces={activePlan?.segments ?? []}

@@ -19,6 +19,7 @@ const BUILTIN: { keys: string; what: string; codes?: string[] }[] = [
   { keys: "Ctrl+D", what: "Копия выделенного слоя" },
   { keys: "Ctrl+C / Ctrl+V", what: "Слой в буфер и обратно" },
   { keys: "Alt+стрелки", what: "Подвинуть выделенный слой" },
+  { keys: "T / Shift+T", what: "Следующий / предыдущий дубль выделенного блока", codes: ["KeyT"] },
 ];
 const TAKEN = new Set(BUILTIN.flatMap((b) => b.codes ?? []));
 
