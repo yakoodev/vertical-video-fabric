@@ -101,7 +101,7 @@ GROUPS: dict[str, tuple[str, tuple[str, ...]]] = {
         "game_events", "meme_edit")),
     "motion": ("шаблоны моушна и 3D-пресеты слоя scene: галерея шаблонов, вставка, графика по типу фразы, стили ролика "
                "(карточки), 3D-стиль/свет/камера, анимации", (
-        "list_motion_templates", "add_motion_template", "suggest_graphics", "list_styles", "get_style", "apply_style",
+        "list_motion_templates", "add_motion_template", "set_template_controls", "suggest_graphics", "list_styles", "get_style", "apply_style",
         "style_brief",
         "list_3d_presets", "check_3d_plan", "list_animations")),
     # 3D-серии были в базе (9 объявлений в каждом ходе любого проекта) — теперь группа: по словам и у проекта series3d.

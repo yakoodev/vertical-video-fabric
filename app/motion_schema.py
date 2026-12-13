@@ -637,6 +637,13 @@ REACT = {
     "color": Opt(Color("#ffffff")),
 }
 
+PIN_EDGES = ("left", "top", "right", "bottom")
+RESPONSIVE = Obj({"intro": Num(0, 0, MAX_ANIM_SEC * 4, 3), "outro": Num(0, 0, MAX_ANIM_SEC * 4, 3),
+                  "base": Num(1, 0.1, MAX_TIME_SEC, 3)}, nullable=True)
+PIN = Obj({"to": Text("", 32), "edges": Opt(ListOf(Choice("left", PIN_EDGES), 4)),
+           "pad": Opt(ListOf(Num(0, -2000, 2000, 1), 4))}, nullable=True)
+TEMPLATE_REF = Obj({"id": Text("", 64), "inst": Text("", 32), "uid": Opt(Text("", 32))}, nullable=True)
+
 # Общие поля любого слоя (кроме id/type/start/end/keys/in/out/loop/props —
 # у них своя логика ниже).
 LAYER_FIELDS: dict = {
@@ -668,6 +675,15 @@ LAYER_FIELDS: dict = {
     "motionBlur": Opt(Num(0, 0, 1, 3)),
     # Группа, в которой слой (id слоя group): рисуется вместе с группой, её трансформ — поверх своего.
     "parent": Opt(Text("", 32)),
+    # Ровная скорость по всему пути ключей x/y (frontend/src/motion/motionpath.ts constantPathPosition).
+    "pathConstant": Opt(Flag(False)),
+    # Умное растяжение (frontend/src/motion/responsive.ts): ключи первых intro и последних outro секунд держат время
+    # от краёв слоя, середина тянется; base — длина слоя, под которую ставились ключи.
+    "responsive": Opt(RESPONSIVE),
+    # Пин (frontend/src/motion/pins.ts): края слоя следуют за рамкой слоя to (id или роль шаблона) с отступами pad.
+    "pin": Opt(PIN),
+    # Слой шаблона с ручками (frontend/src/motion/templates/controls.ts): id шаблона, экземпляр вставки, роль.
+    "template": Opt(TEMPLATE_REF),
 }
 
 # 3D-камера (space3d.ts): dolly z (опорн. px, плюс — ближе к сцене), наклон rotX и облёт rotY вокруг

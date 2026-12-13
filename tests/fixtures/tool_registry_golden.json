@@ -180,7 +180,7 @@
 "name": "add_layers",
 "title": "Добавляю слои",
 "description": "db15a9c5320874b4",
-"parameters": "675de732e9cbb22d",
+"parameters": "50e31d81893fe427",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -350,6 +350,17 @@
 "scope": "clip",
 "module": null,
 "handler": "h_add_motion_template",
+"label": true
+},
+{
+"name": "set_template_controls",
+"title": "Правлю ручки шаблона",
+"description": "7ad77a2bd2505da4",
+"parameters": "c2ad756445ee55cf",
+"mutating": true,
+"scope": "clip",
+"module": null,
+"handler": "h_set_template_controls",
 "label": true
 },
 {

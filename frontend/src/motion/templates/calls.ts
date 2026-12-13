@@ -1,6 +1,6 @@
 // Шаблоны: призывы и реакции (подписка, «смотри сюда», до/после, тревога, бум).
 import type { CameraKey, Layer } from "../types";
-import { bool, dur, durationParam, FONT, glow, layer, type MotionTemplate, num, RED, SOFT, str, VIOLET, YELLOW } from "./kit";
+import { bool, dur, durationParam, FONT, glow, layer, type MotionTemplate, num, RED, role, SOFT, str, VIOLET, YELLOW } from "./kit";
 
 export const subscribe: MotionTemplate = {
   id: "subscribe",
@@ -14,6 +14,23 @@ export const subscribe: MotionTemplate = {
     { name: "y", label: "Высота", type: "number", default: 0.72, min: 0, max: 1 },
     durationParam(3.5),
   ],
+  controls: [
+    { id: "text", name: "Текст", kind: "text", layer: "button", param: "props.text" },
+    {
+      id: "color",
+      name: "Цвет кнопки",
+      kind: "color",
+      layer: "button",
+      param: "props.bg.color",
+      also: [
+        { layer: "button", param: "props.bg.gradient.0" },
+        { layer: "button", param: "shadow.color" },
+      ],
+    },
+    { id: "size", name: "Кегль", kind: "slider", layer: "button", param: "props.size", min: 40, max: 120, step: 2 },
+  ],
+  // Нажатие (ключи scale на 1.0–1.3 с) — во «входе»: растянутая кнопка жмётся так же рано, середина просто стоит.
+  responsive: { intro: 1.4, outro: 0.3 },
   build(p, at) {
     const end = at + dur(p, 3.5);
     const y = num(p, "y", 0.72);
@@ -29,7 +46,7 @@ export const subscribe: MotionTemplate = {
     const common = { in: { type: "pop" as const, duration: 0.45 }, out: { type: "zoom" as const, duration: 0.25 } };
     return {
       layers: [
-        layer(
+        role(layer(
           "text",
           { start: at, end, y, name: "Кнопка", ...common, keys: pressKeys, shadow: glow(color, 46, 0.75) },
           {
@@ -41,7 +58,7 @@ export const subscribe: MotionTemplate = {
             uppercase: true,
             bg: { color, opacity: 1, radius: 40, padX: 46, padY: 30, gradient: [color, "#FF5A3C"] },
           },
-        ),
+        ), "button"),
       ],
     };
   },

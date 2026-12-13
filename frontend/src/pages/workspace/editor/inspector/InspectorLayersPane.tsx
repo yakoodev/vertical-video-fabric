@@ -100,6 +100,8 @@ export function InspectorLayersPane({ session }: { session: DraftsEditorSession 
           clipDuration={clipDuration}
           refWidth={formatRefSize(layersFmt).w}
           onChange={(next) => setLayers((prev) => prev.map((l) => (l.id === next.id ? next : l)))}
+          layers={layers}
+          onChangeLayers={(fn) => setLayers((prev) => fn(prev))}
           onDelete={() => {
             // Группа удаляется вместе со своими слоями (как в Figma); разгруппировать — отдельной кнопкой.
             setLayers((prev) => removeGroupDeep(prev, selectedLayerId));

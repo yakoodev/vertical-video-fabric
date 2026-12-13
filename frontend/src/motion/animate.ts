@@ -8,7 +8,8 @@
  */
 import { clamp, clamp01, ease } from "./easing";
 import { hashString, interpolateKeys, noise1, rand01 } from "./keys";
-import { pathPosition } from "./motionpath";
+import { constantPathPosition, pathPosition } from "./motionpath";
+import { keyTime } from "./responsive";
 import type { Crop, InOut, InOutType, Layer, LayerKeys, LayerType, Loop, LoopType } from "./types";
 import { reactAt, type Levels } from "./levels";
 import { behaviorDelta, isBehavior } from "./behaviors";
@@ -489,39 +490,44 @@ export function resolveLayer(
   const dur = layerDuration(layer);
   const local = t - layer.start;
   const keys = layer.keys || {};
+  // Время ключей: при умном растяжении (responsive.ts) вход и уход держат темп, середина тянется.
+  const kt = keyTime(layer, local);
   const st: LayerState = {
     local,
     duration: dur,
-    x: interpolateKeys(keys.x, local, layer.x ?? 0.5),
-    y: interpolateKeys(keys.y, local, layer.y ?? 0.5),
-    scale: interpolateKeys(keys.scale, local, layer.scale ?? 1),
-    rotation: interpolateKeys(keys.rotation, local, layer.rotation ?? 0),
-    opacity: clamp01(interpolateKeys(keys.opacity, local, layer.opacity ?? 1)),
+    x: interpolateKeys(keys.x, kt, layer.x ?? 0.5),
+    y: interpolateKeys(keys.y, kt, layer.y ?? 0.5),
+    scale: interpolateKeys(keys.scale, kt, layer.scale ?? 1),
+    rotation: interpolateKeys(keys.rotation, kt, layer.rotation ?? 0),
+    opacity: clamp01(interpolateKeys(keys.opacity, kt, layer.opacity ?? 1)),
     progress: keys.progress?.length
-      ? clamp01(interpolateKeys(keys.progress, local, 1))
+      ? clamp01(interpolateKeys(keys.progress, kt, 1))
       : defaultProgress(layer.type, local, dur),
     blur: 0,
     wipe: 1,
     draw: 1,
     reveal: null,
-    crop: resolveCrop(layer, keys, local),
+    crop: resolveCrop(layer, keys, kt),
     glitch: 0,
     wave: 0,
     waveSpeed: 1,
     glow: 0,
-    z: interpolateKeys(keys.z, local, layer.z ?? 0),
-    rotX: interpolateKeys(keys.rotX, local, layer.rotX ?? 0),
-    rotY: interpolateKeys(keys.rotY, local, layer.rotY ?? 0),
+    z: interpolateKeys(keys.z, kt, layer.z ?? 0),
+    rotX: interpolateKeys(keys.rotX, kt, layer.rotX ?? 0),
+    rotY: interpolateKeys(keys.rotY, kt, layer.rotY ?? 0),
   };
 
-  // Кривая траектория позиции (bend/handles у ключей x, motionpath.ts): x и y — одной точкой кривой.
-  const onPath = keys.x?.length ? pathPosition(keys, local, layer.x ?? 0.5, layer.y ?? 0.5, ref) : null;
+  // Кривая траектория позиции (bend/handles у ключей x, motionpath.ts): x и y — одной точкой кривой;
+  // pathConstant — ровная скорость по длине всего пути от первого ключа до последнего.
+  const onPath = layer.pathConstant && (keys.x?.length || keys.y?.length)
+    ? constantPathPosition(keys, kt, layer.x ?? 0.5, layer.y ?? 0.5, ref)
+    : keys.x?.length ? pathPosition(keys, kt, layer.x ?? 0.5, layer.y ?? 0.5, ref) : null;
   if (onPath) {
     st.x = onPath.x;
     st.y = onPath.y;
   }
 
-  applyPivotZoom(st, layer, keys, local);
+  applyPivotZoom(st, layer, keys, kt);
 
   const seed = hashString(layer.id || "layer");
   const dIn = animDuration(layer.in, dur, DEFAULT_IN_DURATION);

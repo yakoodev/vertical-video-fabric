@@ -199,10 +199,39 @@ function TemplatePitfalls({ template }: { template: MotionTemplate }) {
   );
 }
 
-/** Подсказка карточки: описание, грабли и как вставить. */
+const CONTROL_KIND: Record<string, string> = { text: "текст", color: "цвет", slider: "число", checkbox: "вкл/выкл" };
+
+/** Ручки шаблона (templates/controls.ts): что правится после вставки в инспекторе, без пересборки. */
+function TemplateControlsList({ template }: { template: MotionTemplate }) {
+  if (!template.controls?.length && !template.responsive) return null;
+  return (
+    <div className="tpl-controls">
+      {template.controls?.length ? (
+        <>
+          <strong>Ручки после вставки</strong>
+          <ul>
+            {template.controls.map((c) => (
+              <li key={c.id}>
+                {c.name} <span className="muted">· {CONTROL_KIND[c.kind] ?? c.kind}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {template.responsive ? (
+        <p className="muted">
+          Растягивается умно: первые {template.responsive.intro} с и последние {template.responsive.outro} с держат темп, тянется середина.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Подсказка карточки: описание, ручки, грабли и как вставить. */
 function templateTitle(t: MotionTemplate): string {
   const pits = t.pitfalls?.length ? `${NEWLINE}${NEWLINE}⚠ Грабли:${NEWLINE}${t.pitfalls.map((p) => `• ${p}`).join(NEWLINE)}` : "";
-  return `${t.description}${pits}${NEWLINE}Клик — в момент курсора, или перетащите на дорожку`;
+  const ctl = t.controls?.length ? `${NEWLINE}${NEWLINE}Ручки: ${t.controls.map((c) => c.name).join(", ")}` : "";
+  return `${t.description}${ctl}${pits}${NEWLINE}Клик — в момент курсора, или перетащите на дорожку`;
 }
 
 /** Настройка шаблона перед вставкой: поля параметров и живое превью. */
@@ -237,6 +266,7 @@ function TemplateDialog({
           </div>
           <div className="tpl-dialog-fields">
             <p className="muted">{template.description}</p>
+            <TemplateControlsList template={template} />
             <TemplatePitfalls template={template} />
             {template.params.map((p) => {
               const v = params[p.name] ?? p.default;
@@ -395,6 +425,11 @@ export function TemplatesPanel({
                 }}
               >
                 ⚙
+              </span>
+            ) : null}
+            {t.controls?.length ? (
+              <span className="lib-tpl-ctl" title={`Ручки после вставки: ${t.controls.map((c) => c.name).join(", ")}`}>
+                ◐
               </span>
             ) : null}
             {t.pitfalls?.length ? (

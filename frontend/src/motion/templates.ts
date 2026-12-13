@@ -29,10 +29,24 @@ import { FLAT_TEMPLATES } from "./templates/flat";
 import { logoIntro, logoOutro } from "./templates/logo";
 import { proofCard } from "./templates/proof";
 import { attachPitfalls } from "./templates/pitfalls";
+import { stampTemplate } from "./templates/controls";
 import { diagramCard, figureChart, formulaCard } from "./templates/figure";
 
 export { TEMPLATE_CATEGORIES, newLayerId } from "./templates/kit";
-export type { TemplateParamType, TemplateParam, TemplateParams, TemplateResult, MotionTemplate } from "./templates/kit";
+export type { TemplateParamType, TemplateParam, TemplateParams, TemplateResult, MotionTemplate, TemplateControl, TemplateControlKind } from "./templates/kit";
+export {
+  coerceControl,
+  controlValue,
+  instanceLayers,
+  layerControls,
+  newTemplateInst,
+  readParam,
+  roleMatches,
+  setControl,
+  stampTemplate,
+  writeParam,
+  type ControlValue,
+} from "./templates/controls";
 
 export const TEMPLATES: MotionTemplate[] = [
   titlePop,
@@ -115,7 +129,9 @@ export function buildTemplate(id: string, params: TemplateParams, at: number, fm
   if (!tpl) return null;
   const merged: TemplateParams = {};
   for (const prm of tpl.params) merged[prm.name] = prm.default;
-  const built = tpl.build({ ...merged, ...params }, at);
+  const raw = tpl.build({ ...merged, ...params }, at);
+  // Шаблон с ручками/растяжением: слоям — id шаблона, экземпляр и роль (templates/controls.ts).
+  const built = { ...raw, layers: stampTemplate(tpl, raw.layers) };
   return fmt === undefined ? built : fitTemplate(built, fmt, tpl.fit);
 }
 
@@ -225,6 +241,8 @@ export function fitTemplate(result: TemplateResult, fmt: unknown, mode: MotionTe
     }
     const k = fullW || fullH ? 1 : s;
     if (k !== 1) out.scale = Number(((layer.scale ?? 1) * k).toFixed(4));
+    // Отступы пина — опорные px, как размеры слоёв: тем же масштабом группы.
+    if (s !== 1 && layer.pin?.pad) out.pin = { ...layer.pin, pad: layer.pin.pad.map((v) => Number((v * s).toFixed(1))) as [number, number, number, number] };
     if (layer.keys) {
       const keys = { ...layer.keys };
       if (groupX && keys.x) keys.x = keys.x.map((p) => ({ ...p, v: mapX(p.v) }));

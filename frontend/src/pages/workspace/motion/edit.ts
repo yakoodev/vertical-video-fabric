@@ -295,6 +295,9 @@ export function placeLayers(existing: Layer[], incoming: Layer[], clipDuration: 
     const end = clipDuration > 0 ? Math.min(clipDuration, start + len) : start + len;
     return { ...raw, id: newLayerId(), start: round(start, 3), end: round(Math.max(start + 0.1, end), 3) } as Layer;
   });
+  // Пины внутри пачки (плашка → текст): цель получила новый id — пин переезжает на него.
+  const ids = new Map(incoming.map((raw, i) => [raw.id, fitted[i].id]));
+  for (const l of fitted) if (l.pin?.to && ids.has(l.pin.to)) l.pin = { ...l.pin, to: ids.get(l.pin.to)! };
   const graphics = fitted.filter((l) => l.type !== "audio");
   if (graphics.length) {
     const from = Math.min(...graphics.map((l) => l.start));

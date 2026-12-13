@@ -238,6 +238,14 @@ react {{source voice|music|mix, prop scale|glow|opacity|y|shake, band full|bass|
   пока видна группа. Вложенность до 8. Проще: group_layers(ids, patch?) / ungroup_layers(id)
 ease: {', '.join(enums['easings'])}, bezier(x1,y1,x2,y2) или spring(отскок 0..0.9) / spring(stiffness,damping) —
   пружина, укладывается в отрезок: отскок 0.2 — перелёт 1.4 %, 0.35 (spring) — 7 %, 0.5 — 16 %
+СКОРОСТЬ И ВЛИЯНИЕ (как Keyframe Velocity в AE): у точки easeOut {{speed, influence}} — выход из ключа, у следующей
+  easeIn — вход: speed в долях средней скорости отрезка (0 — из покоя/в покой, 1 — как прямая, 2 — рывок), influence
+  0.001..1 — доля отрезка под ручкой (1/3 обычно, 0.8 — долгий разгон/торможение). Задана хоть одна сторона — кривая
+  отрезка cubic-bezier из сторон (вторая — из ease). pathConstant: true у слоя — ровная скорость по всему пути x/y
+  (дуги, Безье, ломаная) от первого ключа до последнего
+РАСТЯЖЕНИЕ И ПИНЫ: responsive {{intro, outro, base}} — растянули слой, ключи входа/ухода держат время, середина тянется
+  (base — длина, под которую ставились ключи). pin {{to, edges?, pad?}} — плашка следует за измеренной рамкой текста
+  (все края) или подпись — за краем (edges ["bottom"]). Шаблоны с ручками ставят это сами; правка — set_template_controls
 ПУТЬ ДУГОЙ: у точки ключа x bend −1..1 (прогиб = bend·хорда; + влево от движения, 0.5 — полукруг) или handles
   [ox,oy,ix,iy] (Безье, ручки в долях кадра от начала и конца) — отрезок до следующей точки x идёт кривой по x и y
   вместе (y — в моменты этих точек; y-ключи внутри отрезка не читаются): прилёт по дуге, бросок, облёт
@@ -419,12 +427,16 @@ def _layer_schema() -> dict:
                     "ease": {"type": "string", "description": "своя кривая хода: имя, bezier(...), spring(0.5)"},
                     "animator": animator}),
             "description": "null, type none или duration 0 — без анимации"}
+    temporal = _obj({"speed": {"type": "number"}, "influence": {"type": "number", "minimum": 0.001, "maximum": 1}})
     key_point = _obj({"t": {"type": "number"}, "v": {"type": "number"},
                       "ease": {"type": "string", "enum": enums["easings"]},
                       "at_word": {"type": "object", "description": "t по слову: {text, nth?} или {index}, offset?"},
                       "bend": {"type": "number", "description": "только у ключей x: путь дугой до следующей точки, −1..1"},
                       "handles": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
-                                  "description": "только у ключей x: Безье [ox, oy, ix, iy], доли кадра"}},
+                                  "description": "только у ключей x: Безье [ox, oy, ix, iy], доли кадра"},
+                      "easeOut": {**temporal, "description": "выход из ключа (отрезок до следующего): скорость в долях "
+                                                             "средней (0 — из покоя, 1 — как прямая) и влияние 0.001..1"},
+                      "easeIn": {**temporal, "description": "вход в ключ (отрезок от предыдущего), как easeOut"}},
                      ["t", "v"])
     loop_one = _obj({"type": {"type": "string", "enum": enums["loops"]}, "speed": {"type": "number"},
                      "amount": {"type": "number"}})
@@ -461,6 +473,19 @@ def _layer_schema() -> dict:
             "duration": {"type": "number", "description": "с at_word: длина слоя, с (иначе end-start или 1.2)"},
             "until_word": {**_AT_WORD_SCHEMA,
                            "description": "вместо end: слой держится до начала этого слова ({line, word} или {text, nth})"},
+            "pathConstant": {"type": "boolean", "description": "ровная скорость по всему пути ключей x/y (времена "
+                                                               "промежуточных ключей не читаются)"},
+            "responsive": {**_obj({"intro": {"type": "number"}, "outro": {"type": "number"}, "base": {"type": "number"}},
+                                  ["base"]),
+                           "description": "умное растяжение: ключи первых intro и последних outro с держат время от "
+                                          "краёв, середина тянется; base — длина слоя, под которую ставились ключи"},
+            "pin": {**_obj({"to": {"type": "string"},
+                            "edges": {"type": "array", "items": {"type": "string",
+                                                                 "enum": ["left", "top", "right", "bottom"]}},
+                            "pad": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4}},
+                           ["to"]),
+                    "description": "пин: края слоя за рамкой слоя to (id или роль шаблона), pad [л, в, п, н] опорн. px "
+                                   "наружу; плашка shape обоими краями — меняет размер"},
         },
         ["type"],  # start/end или at_word — проверяет _validate_new_layers
     )

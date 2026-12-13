@@ -2,7 +2,7 @@
 import { NAMEPLATE_PLATFORMS, NAMEPLATE_STYLES } from "../layers/nameplate";
 import type { NameplatePlatform } from "../types";
 import { REF_W } from "../types";
-import { dur, durationParam, FONT, glow, layer, type MotionTemplate, num, RED, SOFT, str } from "./kit";
+import { dur, durationParam, FONT, glow, layer, type MotionTemplate, num, RED, role, SOFT, str } from "./kit";
 import { flatLowerThirdFromLegacy, isFlat, legacyThemeParam } from "./flat";
 
 export function lowerThird(style: "bar" | "box" | "pill" | "neon", name: string, description: string, accent: string, skew: number): MotionTemplate {
@@ -69,6 +69,25 @@ export const newsTicker: MotionTemplate = {
     { name: "y", label: "Высота", type: "number", default: 0.84, min: 0, max: 1 },
     durationParam(8),
   ],
+  // Текст бегущей строки не ручка: путь прокрутки считается по длине текста при вставке.
+  controls: [
+    { id: "label", name: "Плашка", kind: "text", layer: "label", param: "props.text" },
+    {
+      id: "color",
+      name: "Акцент",
+      kind: "color",
+      layer: "label",
+      param: "props.bg.color",
+      also: [
+        { layer: "label", param: "shadow.color" },
+        { layer: "edge", param: "props.fill" },
+        { layer: "edge", param: "shadow.color" },
+      ],
+    },
+    { id: "showLabel", name: "Плашка видна", kind: "checkbox", layer: "label", param: "enabled", also: [{ layer: "cover", param: "enabled" }] },
+  ],
+  // Растянули ленту — строка бежит до нового конца (середина тянется), старт через 0.2 с остаётся.
+  responsive: { intro: 0.2, outro: 0 },
   build(p, at) {
     const len = dur(p, 8);
     const end = at + len;
@@ -80,9 +99,9 @@ export const newsTicker: MotionTemplate = {
     const anim = { in: { type: "wipe" as const, duration: 0.4 }, out: { type: "fade" as const, duration: 0.3 } };
     return {
       layers: [
-        layer("shape", { start: at, end, y, name: "Лента", ...anim, shadow: SOFT }, { kind: "rect", w: 1080, h: 104, fill: "#0E0A1FEE", stroke: null }),
-        layer("shape", { start: at, end, y: y - 52 / 1920, track: 1, name: "Кромка", ...anim, shadow: glow(color, 20, 0.9) }, { kind: "rect", w: 1080, h: 6, fill: color, stroke: null }),
-        layer(
+        role(layer("shape", { start: at, end, y, name: "Лента", ...anim, shadow: SOFT }, { kind: "rect", w: 1080, h: 104, fill: "#0E0A1FEE", stroke: null }), "band"),
+        role(layer("shape", { start: at, end, y: y - 52 / 1920, track: 1, name: "Кромка", ...anim, shadow: glow(color, 20, 0.9) }, { kind: "rect", w: 1080, h: 6, fill: color, stroke: null }), "edge"),
+        role(layer(
           "text",
           {
             start: at,
@@ -94,14 +113,14 @@ export const newsTicker: MotionTemplate = {
             out: { type: "fade", duration: 0.3 },
           },
           { text, font: FONT, weight: 700, size: 46, color: "#ffffff", maxWidth: 20000 },
-        ),
+        ), "ticker"),
         // Подложка слева от плашки: уехавший влево текст прячется под ней, а не торчит у края.
-        layer("shape", { start: at, end, x: 0.08, y, track: 2, name: "Подложка", ...anim }, { kind: "rect", w: 173, h: 104, fill: "#0E0A1F", stroke: null }),
-        layer(
+        role(layer("shape", { start: at, end, x: 0.08, y, track: 2, name: "Подложка", ...anim }, { kind: "rect", w: 173, h: 104, fill: "#0E0A1F", stroke: null }), "cover"),
+        role(layer(
           "text",
           { start: at, end, x: 0.16, y, track: 2, name: "Плашка", in: { type: "slideRight", duration: 0.4 }, out: { type: "fade", duration: 0.3 }, shadow: glow(color, 30, 0.7) },
           { text: str(p, "label", "Новости"), font: FONT, weight: 900, size: 52, color: "#ffffff", uppercase: true, bg: { color, opacity: 1, radius: 8, padX: 30, padY: 22, skew: -12 } },
-        ),
+        ), "label"),
       ],
     };
   },

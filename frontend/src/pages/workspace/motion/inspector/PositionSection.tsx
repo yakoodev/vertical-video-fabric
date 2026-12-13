@@ -1,7 +1,8 @@
-// Раздел инспектора: положение, ключевые кадры, 3D, переход между ключами.
-import { interpolateKeys, pathBendOf, withPathBend, type AnimatableProp, type Easing, type Layer } from "@/motion";
+// Раздел инспектора: положение, ключевые кадры, 3D, график ключей (скорость и влияние), путь, умное растяжение.
+import { interpolateKeys, keyTime, pathBendOf, smoothPathThrough, withPathBend, withResponsive, type AnimatableProp, type Easing, type Layer } from "@/motion";
 import { ModuleOnly } from "@/components/RequireModule";
 import { BezierEditor } from "@/pages/workspace/motion/BezierEditor";
+import { KeyGraph } from "@/pages/workspace/motion/KeyGraph";
 import { baseValue, keyAt, setAnimated, toggleKey } from "@/pages/workspace/motion/edit";
 import { TrackPanel, type PickedPoint } from "@/pages/workspace/motion/TrackPanel";
 import { NumInput, Section, Toggle } from "./fields";
@@ -25,7 +26,8 @@ export function PositionSection({
   onChange: (next: Layer) => void;
   onPickPoint?: (cb: ((p: PickedPoint) => void) | null) => void;
 }) {
-  const localT = Math.max(0, Math.min(layer.end - layer.start, t - layer.start));
+  // Время ключей: у слоя с умным растяжением (responsive) — в длине, под которую ставились ключи.
+  const localT = keyTime(layer, Math.max(0, Math.min(layer.end - layer.start, t - layer.start)));
   const inside = t >= layer.start && t <= layer.end;
   const valueOf = (prop: AnimatableProp) => interpolateKeys(layer.keys?.[prop], localT, baseValue(layer, prop));
 
@@ -168,14 +170,51 @@ export function PositionSection({
           </label>
         </div>
       ) : null}
+      {(layer.keys?.x?.length ?? 0) >= 2 || (layer.keys?.y?.length ?? 0) >= 2 ? (
+        <div className="li-row li-wrap">
+          <div title="Слой идёт по всему пути ключей положения с постоянной скоростью: длинные и короткие отрезки — одним темпом, времена промежуточных ключей не важны. Разгон и торможение — по кривой первого отрезка">
+            <Toggle label="Ровная скорость по пути" checked={Boolean(layer.pathConstant)} onChange={(on) => onChange({ ...layer, pathConstant: on || undefined } as Layer)} />
+          </div>
+          <button
+            type="button"
+            className="btn ghost sm"
+            title="Плавный путь через точки ключей: у каждой точки касательная по соседям (как MotionPath::through). Изгиб дугой снимается"
+            onClick={() => onChange({ ...layer, keys: smoothPathThrough(layer.keys ?? {}, layer.x ?? 0.5, layer.y ?? 0.5) })}
+          >
+            〰 Сгладить путь
+          </button>
+        </div>
+      ) : null}
+      {Object.values(layer.keys ?? {}).some((pts) => (pts?.length ?? 0) >= 2) ? (
+        <details className="li-sec" open>
+          <summary title="График значения и график скорости выбранного свойства: тяните ручки — скорость у ключа (высота) и влияние (длина), как в After Effects">
+            График ключей
+          </summary>
+          <KeyGraph layer={layer} keyT={localT} onChange={onChange} />
+        </details>
+      ) : null}
+      {layer.keys && Object.keys(layer.keys).length ? (
+        <div
+          className="li-row li-wrap"
+          title="Умное растяжение: растянули или сжали слой — ключи первых секунд держат время от начала, последних — от конца, середина тянется. 0 и 0 — выключено, ключи стоят на своих секундах"
+        >
+          <span className="li-cap">Растяжение: вход</span>
+          <NumInput value={layer.responsive?.intro ?? 0} step={0.1} min={0} max={30} onCommit={(v) => onChange(withResponsive(layer, v, layer.responsive?.outro ?? 0))} />
+          <span className="li-cap">с, уход</span>
+          <NumInput value={layer.responsive?.outro ?? 0} step={0.1} min={0} max={30} onCommit={(v) => onChange(withResponsive(layer, layer.responsive?.intro ?? 0, v))} />
+          <span className="li-cap">с</span>
+          {layer.responsive ? <em className="muted">ключи под {layer.responsive.base} с</em> : null}
+        </div>
+      ) : null}
       {commonEase ? (
         <div className="li-ease">
-          <span className="li-cap">Переход между ключами</span>
+          <span className="li-cap">Кривая всех ключей</span>
           <BezierEditor
             value={commonEase as Easing}
             onChange={(ease) => {
+              // Одна кривая всем: скорость и влияние отрезков снимаются, иначе они перекрыли бы её.
               const next = Object.fromEntries(
-                Object.entries(layer.keys ?? {}).map(([k, pts]) => [k, pts?.map((p) => ({ ...p, ease }))]),
+                Object.entries(layer.keys ?? {}).map(([k, pts]) => [k, pts?.map(({ easeIn: _i, easeOut: _o, ...p }) => ({ ...p, ease }))]),
               );
               onChange({ ...layer, keys: next });
             }}

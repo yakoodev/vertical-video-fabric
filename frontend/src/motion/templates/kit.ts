@@ -48,7 +48,43 @@ export type MotionTemplate = {
    * и агенту в list_motion_templates. Заполняются в `templates/pitfalls.ts`; нет — пусто.
    */
   pitfalls?: string[];
+  /**
+   * Ручки шаблона (controls.ts, по образцу `controls` из .fcgt FilmCraft): что правится у вставленных слоёв без знания
+   * их устройства — текст, цвет, число, галочка. Каждая ручка привязана к роли слоя (`template.uid`) и пути параметра.
+   * Видны в галерее, в инспекторе («Ручки шаблона») и агенту (list_motion_templates / set_template_controls).
+   */
+  controls?: TemplateControl[];
+  /**
+   * Умное растяжение (responsive.ts) для слоёв с ключами: первые `intro` и последние `outro` секунд держат темп при
+   * растягивании слоя, середина тянется. buildTemplate ставит слоям `responsive` с base = длина слоя.
+   */
+  responsive?: { intro: number; outro: number };
 };
+
+/** Вид ручки шаблона: текст, цвет, ползунок-число, галочка. */
+export type TemplateControlKind = "text" | "color" | "slider" | "checkbox";
+
+/**
+ * Ручка шаблона: `layer` — роль слоя (`template.uid`; «spark*» — все роли с этим началом), `param` — путь параметра:
+ * "props.text", "props.bg.color", "props.bg.gradient.0", "shadow.color", "opacity"; "enabled" — видимость слоя
+ * (hidden наоборот). `also` — те же значения ещё в другие места (цвет кнопки — и в свечение). min/max/step — у slider.
+ */
+export type TemplateControl = {
+  id: string;
+  name: string;
+  kind: TemplateControlKind;
+  layer: string;
+  param: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  also?: { layer: string; param: string }[];
+};
+
+/** Пометить слой ролью в шаблоне (к ней привязаны ручки и пины); id и экземпляр проставит buildTemplate. */
+export function role<T extends Layer>(l: T, uid: string): T {
+  return { ...l, template: { id: "", inst: "", uid } };
+}
 
 export const TEMPLATE_CATEGORIES = ["Титры", "Плашки", "Инфографика", "Призывы", "Акценты", "Списки", "Мемы", "Промо", "Реклама", "Плоский UI", "Эффекты", "Бренд", "3D"] as const;
 

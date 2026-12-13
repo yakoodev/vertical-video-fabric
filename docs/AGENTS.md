@@ -388,6 +388,12 @@ bearer_token_env_var = "VVF_TOKEN"
   (`roll`), `bubbles`, `carousel`, `waveform`, `tile_wall`, `flow_diagram`; значки — свои (`icon: "shield"`…), не
   эмодзи. Наклонить блоки страницы как один экран — `camera_preset(preset: "screen_tilt", start, layer_prefix:
   "wp<id>_", x, y, zoom)`. Стена плиток закрывает кадр — только на холсте или как заставка.
+- **Ручки шаблона**: у шаблонов с `controls` в `list_motion_templates` (`title-pop`, `quote-card`, `subscribe`,
+  `news-ticker`) `add_motion_template` возвращает `inst`; текст, цвет, кегль, галочки потом правятся во всех слоях
+  экземпляра разом — `set_template_controls(inst, values: {text: "…", color: "#22D3EE"})` (без `values` — список ручек
+  и текущих значений). Плашки с `pin` подстраиваются под новый текст; слои с `responsive` можно растягивать — вход и
+  уход держат темп. Свой разгон у ключа — `easeOut`/`easeIn` `{speed, influence}`, ровная скорость по пути —
+  `pathConstant: true` (docs/motion/spec.md).
 - **3D-сцены и эпизоды (пресеты)**: `list_3d_presets` — готовые стили картинки, свет, движения камеры, атмосфера,
   настроения, окружения, эмоции/жесты героя и переходы с русскими описаниями (`category`/`q` — с параметрами);
   блок `presets` сцены (`{look, light, room, mood, fx, camera, transitions, performance}`) проверяй `check_3d_plan`
