@@ -3582,6 +3582,28 @@
 "paid",
 "network"
 ]
+},
+{
+"name": "moment_sentences",
+"title": "Читаю фразы записи",
+"description": "75b035a738c3a6f6",
+"parameters": "0fa66b52baef77c3",
+"mutating": false,
+"scope": "global",
+"module": "ai_analysis",
+"handler": "h_moment_sentences",
+"label": false
+},
+{
+"name": "pick_moments",
+"title": "Записываю моменты",
+"description": "8b691c74155114f4",
+"parameters": "36940057e240f1b3",
+"mutating": true,
+"scope": "global",
+"module": "ai_analysis",
+"handler": "h_pick_moments",
+"label": true
 }
 ]
 }

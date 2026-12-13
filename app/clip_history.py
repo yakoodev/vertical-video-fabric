@@ -38,15 +38,22 @@ def capture(store: Any, clip_plan_id: int) -> dict:
     }
 
 
-def snapshot(store: Any, clip_plan_id: int, label: str) -> dict | None:
+def snapshot(store: Any, clip_plan_id: int, label: str, origin: str | None = None) -> dict | None:
     """Запомнить состояние клипа ПЕРЕД правкой. Ошибка снимка не ломает правку.
-    Возвращает снятое состояние (чат агента хранит его у себя для «Откатить»)."""
+    Возвращает снятое состояние (чат агента хранит его у себя для «Откатить»).
+
+    ``origin`` — правку делает ИИ (``montage``, ``voice``, ``chat``, ``agent``, ``mcp``): снимок становится точкой
+    возврата панели «Изменения» (app/ai_changes.py) или шагом уже открытой там сессии."""
     try:
         state = capture(store, clip_plan_id)
         store.push_clip_plan_history(clip_plan_id, state, label, depth=HISTORY_DEPTH)
-        return state
     except Exception:  # noqa: BLE001 - история это удобство, а не причина падать
         return None
+    if origin:
+        from app import ai_changes
+
+        ai_changes.record(store, clip_plan_id, label, origin, state)
+    return state
 
 
 def save_with_snapshot(store: Any, clip_plan_id: int, label: str, save: Callable[[], Any]) -> Any:

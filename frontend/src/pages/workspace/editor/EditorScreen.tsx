@@ -13,6 +13,7 @@ import { useVoiceEdit } from "@/pages/workspace/editor/voice/useVoiceEdit";
 import { VoiceLog } from "@/pages/workspace/editor/voice/VoicePanel";
 import { useAgentPointers } from "@/pages/workspace/editor/agentPointers";
 import { useFrameMarks } from "@/pages/workspace/editor/frameMarks";
+import { AiChangesButton } from "@/pages/workspace/editor/AiChangesPanel";
 
 /** Шапка редактора: назад к клипу или черновикам, название, шаг назад, ИИ-монтаж и режим Базовый/Про. */
 export function EditorViewBar({ session }: { session: DraftsEditorSession }) {
@@ -76,6 +77,8 @@ export function EditorViewBar({ session }: { session: DraftsEditorSession }) {
       >
         {redoEdit.isPending ? "…" : "↪ Вперёд"}
       </button>
+      {/* Что сделал ИИ (монтаж, голос, ассистент, агент по MCP) с точки возврата: принять, откатить всё или по одной. */}
+      <AiChangesButton session={session} />
       {activePlan?.has_montage_backup ? (
         <button
           className="btn ed-undo-btn"

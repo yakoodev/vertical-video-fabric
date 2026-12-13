@@ -376,7 +376,7 @@ def _mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | N
     ctx = agent_tools.ToolContext(
         store=store,
         clip_plan_id=clip_id,
-        on_first_change=(lambda: snapshot(store, clip_id, f"агент: {tool.title.lower()}")) if clip_id else None,
+        on_first_change=(lambda: snapshot(store, clip_id, f"агент: {tool.title.lower()}", origin="mcp")) if clip_id else None,
         project_hint=project_hint,
     )
     routed = voice_edit_mcp.route_clip_call(store, name, clip_id, args) if clip_id else None

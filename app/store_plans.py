@@ -636,6 +636,7 @@ class ClipPlansStore:
         with self.db.transaction():
             self.db.execute("DELETE FROM clip_plan_history WHERE clip_plan_id = ?", (clip_plan_id,))
             self.db.execute("DELETE FROM clip_plan_redo WHERE clip_plan_id = ?", (clip_plan_id,))
+            self.db.execute("DELETE FROM clip_ai_sessions WHERE clip_plan_id = ?", (clip_plan_id,))
             self.db.execute("DELETE FROM clip_agent_messages WHERE clip_plan_id = ?", (clip_plan_id,))
             self._delete_record("clip_plans", clip_plan_id)
 

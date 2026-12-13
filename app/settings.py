@@ -118,6 +118,10 @@ class Settings:
         # который просим у модели. По умолчанию прежний (180 с); «до нескольких минут» — задать больше.
         # Переопределяется настройкой приложения landscape_max_clip_sec.
         self.landscape_max_clip_seconds = float(os.getenv("LANDSCAPE_MAX_CLIP_SECONDS", "180"))
+        # Как модель называет моменты (app/ai/service_sentences.py): timestamps — секундами по видео (прежний путь,
+        # он же откат), sentences — номерами фраз расшифровки с проверкой и вторым кругом. Настройка приложения
+        # analysis_picker важнее.
+        self.analysis_picker = os.getenv("ANALYSIS_PICKER", "timestamps").strip().lower()
         # Local motion+audio action detector (provider "action"): no LLM/tokens.
         self.action_max_clips = int(os.getenv("ACTION_MAX_CLIPS", "18"))
         self.action_min_clip_seconds = float(os.getenv("ACTION_MIN_CLIP_SECONDS", "20"))

@@ -311,10 +311,11 @@ def _short(text: str, limit: int = 50) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def _checkpoint(store: Any, thread_id: int, message_id: int, clip_plan_id: int, label: str) -> int | None:
+def _checkpoint(store: Any, thread_id: int, message_id: int, clip_plan_id: int, label: str,
+                origin: str = "chat") -> int | None:
     from app.clip_history import capture, snapshot
 
-    state = snapshot(store, clip_plan_id, label)  # Ctrl+Z в редакторе — тот же шаг
+    state = snapshot(store, clip_plan_id, label, origin=origin)  # Ctrl+Z в редакторе — тот же шаг; «Изменения»
     if state is None:
         try:
             state = capture(store, clip_plan_id)

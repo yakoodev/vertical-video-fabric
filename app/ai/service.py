@@ -199,83 +199,95 @@ class VideoAnalysisService:
                 analyzer_source,
                 float(source.get("duration_sec") or 0),
             )
-            analyzer = get_video_analyzer(selected_provider, self.store)
-            windows = _analysis_windows(
-                float(source.get("duration_sec") or 0),
-                _analysis_mode(analysis_segment_options),
-                selected_provider,
-            )
-            # Hand the video LLM a verbatim Whisper transcript so cut boundaries
-            # land on whole spoken lines and quotes survive. Only Gemini ingests
-            # it (polza already does its own ASR); default on for Gemini, but the
-            # caller can force it off for visual-only sources to save the pass.
-            is_gemini = isinstance(analyzer, GeminiVideoAnalyzer)
-            want_transcript = use_transcript if use_transcript is not None else is_gemini
-            transcript_cues: list[dict] = []
-            if want_transcript and is_gemini:
-                # Reuse a cached transcript for this source; only run Whisper (the
-                # multi-minute step) the first time.
-                transcript_cues = self.store.get_source_transcript(source_id)
-                if not transcript_cues:
-                    progress("transcript")
-                    from app.source_audio import speech_mix
+            # Отбор по номерам фраз (app/ai/service_sentences.py): включён настройкой analysis_picker=sentences,
+            # есть текстовая модель и речь. Иначе — прежний путь: модель смотрит видео и называет секунды.
+            from app.ai.service_sentences import try_sentence_analysis
 
-                    # Выбраны дорожки (игра + микрофон или своя дорожка речи) — слушаем
-                    # оригинал: в сжатой для анализа копии дорожки уже сведены по-своему.
-                    tracks = speech_mix(source)
-                    transcript_cues = transcribe_source_cues(
-                        (source if tracks else analyzer_source).get("local_path"), tracks=tracks)
-                    if transcript_cues:
-                        self.store.set_source_transcript(source_id, transcript_cues, settings.whisper_model_size)
-            check_cancel()
-            gemini_kwargs = (
-                {
-                    "transcript": transcript_cues,
-                    "should_cancel": should_cancel,
-                    "heartbeat": heartbeat,
-                    "progress": progress,
-                }
-                if is_gemini
-                else {}
+            result = try_sentence_analysis(
+                self.store, source, analyzer_source, provider=selected_provider, model=selected_model,
+                clip_format=clip_format, segment_options=segment_options,
+                extra="\n\n".join(b for b in (format_block, chat_block, heat_block, lore_block) if b),
+                check_cancel=check_cancel, progress=progress,
             )
-            if not is_gemini:
-                progress("windows", 0, 1)
-            if windows and is_gemini:
-                result = analyzer.analyze(analyzer_source, analyzer_prompt, selected_model, windows=windows, **gemini_kwargs)
-            else:
-                result = analyzer.analyze(analyzer_source, analyzer_prompt, selected_model, **gemini_kwargs)
-            check_cancel()
-            # The recap-quality retry (and its single-shot re-analysis) only make
-            # sense for narrative/recap mode. Running it in highlights mode would
-            # throw away the full-episode windowed coverage by re-analyzing the
-            # whole file in one pass; oversized highlights segments are trimmed in
-            # post-processing instead.
-            if _analysis_mode(analysis_segment_options) == ANALYSIS_MODE_NARRATIVE:
-                retry_reason = _narrative_retry_reason(
-                    result,
+            sentence_picked = result is not None
+            if not sentence_picked:
+                analyzer = get_video_analyzer(selected_provider, self.store)
+                windows = _analysis_windows(
                     float(source.get("duration_sec") or 0),
-                    analysis_segment_options,
+                    _analysis_mode(analysis_segment_options),
+                    selected_provider,
                 )
-                if retry_reason:
-                    retry_prompt = _narrative_retry_prompt(
-                        selected_prompt,
+                # Hand the video LLM a verbatim Whisper transcript so cut boundaries
+                # land on whole spoken lines and quotes survive. Only Gemini ingests
+                # it (polza already does its own ASR); default on for Gemini, but the
+                # caller can force it off for visual-only sources to save the pass.
+                is_gemini = isinstance(analyzer, GeminiVideoAnalyzer)
+                want_transcript = use_transcript if use_transcript is not None else is_gemini
+                transcript_cues: list[dict] = []
+                if want_transcript and is_gemini:
+                    # Reuse a cached transcript for this source; only run Whisper (the
+                    # multi-minute step) the first time.
+                    transcript_cues = self.store.get_source_transcript(source_id)
+                    if not transcript_cues:
+                        progress("transcript")
+                        from app.source_audio import speech_mix
+
+                        # Выбраны дорожки (игра + микрофон или своя дорожка речи) — слушаем
+                        # оригинал: в сжатой для анализа копии дорожки уже сведены по-своему.
+                        tracks = speech_mix(source)
+                        transcript_cues = transcribe_source_cues(
+                            (source if tracks else analyzer_source).get("local_path"), tracks=tracks)
+                        if transcript_cues:
+                            self.store.set_source_transcript(source_id, transcript_cues, settings.whisper_model_size)
+                check_cancel()
+                gemini_kwargs = (
+                    {
+                        "transcript": transcript_cues,
+                        "should_cancel": should_cancel,
+                        "heartbeat": heartbeat,
+                        "progress": progress,
+                    }
+                    if is_gemini
+                    else {}
+                )
+                if not is_gemini:
+                    progress("windows", 0, 1)
+                if windows and is_gemini:
+                    result = analyzer.analyze(analyzer_source, analyzer_prompt, selected_model, windows=windows, **gemini_kwargs)
+                else:
+                    result = analyzer.analyze(analyzer_source, analyzer_prompt, selected_model, **gemini_kwargs)
+                check_cancel()
+                # The recap-quality retry (and its single-shot re-analysis) only make
+                # sense for narrative/recap mode. Running it in highlights mode would
+                # throw away the full-episode windowed coverage by re-analyzing the
+                # whole file in one pass; oversized highlights segments are trimmed in
+                # post-processing instead.
+                if _analysis_mode(analysis_segment_options) == ANALYSIS_MODE_NARRATIVE:
+                    retry_reason = _narrative_retry_reason(
+                        result,
                         float(source.get("duration_sec") or 0),
-                        retry_reason,
-                        mode=ANALYSIS_MODE_NARRATIVE,
+                        analysis_segment_options,
                     )
-                    if format_block:
-                        retry_prompt = f"{retry_prompt}\n\n{format_block}"
-                    if lore_block:
-                        retry_prompt = f"{retry_prompt}\n\n{lore_block}"
-                    result = analyzer.analyze(analyzer_source, retry_prompt, selected_model, **gemini_kwargs)
-                    retry_meta = {"reason": retry_reason}
-                quality_error = _narrative_quality_error(
-                    result,
-                    float(source.get("duration_sec") or 0),
-                    analysis_segment_options,
-                )
-                if quality_error:
-                    raise RuntimeError(f"AI analyzer returned invalid narrative analysis: {quality_error}")
+                    if retry_reason:
+                        retry_prompt = _narrative_retry_prompt(
+                            selected_prompt,
+                            float(source.get("duration_sec") or 0),
+                            retry_reason,
+                            mode=ANALYSIS_MODE_NARRATIVE,
+                        )
+                        if format_block:
+                            retry_prompt = f"{retry_prompt}\n\n{format_block}"
+                        if lore_block:
+                            retry_prompt = f"{retry_prompt}\n\n{lore_block}"
+                        result = analyzer.analyze(analyzer_source, retry_prompt, selected_model, **gemini_kwargs)
+                        retry_meta = {"reason": retry_reason}
+                    quality_error = _narrative_quality_error(
+                        result,
+                        float(source.get("duration_sec") or 0),
+                        analysis_segment_options,
+                    )
+                    if quality_error:
+                        raise RuntimeError(f"AI analyzer returned invalid narrative analysis: {quality_error}")
             progress("collect")
             created_plans = _persist_clip_plans(
                 self.store,
@@ -283,8 +295,9 @@ class VideoAnalysisService:
                 analysis_id=analysis["id"],
                 result=result,
                 source_duration=float(source.get("duration_sec") or 0),
-                coalesce_single_segment_clips=selected_provider != "mock" and not segment_options,
-                segment_options=analysis_segment_options,
+                # Края по фразам уже точные: без склейки соседей и без расширения к паузам.
+                coalesce_single_segment_clips=selected_provider != "mock" and not segment_options and not sentence_picked,
+                segment_options=None if sentence_picked else analysis_segment_options,
             )
             if not created_plans:
                 raise RuntimeError("AI analyzer returned no valid segments")

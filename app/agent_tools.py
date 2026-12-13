@@ -759,6 +759,7 @@ def _project_tools() -> list[Tool]:
     from app.music_video_tools import all_tools as music_video_tools
     from app.references_tools import tools as references_tools
     from app.critique_tools import tools as critique_tools
+    from app.moment_tools import tools as moment_tools
 
     # ИИ-видео (app/aivideo_tools.py): проект, где ролик рисуется с нуля — тоже проектный;
     # объяснялки (app/explainer_tools.py) — маскот объясняет тему, на той же машинерии денег;
@@ -772,9 +773,10 @@ def _project_tools() -> list[Tool]:
     # «Главная» (app/home_tools.py): сводка сервиса — что ждёт владельца, что выйдет, что зашло, траты.
     # «Референсы» проекта (app/references_tools.py): примеры стиля владельца — разбор, лист кадров, добавить по ссылке.
     # Независимый критик готового ролика (app/critique_tools.py): не у монтажёра клипа — он не должен видеть монтаж.
+    # Отбор моментов номерами фраз самим агентом (app/moment_tools.py) — нарезка источника, не клипа.
     return (tools() + autopilot_tools() + aivideo_tools() + explainer_tools() + stories_tools() + stream_question_tools()
             + series3d_tools() + torrent_tools() + local_import_tools() + feed_tools() + music_video_tools() + home_tools()
-            + references_tools() + critique_tools())
+            + references_tools() + critique_tools() + moment_tools())
 
 
 def list_tools(include_discovery: bool = False, store: Any = None) -> list[Tool]:
@@ -899,6 +901,10 @@ def _run_tool(ctx: ToolContext, name: str, args: dict | None, *, validate: bool 
     render_views.note_call(ctx, name, args, result, ok)  # «посмотрел рендер» — для сдачи в ленту (feed_add_version)
     if framing:
         _track_framing(ctx, framing, result, ok)
+    if ok and validate and getattr(ctx, "changed", False) and getattr(ctx, "clip_plan_id", None):
+        from app import ai_changes
+
+        ai_changes.touch(ctx.store, int(ctx.clip_plan_id))  # панель «Изменения»: каким шаг ИИ оставил клип
     return result, ok
 
 

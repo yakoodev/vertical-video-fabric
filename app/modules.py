@@ -95,7 +95,7 @@ MODULES: list[Module] = [
         "ai_analysis", "ИИ-нарезка", "ai",
         "Поиск клипов в видео: Gemini или бесплатный ffmpeg-детектор действия → черновики на вкладке «Черновики».",
         cost=("network", "cpu"), cost_note="Gemini API (ключ владельца) или ffmpeg по всему видео",
-        tools=("analyze_source",),
+        tools=("analyze_source", "moment_sentences", "pick_moments"),
         routes=("POST /api/sources/{id}/analyze", "/api/ai-analyses/*"),
         ui=("кнопка «Анализировать» на вкладке «Запись и анализ»",),
     ),
