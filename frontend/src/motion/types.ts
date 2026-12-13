@@ -691,6 +691,8 @@ export type AudioVstSpec = {
   chain?: AudioVstStep[];
   bypass?: boolean;
   pattern?: { preset?: string; tempo?: number; bars?: number; root?: number; grid?: { pitch: number; steps: number[] }[] };
+  /** Песня «Музыки» (несколько дорожек) — тип Song в api/audioPlugins.ts; рендер её не читает. */
+  song?: import("@/api/audioPlugins").Song;
 };
 
 export type AudioRole = "voice" | "music" | "sfx" | "ambience";

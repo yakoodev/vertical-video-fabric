@@ -4,5 +4,7 @@
 !app/__init__.py
 !app/audio_plugins.py
 !app/audio_plugin_presets.py
+!app/audio_plugin_host.py
+!app/audio_song.py
 !docker/vst/requirements.txt
 !docker/vst/server.py

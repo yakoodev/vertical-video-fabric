@@ -3,14 +3,18 @@
 Сервис зовёт модуль по ``VST_URL`` (app/vst_client.py). Файлы не передаются по сети: и сервис, и модуль видят один
 том данных в ``/data`` (docker-compose.yml), в запросе — пути внутри него.
 
-* ``GET  /health`` — жив ли, есть ли pedalboard, какие бандлы найдены;
+* ``GET  /health`` — жив ли, есть ли pedalboard, какие бандлы найдены, жив ли работник плагинов;
+* ``GET  /stats`` — работник плагинов: кэш экземпляров (что загружено, сколько МБ), память, задачи в работе;
 * ``GET  /plugins?all=false&refresh=false`` — список плагинов (как ``audio_plugins.list_plugins``, всегда локально);
 * ``GET  /plugins/{id}`` — ручки плагина (``audio_plugins.describe``), id с «/» допустим: ``vst3:lsp-plugins/Gate Stereo``;
 * ``POST /render_chain`` ``{in_path, chain, out_path, tail?}`` — звук через цепочку → WAV;
-* ``POST /render_notes`` ``{plugin | preset, params?, notes, tempo, length?, out_path, tail?}`` — ноты → WAV.
+* ``POST /render_notes`` ``{plugin | preset, params?, notes, tempo, length?, out_path, tail?, samples?}`` — ноты → WAV;
+* ``POST /render_song`` ``{song, out_path, track?}`` — песня из дорожек (app/audio_song.py) → WAV; ``track`` — одна
+  дорожка. Сэмплы барабанов (``tracks[].samples``) — пути к файлам в томе данных.
 
-Обработка идёт в отдельном процессе (``audio_plugins.run_job_local``) и по одной за раз: упавший плагин роняет процесс-
-работника, а не сервер. Ошибка запроса — 400 ``{detail}`` по-русски, сбой — 500.
+Обработка идёт в долгоживущем процессе-работнике с кэшем загруженных плагинов (app/audio_plugin_host.py), до
+``VST_THREADS`` задач параллельно: упавший плагин роняет работника, а не сервер. Ошибка запроса — 400 ``{detail}``
+по-русски, сбой — 500.
 """
 
 from __future__ import annotations
@@ -66,8 +70,17 @@ def health() -> dict:
         import pedalboard
 
         version = getattr(pedalboard, "__version__", None)
+    from app.audio_plugin_host import host
+
     return {"ok": True, "pedalboard": version, "dirs": [str(p) for p in P.plugin_dirs()],
-            "bundles": sorted(P.bundles()), "data_dir": str(DATA_DIR)}
+            "bundles": sorted(P.bundles()), "data_dir": str(DATA_DIR), "host": host().stats()}
+
+
+@app.get("/stats")
+def stats() -> dict:
+    from app.audio_plugin_host import host
+
+    return host().stats(query=True)
 
 
 @app.get("/plugins")
@@ -93,5 +106,26 @@ def render_notes(payload: dict = Body(...)) -> dict:
     job = {"op": "notes", "preset": payload.get("preset") or None, "plugin": payload.get("plugin") or None,
            "params": payload.get("params") or {}, "notes": payload.get("notes"),
            "tempo": payload.get("tempo") or 120, "length": payload.get("length"), "tail": payload.get("tail"),
+           "samples": _samples(payload.get("samples"), "samples"),
+           "out": _path(payload.get("out_path"), "out_path", must_exist=False)}
+    return P.run_job_local(job, timeout=_timeout(payload.get("timeout")))
+
+
+def _samples(raw: Any, what: str) -> dict | None:
+    """Сэмплы барабанов {нота: путь} — только файлы тома данных."""
+    if not isinstance(raw, dict) or not raw:
+        return None
+    return {str(k): _path(v, f"{what}.{k}", must_exist=True) for k, v in raw.items()}
+
+
+@app.post("/render_song")
+def render_song(payload: dict = Body(...)) -> dict:
+    song = payload.get("song")
+    if not isinstance(song, dict):
+        raise P.PluginError("song: нужен объект {tempo, bars, tracks}")
+    tracks = song.get("tracks") if isinstance(song.get("tracks"), list) else []
+    song = {**song, "tracks": [{**t, "samples": _samples(t.get("samples"), f"дорожка {i + 1}.samples")}
+                               if isinstance(t, dict) and t.get("samples") else t for i, t in enumerate(tracks)]}
+    job = {"op": "song", "song": song, "track": payload.get("track") or None,
            "out": _path(payload.get("out_path"), "out_path", must_exist=False)}
     return P.run_job_local(job, timeout=_timeout(payload.get("timeout")))

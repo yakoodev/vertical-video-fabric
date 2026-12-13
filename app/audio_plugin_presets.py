@@ -220,10 +220,46 @@ VOICE_PRESETS: dict[str, dict] = {
 # --------------------------------------------------------------------------- инструменты: патчи
 
 _SURGE_BASE = {"a_osc_1_type": "Classic", "a_volume": -4.0}
+# Что имеет смысл двигать во времени (автоматизация «Музыки» показывает эти ручки первыми).
+SURGE_AUTOMATABLE = ["a_filter_1_cutoff", "a_filter_1_resonance", "a_volume", "a_waveshaper_drive", "a_osc_1_shape",
+                     "a_amp_eg_release"]
+DEXED_AUTOMATABLE = ["cutoff", "resonance", "output"]
+
+
+def _dx7_op(i: int, ratio: int, detune: int, rates: tuple, levels: tuple, out: int, vel: int, rs: int = 3) -> dict:
+    """Оператор DX7 для Dexed: частота (coarse), расстройка, огибающая (4 скорости, 4 уровня), выход, чувствительность
+    к силе нажатия, масштабирование скорости по клавиатуре."""
+    params: dict = {f"op{i}_frequency_coarse": ratio, f"op{i}_frequency_fine": 0, f"op{i}_detune": detune,
+                    f"op{i}_output_level": out, f"op{i}_key_velocity": vel, f"op{i}_rate_scaling": rs,
+                    f"op{i}_mode": False, f"op{i}_switch": True, f"op{i}_l_scale_depth": 0, f"op{i}_r_scale_depth": 0}
+    for k in range(4):
+        params[f"op{i}_eg_rate{k + 1}"] = rates[k]
+        params[f"op{i}_eg_level{k + 1}"] = levels[k]
+    return params
+
+
+# Заводской голос DX7 ROM1A №11 «E.PIANO 1», собранный ручками Dexed: в картридже Dexed 1.1.1 его нет (там 32 голоса
+# «Say Again.», «LAURIE»…). Алгоритм 5 — три пары модулятор→несущая; OP2 на 14:1 даёт «колокольчик» удара.
+DEXED_EPIANO1: dict = {
+    "algorithm": 5, "feedback": 6, "lfo_rate": 34, "lfo_delay": 33, "lfo_pm_depth": 0, "lfo_amp_depth": 0,
+    "lfo_waveform": "SINE", "pitch_mod_sens": 3, "transpose": 0, "cutoff": 1.0, "resonance": 0.0, "output": 1.0,
+    **{f"pitch_eg_rate{k}": 99 for k in range(1, 5)}, **{f"pitch_eg_level{k}": 50 for k in range(1, 5)},
+    **_dx7_op(1, 1, 3, (96, 25, 25, 67), (99, 75, 0, 0), 99, 2),
+    **_dx7_op(2, 14, 0, (95, 50, 35, 78), (99, 75, 0, 0), 58, 7),
+    **_dx7_op(3, 1, 0, (95, 20, 20, 50), (99, 95, 0, 0), 99, 2),
+    **_dx7_op(4, 1, 0, (95, 29, 20, 50), (99, 95, 0, 0), 89, 6),
+    **_dx7_op(5, 1, -7, (95, 20, 20, 50), (99, 95, 0, 0), 99, 0),
+    **_dx7_op(6, 1, 7, (95, 29, 20, 50), (99, 95, 0, 0), 79, 6),
+}
+
+# Голос картриджа Dexed для «FM-синта» — по имени программы (ручка program), а не первый в картридже («Say Again.»
+# глухой и короткий): «FLEXI 4» — быстрая атака, звонкий FM-тембр, затухание за ~2 с (замер 32 голосов картриджа).
+DEXED_FM_PROGRAM = "FLEXI 4"
 
 INSTRUMENT_PRESETS: dict[str, dict] = {
     "surge-bass": {
         "label": "🎸 Бас (Surge XT)", "plugin": SURGE, "range": [36, 60], "default_root": 36,
+        "description": "плотный бас: пила + саб, фильтр 24 дБ с огибающей",
         # Ноты 36…48 уже басовый регистр: без сдвига октавы и с умеренным сабом — иначе гул ниже 40 Гц.
         "params": {**_SURGE_BASE, "a_play_mode": "Mono", "a_osc_1_octave": 0, "a_osc_1_sub_mix": 22,
                    "a_filter_1_type": "LP 24 dB", "a_filter_1_cutoff": 720, "a_filter_1_resonance": 18,
@@ -234,8 +270,21 @@ INSTRUMENT_PRESETS: dict[str, dict] = {
                  {"plugin": "builtin:Compressor", "params": {"threshold_db": -16, "ratio": 3, "attack_ms": 8,
                                                               "release_ms": 120}}],
     },
+    "surge-808": {
+        "label": "🔊 808-бас (Surge XT)", "plugin": SURGE, "range": [28, 52], "default_root": 33, "tail": 1.2,
+        "description": "длинный гудящий бас 808: треугольник + саб, мягкий перегруз, фильтр — под автоматизацию",
+        "params": {**_SURGE_BASE, "a_play_mode": "Mono", "a_portamento": 25, "a_osc_1_shape": -100,
+                   "a_osc_1_sub_mix": 45, "a_filter_configuration": "Serial 1", "a_filter_1_type": "LP 24 dB",
+                   "a_filter_1_cutoff": 900, "a_filter_1_resonance": 12, "a_waveshaper_type": "Soft",
+                   "a_waveshaper_drive": 9, "a_amp_eg_attack": 0, "a_amp_eg_decay": 1600, "a_amp_eg_sustain": 35,
+                   "a_amp_eg_release": 220, "a_volume": -8.0},
+        "post": [{"plugin": "builtin:HighpassFilter", "params": {"cutoff_frequency_hz": 28}},
+                 {"plugin": "builtin:Compressor", "params": {"threshold_db": -14, "ratio": 3, "attack_ms": 5,
+                                                              "release_ms": 160}}],
+    },
     "surge-pad": {
         "label": "☁ Пэд (Surge XT)", "plugin": SURGE, "range": [48, 84], "default_root": 60, "tail": 2.0,
+        "description": "мягкий широкий пэд: 5 голосов унисона, медленная атака, зал",
         "params": {**_SURGE_BASE, "a_osc_1_unison_voices": "5 voices", "a_osc_1_unison_detune": 18,
                    "a_filter_1_type": "LP 12 dB", "a_filter_1_cutoff": 1800, "a_filter_1_resonance": 10,
                    "a_amp_eg_attack": 600, "a_amp_eg_decay": 1000, "a_amp_eg_sustain": 85,
@@ -245,6 +294,7 @@ INSTRUMENT_PRESETS: dict[str, dict] = {
     },
     "surge-lead": {
         "label": "🎹 Лид (Surge XT)", "plugin": SURGE, "range": [60, 84], "default_root": 60, "tail": 0.8,
+        "description": "монофонический лид с глайдом и эхом",
         "params": {**_SURGE_BASE, "a_play_mode": "Mono", "a_osc_1_unison_voices": "3 voices",
                    "a_osc_1_unison_detune": 12, "a_filter_1_type": "LP 24 dB", "a_filter_1_cutoff": 3500,
                    "a_filter_1_resonance": 30, "a_portamento": 40, "a_amp_eg_attack": 5, "a_amp_eg_decay": 400,
@@ -253,6 +303,7 @@ INSTRUMENT_PRESETS: dict[str, dict] = {
     },
     "surge-pluck": {
         "label": "🪕 Пилк (Surge XT)", "plugin": SURGE, "range": [55, 84], "default_root": 60, "tail": 1.0,
+        "description": "короткий щипок: фильтр закрывается за 180 мс, комната",
         "params": {**_SURGE_BASE, "a_filter_1_type": "LP 24 dB", "a_filter_1_cutoff": 600,
                    "a_filter_1_resonance": 30, "a_filter_1_feg_mod_amount": 36, "a_filter_eg_attack": 0,
                    "a_filter_eg_decay": 180, "a_filter_eg_sustain": 0, "a_amp_eg_attack": 0, "a_amp_eg_decay": 350,
@@ -260,18 +311,64 @@ INSTRUMENT_PRESETS: dict[str, dict] = {
         "post": [{"plugin": ROOM, "params": {"dry_level": 85, "late_level": 20, "decay_s": 0.8},
                   "alt": [{"plugin": "builtin:Reverb", "params": {"room_size": 0.4, "wet_level": 0.2}}]}],
     },
+    "surge-keys": {
+        "label": "🎹 Клавиши (Surge XT)", "plugin": SURGE, "range": [48, 84], "default_root": 60, "tail": 1.2,
+        "description": "мягкие клавиши: синус + тихая пила октавой выше, затухание, комната",
+        "params": {**_SURGE_BASE, "a_osc_1_type": "Sine", "a_osc_2_type": "Classic", "a_osc_2_mute": False,
+                   "a_osc_2_octave": 1, "a_osc_2_volume": -14, "a_filter_1_type": "LP 12 dB",
+                   "a_filter_1_cutoff": 2600, "a_filter_1_resonance": 5, "a_filter_1_keytrack": 50,
+                   "a_amp_eg_attack": 2, "a_amp_eg_decay": 900, "a_amp_eg_sustain": 35, "a_amp_eg_release": 300,
+                   "a_volume": -6.0},
+        "post": [{"plugin": ROOM, "params": {"dry_level": 85, "late_level": 18, "decay_s": 0.9},
+                  "alt": [{"plugin": "builtin:Reverb", "params": {"room_size": 0.4, "wet_level": 0.18}}]}],
+    },
+    "surge-organ": {
+        "label": "⛪ Орган (Surge XT)", "plugin": SURGE, "range": [48, 84], "default_root": 60, "tail": 0.6,
+        "description": "орган из трёх синусов (8′, 4′, 2⅔′) без затухания, хорус как у вращающегося динамика",
+        "params": {**_SURGE_BASE, "a_osc_1_type": "Sine", "a_osc_2_type": "Sine", "a_osc_2_mute": False,
+                   "a_osc_2_octave": 1, "a_osc_2_volume": -5, "a_osc_3_type": "Sine", "a_osc_3_mute": False,
+                   "a_osc_3_octave": 1, "a_osc_3_pitch": 7, "a_osc_3_volume": -10, "a_amp_eg_attack": 6,
+                   "a_amp_eg_decay": 200, "a_amp_eg_sustain": 100, "a_amp_eg_release": 70, "a_volume": -9.0},
+        "post": [{"plugin": "builtin:Chorus", "params": {"rate_hz": 5.5, "depth": 0.3, "centre_delay_ms": 4,
+                                                          "feedback": 0.0, "mix": 0.45}},
+                 {"plugin": ROOM, "params": {"dry_level": 85, "late_level": 22, "decay_s": 1.0},
+                  "alt": [{"plugin": "builtin:Reverb", "params": {"room_size": 0.45, "wet_level": 0.2}}]}],
+    },
+    "surge-arp": {
+        "label": "🔁 Арпеджио (Surge XT)", "plugin": SURGE, "range": [48, 84], "default_root": 60, "tail": 1.0,
+        "description": "держите аккорд — звучит арпеджио шестнадцатыми вверх на две октавы (щипок + эхо)",
+        "arp": {"rate": 0.25, "mode": "up", "octaves": 2, "gate": 0.7},
+        "params": {**_SURGE_BASE, "a_osc_1_shape": 40, "a_filter_1_type": "LP 24 dB", "a_filter_1_cutoff": 900,
+                   "a_filter_1_resonance": 25, "a_filter_1_feg_mod_amount": 30, "a_filter_eg_attack": 0,
+                   "a_filter_eg_decay": 140, "a_filter_eg_sustain": 0, "a_amp_eg_attack": 0, "a_amp_eg_decay": 220,
+                   "a_amp_eg_sustain": 0, "a_amp_eg_release": 120, "a_volume": -6.0},
+        "post": [{"plugin": "builtin:Delay", "params": {"delay_seconds": 0.375, "feedback": 0.3, "mix": 0.22}}],
+    },
+    "dexed-epiano": {
+        "label": "🎹 Электропиано (Dexed, DX7 E.PIANO 1)", "plugin": DEXED, "range": [40, 88], "default_root": 60,
+        "tail": 1.5, "automatable": DEXED_AUTOMATABLE,
+        "description": "классическое электропиано DX7 (E.PIANO 1, ROM1A №11) с лёгким хорусом",
+        "params": DEXED_EPIANO1,
+        "post": [{"plugin": "builtin:Chorus", "params": {"rate_hz": 0.8, "depth": 0.15, "centre_delay_ms": 7,
+                                                          "feedback": 0.0, "mix": 0.3}}],
+    },
     "dexed-fm": {
         "label": "🔔 FM-синт (Dexed)", "plugin": DEXED, "range": [48, 84], "default_root": 60, "tail": 1.5,
-        "params": {},
+        "automatable": DEXED_AUTOMATABLE,
+        "description": f"звонкий FM-щипок картриджа Dexed «{DEXED_FM_PROGRAM}»",
+        "params": {"program": DEXED_FM_PROGRAM},
     },
     "drums": {
-        "label": "🥁 Барабаны (синтез)", "plugin": "builtin:Drums", "range": [36, 46], "default_root": 36,
-        "drums": True, "tail": 0.5, "params": {},
+        "label": "🥁 Барабаны (синтез или свои сэмплы)", "plugin": "builtin:Drums", "range": [35, 81],
+        "default_root": 36, "drums": True, "tail": 0.5, "params": {},
+        "description": "драм-машина 808 синтезом; у каждой строки можно поставить свой звук из паков",
     },
 }
 
 # Барабаны: строки сетки — номера нот General MIDI.
 DRUM_ROWS = [(36, "Бочка"), (38, "Малый"), (39, "Хлопок"), (42, "Хэт закр."), (46, "Хэт откр.")]
+# Синтез драм-машины есть на этих нотах; остальные строки (35…81) звучат только своим сэмплом.
+DRUM_SYNTH = {35, 36, 38, 39, 40, 42, 44, 46}
 
 
 def public_presets() -> dict:
@@ -280,7 +377,10 @@ def public_presets() -> dict:
         "voice": [{"id": k, "label": v["label"], "description": v["description"],
                    "plugins": sorted({s["plugin"] for s in v["chain"]})} for k, v in VOICE_PRESETS.items()],
         "instrument": [{"id": k, "label": v["label"], "plugin": v["plugin"], "range": v["range"],
-                        "default_root": v["default_root"], "drums": bool(v.get("drums"))}
+                        "default_root": v["default_root"], "drums": bool(v.get("drums")),
+                        "description": v.get("description", ""), "arp": bool(v.get("arp")),
+                        "automatable": list(v.get("automatable")
+                                            or (SURGE_AUTOMATABLE if v["plugin"] == SURGE else []))}
                        for k, v in INSTRUMENT_PRESETS.items()],
         "drum_rows": [{"pitch": p, "label": label} for p, label in DRUM_ROWS],
     }

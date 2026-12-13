@@ -20,8 +20,11 @@
 Шаг цепочки: ``{plugin, params?, bypass?, mix?, alt?}`` или ``{preset: "телефон"}`` (раскрывается в шаги пресета,
 app/audio_plugin_presets.py). ``alt`` — встроенная замена, если VST3-плагина нет.
 
-Чужой плагин может уронить процесс, поэтому сервис гоняет загрузку и обработку в отдельном процессе:
-``python -m app.audio_plugins <job.json>`` (:func:`run_job`); функции ``render_*`` — то, что он вызывает.
+Чужой плагин может уронить процесс, поэтому обработка идёт в отдельном процессе. Эффекты, ноты и песни — в
+долгоживущем работнике с кэшем загруженных плагинов (app/audio_plugin_host.py: Surge XT не грузится заново на
+каждую задачу, задачи идут параллельно, экземпляр — под замок); скан плагинов и описание ручек — в разовом процессе
+``python -m app.audio_plugins <job.json>``. Функции ``render_*`` — то, что они вызывают; песня из нескольких
+дорожек, автоматизация ручек и драм-машина со своими сэмплами — app/audio_song.py.
 """
 
 from __future__ import annotations
@@ -45,7 +48,9 @@ from app.audio_plugin_presets import (
 )
 
 SAMPLE_RATE = 48000
-ENGINE_VERSION = 2  # меняется — кэш готовых обработок и описаний ручек не подходит (2: выключатели False/True — bool)
+# Меняется — кэш готовых обработок и описаний ручек не подходит (2: выключатели False/True — bool;
+# 3: у Surge XT заработали фильтры и вейвшейпер, пресеты звучат иначе).
+ENGINE_VERSION = 3
 MAX_CHAIN = 12
 MAX_PARAMS = 96
 MAX_INPUT_SEC = 20 * 60
@@ -56,8 +61,10 @@ JOB_TIMEOUT_SEC = 600
 MANY_PLUGINS = 12  # бандл с большим числом плагинов при сканировании целиком не грузим (LSP — ~200)
 ROOT = Path(__file__).resolve().parents[1]
 
-_JOB_LOCK = threading.Semaphore(1)  # плагины тяжёлые (Surge XT ~200 МБ): по одной обработке за раз
+_JOB_LOCK = threading.Semaphore(1)  # разовые процессы (скан, ручки, VST_HOST=0): по одному за раз
 _SCAN_LOCK = threading.Lock()
+_CACHE: Any = None  # кэш экземпляров плагинов — только внутри работника (app/audio_plugin_host.py)
+HOST_OPS = ("effect", "notes", "song")
 
 
 class PluginError(ValueError):
@@ -363,8 +370,10 @@ def _set_param(plugin: Any, name: str, value: Any, warnings: list[str], where: s
             setattr(plugin, name, _as_bool(value))
             return
         if isinstance(value, str):
+            # Имена программ Dexed добиты пробелами до 10 знаков («LAURIE    », «FLEXI    4»): сравниваем без них.
+            wanted = " ".join(value.split()).casefold()
             exact = next((o for o in options if o == value), None) or \
-                next((o for o in options if o.casefold() == value.strip().casefold()), None)
+                next((o for o in options if " ".join(o.split()).casefold() == wanted), None)
             if exact is not None:
                 setattr(plugin, name, exact)
                 return
@@ -482,7 +491,7 @@ def expand_chain(chain: list[dict]) -> tuple[list[dict], float]:
 
 
 def normalize_layer_spec(raw: Any, problems: list[str] | None = None) -> dict | None:
-    """``props.vst`` слоя-звука: исходник, готовый файл, цепочка, обход, рисунок нот (для повторной правки)."""
+    """``props.vst`` слоя-звука: исходник, готовый файл, цепочка, обход, рисунок нот, песня (для повторной правки)."""
     problems = problems if problems is not None else []
     if raw in (None, False):
         return None
@@ -499,6 +508,19 @@ def normalize_layer_spec(raw: Any, problems: list[str] | None = None) -> dict | 
         out["chain"] = chain
     if raw.get("bypass") is True:
         out["bypass"] = True
+    song = raw.get("song")
+    if isinstance(song, dict):
+        from app.audio_song import SONG_JSON_LIMIT, normalize_song
+
+        try:
+            clean = normalize_song(song, [])
+        except PluginError as exc:
+            problems.append(f"vst.song: {exc}")
+        else:
+            if len(json.dumps(clean, ensure_ascii=False)) <= SONG_JSON_LIMIT:
+                out["song"] = clean
+            else:
+                problems.append(f"vst.song: больше {SONG_JSON_LIMIT // 1000} КБ — не сохранена")
     pattern = raw.get("pattern")
     if isinstance(pattern, dict):
         try:
@@ -520,13 +542,25 @@ class _RingMod:
 
     def __init__(self, frequency_hz: float = 50.0, mix: float = 0.7) -> None:
         self.frequency_hz, self.mix = frequency_hz, mix
+        self._phase = 0.0
 
-    def __call__(self, audio: Any, sample_rate: float) -> Any:
+    def process(self, audio: Any, sample_rate: float, reset: bool = True) -> Any:
+        """Блоками (автоматизация) — с ``reset=False``: фаза несущей продолжается."""
         import numpy as np
 
-        t = np.arange(audio.shape[-1], dtype=np.float32) / float(sample_rate)
-        carrier = np.sin(2 * np.pi * self.frequency_hz * t).astype(np.float32)
+        if reset:
+            self._phase = 0.0
+        step = 2 * np.pi * self.frequency_hz / float(sample_rate)
+        phase = self._phase + step * np.arange(audio.shape[-1], dtype=np.float64)
+        self._phase = float((self._phase + step * audio.shape[-1]) % (2 * np.pi))
+        carrier = np.sin(phase).astype(np.float32)
         return (1 - self.mix) * audio + self.mix * audio * carrier
+
+    def __call__(self, audio: Any, sample_rate: float) -> Any:
+        return self.process(audio, sample_rate, reset=True)
+
+    def reset(self) -> None:
+        self._phase = 0.0
 
 
 def _builtin(name: str, params: dict, warnings: list[str], where: str) -> Any:
@@ -549,6 +583,46 @@ def _builtin(name: str, params: dict, warnings: list[str], where: str) -> Any:
     return getattr(pb, name)(**kwargs)
 
 
+def set_instance_cache(cache: Any) -> None:
+    """Работник модуля (app/audio_plugin_host.py) включает кэш экземпляров для своих задач."""
+    global _CACHE
+    _CACHE = cache
+
+
+class Lease:
+    """VST3-плагины одной задачи: из кэша работника (под замок, в исходном состоянии) или загруженные заново;
+    в конце задачи кэшированные возвращаются, а после сбоя плагина (не PluginError) — выбрасываются."""
+
+    def __init__(self) -> None:
+        self._held: list[Any] = []
+
+    def vst(self, plugin_id: str) -> Any:
+        if _CACHE is None:
+            from app.audio_plugin_host import prepare_fresh
+
+            plugin = _load_vst(plugin_id)
+            prepare_fresh(plugin_id, plugin)
+            return plugin
+        entry = _CACHE.acquire(plugin_id)
+        self._held.append(entry)
+        return entry.plugin
+
+    def on_main(self, fn: Callable[[], Any]) -> Any:
+        """Выполнить в главном потоке работника (смена программы Dexed из другого потока не применяется)."""
+        return _CACHE._on_main(fn) if _CACHE is not None else fn()
+
+    def __enter__(self) -> "Lease":
+        return self
+
+    def __exit__(self, exc_type: Any, *_: Any) -> None:
+        for entry in self._held:
+            if exc_type is not None and not issubclass(exc_type, PluginError):
+                _CACHE.drop(entry)
+            else:
+                _CACHE.release(entry)
+        self._held.clear()
+
+
 def _load_vst(plugin_id: str) -> Any:
     import pedalboard as pb
 
@@ -559,20 +633,20 @@ def _load_vst(plugin_id: str) -> Any:
     return pb.load_plugin(str(path), plugin_name=inner) if inner else pb.load_plugin(str(path))
 
 
-def _build(step: dict, warnings: list[str], used: list[str], where: str) -> list[Any]:
+def _build(step: dict, warnings: list[str], used: list[str], where: str, lease: Lease) -> list[Any]:
     """Шаг → готовые обработки; VST3 нет или не грузится — его замена ``alt`` (с пометкой)."""
     kind, name, _ = parse_id(step["plugin"])
     if kind == "builtin":
         used.append(step["plugin"])
         return [_builtin(name, step.get("params") or {}, warnings, where)]
     try:
-        plugin = _load_vst(step["plugin"])
+        plugin = lease.vst(step["plugin"])
     except Exception as exc:  # noqa: BLE001
         if step.get("alt"):
             warnings.append(f"{where}: {step['plugin']} нет ({str(exc)[:100]}) — взята встроенная замена")
             out = []
             for k, alt in enumerate(step["alt"]):
-                out += _build(alt, warnings, used, f"{where}.alt{k + 1}")
+                out += _build(alt, warnings, used, f"{where}.alt{k + 1}", lease)
             return out
         raise PluginError(f"{where}: {step['plugin']} не загрузился: {str(exc)[:200]}") from None
     for key, value in (step.get("params") or {}).items():
@@ -592,17 +666,30 @@ def _stereo(audio: Any) -> Any:
     return audio[:2]
 
 
+def _is_vst3(proc: Any) -> bool:
+    return type(proc).__name__ in ("VST3Plugin", "ExternalPlugin")
+
+
 def _process(proc: Any, audio: Any, sample_rate: int) -> Any:
+    """Обработка целиком. VST3 — с ``reset=False``: экземпляр уже в исходном состоянии (свежий или возвращённый
+    кэшем), а ``reset=True`` у VST3 pedalboard разрешает только в главном потоке (задачи работника — в своих потоках).
+    Встроенные обработки — с ``reset=True``: иначе задержка (PitchShift, ~0.1 с) не выдаётся и звук пропадает."""
+    reset = not _is_vst3(proc)
+
+    def run(x: Any) -> Any:
+        return proc.process(x, sample_rate, reset=reset) if hasattr(proc, "process") else proc(x, sample_rate)
+
     try:
-        out = proc(audio, sample_rate)
+        out = run(audio)
     except Exception:  # noqa: BLE001 - моно-плагин на стерео: гоняем середину и раздаём на оба канала
-        out = proc(audio.mean(axis=0, keepdims=True), sample_rate)
+        out = run(audio.mean(axis=0, keepdims=True))
     return _stereo(out)
 
 
-def _apply_steps(audio: Any, steps: list[dict], sample_rate: int, warnings: list[str], used: list[str]) -> Any:
+def _apply_steps(audio: Any, steps: list[dict], sample_rate: int, warnings: list[str], used: list[str],
+                 lease: Lease) -> Any:
     for i, step in enumerate(steps):
-        procs = _build(step, warnings, used, f"шаг {i + 1}")
+        procs = _build(step, warnings, used, f"шаг {i + 1}", lease)
         dry = audio
         for proc in procs:
             audio = _process(proc, audio, sample_rate)
@@ -665,7 +752,8 @@ def render_effect_chain(in_path: str | Path, chain: Any, out_path: str | Path, *
     warnings: list[str] = list(problems)
     used: list[str] = []
     started = time.time()
-    audio = _apply_steps(audio, steps, sample_rate, warnings, used)
+    with Lease() as lease:
+        audio = _apply_steps(audio, steps, sample_rate, warnings, used, lease)
     report = _finish(audio, sample_rate, length, Path(out_path), target_peak=None, trim_tail=True)
     return {**report, "plugins": used, "warnings": warnings, "seconds": round(time.time() - started, 2)}
 
@@ -702,64 +790,19 @@ def resolve_instrument(preset: str | None, plugin: str | None, params: dict | No
             raise PluginError(f"пресета инструмента «{preset}» нет ({', '.join(INSTRUMENT_PRESETS)})")
         data = INSTRUMENT_PRESETS[preset]
         return {"plugin": data["plugin"], "params": {**data.get("params", {}), **(params or {})},
-                "post": copy.deepcopy(data.get("post", [])), "tail": float(data.get("tail", 0.5)), "preset": preset}
+                "post": copy.deepcopy(data.get("post", [])), "tail": float(data.get("tail", 0.5)), "preset": preset,
+                "arp": copy.deepcopy(data.get("arp"))}
     if not plugin:
         raise PluginError("нужен preset (surge-bass, surge-pad…) или plugin (vst3:… инструмент)")
     parse_id(plugin)
-    return {"plugin": plugin, "params": dict(params or {}), "post": [], "tail": 1.0, "preset": None}
-
-
-def _drums(notes: list[dict], seconds: float, sample_rate: int, beat_sec: float) -> Any:
-    """Драм-машина синтезом (808-стиль): 36 бочка, 38 малый, 39 хлопок, 42/44 хэт закрытый, 46 открытый."""
-    import numpy as np
-
-    rng = np.random.default_rng(7)
-    out = np.zeros(int(seconds * sample_rate) + 1, dtype=np.float32)
-
-    def env(n: int, decay: float) -> Any:
-        return np.exp(-np.arange(n) / (decay * sample_rate)).astype(np.float32)
-
-    def hit(pitch: int) -> Any:
-        if pitch in (35, 36):
-            n = int(0.45 * sample_rate)
-            t = np.arange(n) / sample_rate
-            freq = 45 + 110 * np.exp(-t / 0.035)
-            body = np.sin(2 * np.pi * np.cumsum(freq) / sample_rate) * env(n, 0.16)
-            click = rng.standard_normal(n) * env(n, 0.002) * 0.3
-            return np.tanh(1.8 * (body + click)) * 0.9
-        if pitch in (38, 40):
-            n = int(0.25 * sample_rate)
-            t = np.arange(n) / sample_rate
-            noise = np.diff(rng.standard_normal(n + 1)) * 0.35 * env(n, 0.06)
-            tone = np.sin(2 * np.pi * 185 * t) * env(n, 0.04) * 0.6
-            return (noise + tone) * 0.8
-        if pitch == 39:
-            n = int(0.3 * sample_rate)
-            noise = np.diff(rng.standard_normal(n + 1)) * 0.3
-            shape = np.zeros(n, dtype=np.float32)
-            for k, at in enumerate((0, 0.011, 0.022)):
-                i = int(at * sample_rate)
-                shape[i:] += env(n - i, 0.008 if k < 2 else 0.08)
-            return noise * shape * 0.8
-        if pitch in (42, 44, 46):
-            n = int((0.35 if pitch == 46 else 0.07) * sample_rate)
-            noise = np.diff(np.diff(rng.standard_normal(n + 2))) * 0.18
-            return noise * env(n, 0.12 if pitch == 46 else 0.018)
-        return np.zeros(1, dtype=np.float32)
-
-    for note in notes:
-        sound = hit(note["pitch"]).astype(np.float32) * (note["vel"] / 127.0)
-        i = int(note["start"] * beat_sec * sample_rate)
-        j = min(out.size, i + sound.size)
-        if i < out.size:
-            out[i:j] += sound[: j - i]
-    return np.stack([out, out])
+    return {"plugin": plugin, "params": dict(params or {}), "post": [], "tail": 1.0, "preset": None, "arp": None}
 
 
 def render_instrument(plugin: str | None, params: dict | None, notes: Any, tempo: float, length: float | None,
                       out_path: str | Path, *, preset: str | None = None, tail: float | None = None,
-                      sample_rate: int = SAMPLE_RATE) -> dict:
-    """Ноты (доли такта) на инструменте → WAV. ``length`` — длина в долях (нет — по последней ноте)."""
+                      samples: dict | None = None, sample_rate: int = SAMPLE_RATE) -> dict:
+    """Ноты (доли такта) на инструменте → WAV. ``length`` — длина в долях (нет — по последней ноте).
+    ``samples`` — барабанам свой звук на ноту {"36": путь к файлу}."""
     import numpy as np
 
     problems: list[str] = []
@@ -778,29 +821,15 @@ def render_instrument(plugin: str | None, params: dict | None, notes: Any, tempo
     seconds = length * beat_sec + tail
     warnings, used = list(problems), []
     started = time.time()
-    kind, name, _ = parse_id(inst["plugin"])
-    if kind == "builtin" and name == "Drums":
-        audio = _drums(notes, seconds, sample_rate, beat_sec)
-        used.append("builtin:Drums")
-    elif kind == "builtin":
-        raise PluginError(f"{inst['plugin']} — эффект, не инструмент")
-    else:
-        synth = _load_vst(inst["plugin"])
-        if not getattr(synth, "is_instrument", False):
-            raise PluginError(f"{inst['plugin']} — эффект, не инструмент")
-        for key, value in inst["params"].items():
-            _set_param(synth, key, value, warnings, "инструмент")
-        events: list[tuple[float, int, bytes]] = []
-        for n in notes:
-            on, off = n["start"] * beat_sec, min(length, n["start"] + n["dur"]) * beat_sec
-            events.append((on, 1, bytes([0x90, n["pitch"], n["vel"]])))
-            events.append((max(on + 0.005, off - 0.002), 0, bytes([0x80, n["pitch"], 0])))
-        events.sort(key=lambda e: (e[0], e[1]))
-        audio = _stereo(synth([(msg, at) for at, _, msg in events], duration=seconds, sample_rate=sample_rate,
-                              num_channels=2, reset=True))
-        used.append(inst["plugin"])
-    if inst["post"]:
-        audio = _apply_steps(audio, inst["post"], sample_rate, warnings, used)
+    from app import audio_song as AS
+
+    if inst.get("arp"):
+        notes = AS.arpeggiate(notes, inst["arp"], length)
+    with Lease() as lease:
+        audio = AS.play(inst, notes, seconds, sample_rate, beat_sec, length, warnings, used, lease,
+                        samples=samples)
+        if inst["post"]:
+            audio = _apply_steps(audio, inst["post"], sample_rate, warnings, used, lease)
     min_len = int(length * beat_sec * sample_rate)
     if audio.shape[-1] < min_len:
         audio = np.pad(audio, ((0, 0), (0, min_len - audio.shape[-1])))
@@ -829,25 +858,44 @@ def _dispatch(job: dict) -> dict:
         return render_effect_chain(job["in"], job["chain"], job["out"], tail=job.get("tail"))
     if op == "notes":
         return render_instrument(job.get("plugin"), job.get("params"), job["notes"], job.get("tempo", 120),
-                                 job.get("length"), job["out"], preset=job.get("preset"), tail=job.get("tail"))
+                                 job.get("length"), job["out"], preset=job.get("preset"), tail=job.get("tail"),
+                                 samples=job.get("samples"))
+    if op == "song":
+        from app import audio_song as AS
+
+        return AS.render_song(job["song"], job["out"], only=job.get("track"))
     raise PluginError(f"неизвестная операция {op!r}")
 
 
 def run_job(job: dict, *, timeout: int = JOB_TIMEOUT_SEC) -> dict:
-    """Обработка (``op`` effect/notes): при ``VST_URL`` — в модуле VST, иначе в отдельном процессе здесь.
+    """Обработка (``op`` effect/notes/song): при ``VST_URL`` — в модуле VST, иначе в работнике здесь.
     Пути ``in``/``out`` — в общем томе данных. Ошибка → PluginError (модуль не отвечает — ModuleDown)."""
-    if remote_url() and job.get("op") in ("effect", "notes"):
+    if remote_url() and job.get("op") in HOST_OPS:
         from app import vst_client
 
         return _via_module(lambda: vst_client.run_job(job, timeout=timeout), lambda: run_job_local(job, timeout=timeout))
     return run_job_local(job, timeout=timeout)
 
 
+def host_enabled() -> bool:
+    """Долгоживущий работник с кэшем плагинов (по умолчанию); ``VST_HOST=0`` — процесс на каждую задачу (этап 1)."""
+    return os.getenv("VST_HOST", "1").strip().lower() not in ("0", "false", "no", "off")
+
+
 def run_job_local(job: dict, *, timeout: int) -> dict:
-    """Задание в отдельном процессе (плагин упадёт — упадёт он, а не сервис)."""
+    """Задание в отдельном процессе (плагин упадёт — упадёт он, а не сервис): эффекты/ноты/песни — в долгоживущем
+    работнике с кэшем плагинов, остальное — в разовом процессе."""
     if not available():
         raise PluginError("модуль VST недоступен: VST_URL не задан, а pedalboard здесь не установлен "
                           "(эффекты и ноты считает контейнер vst — docs/audio-plugins.md)")
+    if job.get("op") in HOST_OPS and host_enabled():
+        from app.audio_plugin_host import host
+
+        result = host().submit(job, timeout=timeout)
+        result.pop("_rss_mb", None)
+        if not result.get("ok"):
+            raise PluginError(result.get("error") or "обработка не удалась")
+        return result
     work = _data_dir() / "tmp" / "plugin-jobs"
     work.mkdir(parents=True, exist_ok=True)
     stamp = hashlib.sha1(f"{time.time_ns()}{os.getpid()}{threading.get_ident()}".encode()).hexdigest()[:12]
