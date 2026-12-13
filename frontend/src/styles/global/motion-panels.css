@@ -88,6 +88,39 @@
 .li-val { width: 80px; }
 .li-data { display: grid; gap: 6px; }
 .li-note { font-size: 11.5px; }
+/* Выбор шрифта из каталога (inspector/FontPicker.tsx) */
+.fp-field { display: grid; gap: 3px; }
+.fp { position: relative; min-width: 0; }
+.fp-trigger { width: 100%; display: flex; align-items: center; gap: 6px; text-align: left; cursor: pointer; font-size: 14px; }
+.fp-trigger-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-caret { font-family: system-ui, sans-serif; font-size: 11px; color: var(--muted); }
+.fp-panel {
+  position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: max(100%, 300px); max-width: calc(100vw - 24px);
+  display: grid; gap: 6px; padding: 8px; border-radius: 10px; border: 1px solid var(--border-strong);
+  background: var(--bg-elev); box-shadow: var(--shadow-pop);
+}
+.fp-search { height: 30px; }
+.fp-cats { display: flex; flex-wrap: wrap; gap: 4px; }
+.fp-cat {
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-dim); border-radius: 999px;
+  padding: 2px 8px; font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.fp-cat em { font-style: normal; color: var(--text-faint); margin-left: 2px; }
+.fp-cat:hover { color: var(--text); border-color: var(--border-strong); }
+.fp-cat.on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+.fp-list { display: grid; gap: 2px; max-height: 320px; overflow-y: auto; scrollbar-width: thin; }
+.fp-row {
+  display: grid; gap: 1px; text-align: left; padding: 6px 8px; border-radius: 7px; border: 1px solid transparent;
+  background: none; color: var(--text); cursor: pointer; font: inherit;
+  /* Строки вне прокрутки не рисуются — и их шрифты не качаются, пока до них не долистали. */
+  content-visibility: auto; contain-intrinsic-size: auto 52px;
+}
+.fp-row:hover { background: var(--surface-2); }
+.fp-row.on { border-color: var(--accent); background: var(--accent-soft); }
+.fp-name { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-name em { font-style: normal; color: var(--text-faint); margin-left: 6px; }
+.fp-sample { font-size: 19px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-empty { padding: 8px; }
 .li-dur { font-size: 12px; padding-bottom: 6px; }
 /* «Следовать за…» — трекинг слоя (TrackPanel.tsx) */
 .li-track { display: grid; gap: 8px; }

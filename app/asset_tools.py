@@ -63,32 +63,26 @@ def _font_manifest() -> list[dict]:
     return [f for f in data if isinstance(f, dict)] if isinstance(data, list) else []
 
 
-def h_list_fonts(_ctx: ToolContext, _args: dict) -> dict:
-    """Шрифты, сгруппированные по семействам: модели нужны family + доступные weight."""
-    families: dict[str, dict] = {}
-    for font in _font_manifest():
-        family = str(font.get("family") or "").strip()
-        if not family:
-            continue
-        entry = families.setdefault(family, {"family": family, "weights": [], "cyrillic": True, "tags": [], "hint": ""})
-        from app.user_fonts import font_weights
+def h_list_fonts(_ctx: ToolContext, args: dict) -> dict:
+    """Шрифты, сгруппированные по семействам (каталог app/font_catalog.json + свои): family, weights,
+    category, tags; фильтр по категории и поиск по имени/тегам/подсказке."""
+    from app.font_catalog import categories, picker_families
 
-        weights = font_weights(font) if font.get("variable") else (
-            [font["weight"]] if font.get("weight") is not None else [])
-        entry["weights"].extend(w for w in weights if w not in entry["weights"])
-        if font.get("user"):
-            entry["user"] = True  # свой, загруженный (upload_font)
-        if font.get("variable"):
-            entry["variable"] = True  # вес — любой из weights (ось wght), не одно начертание
-        entry["cyrillic"] = entry["cyrillic"] and bool(font.get("cyrillic", True))
-        for tag in font.get("tags") or []:
-            if tag not in entry["tags"]:
-                entry["tags"].append(tag)
-        if font.get("hint") and not entry["hint"]:
-            entry["hint"] = str(font["hint"])[:120]
-    for entry in families.values():
-        entry["weights"].sort()
-    return {"fonts": list(families.values())}
+    rows = picker_families(_font_manifest())
+    counts: dict[str, int] = {}
+    for row in rows:
+        counts[row["category"]] = counts.get(row["category"], 0) + 1
+    category = str(args.get("category") or "").strip().lower()
+    query = str(args.get("q") or "").strip().lower()
+    if category:
+        rows = [r for r in rows if r["category"] == category]
+    if query:
+        rows = [r for r in rows if query in " ".join([r["family"], r["hint"], *r["tags"]]).lower()]
+    out: dict = {"fonts": rows}
+    if not category and not query:
+        out["categories"] = [{"id": c["id"], "label": c.get("label", ""), "count": counts.get(c["id"], 0)}
+                             for c in categories()]
+    return out
 
 
 MAX_UPLOAD_FONT_B64 = 28 * 1024 * 1024  # 20 МБ файла в base64
@@ -570,9 +564,14 @@ def tools() -> list[Tool]:
     return [
         Tool(
             "list_fonts", "Смотрю шрифты",
-            "Шрифты для слоёв (family, weight, cyrillic; user — свой загруженный, variable — любой вес из "
-            "weights). Для русского текста бери cyrillic=true. / Fonts.",
-            _obj({}), h_list_fonts, scope="global",
+            "Шрифты для слоёв и субтитров (каталог OFL с кириллицей + свои): family, weights, category "
+            "(sans|display|meme|condensed|rounded|handwritten|serif|mono|pixel), tags (meme, cinematic, kids, "
+            "tech…), hint; user — свой загруженный, variable — любой вес из weights, alias_of — не скачан, "
+            "рисуется этим. category/q — фильтр и поиск. Для русского текста бери cyrillic=true. / Fonts.",
+            _obj({"category": {"type": "string", "enum": ["sans", "display", "meme", "condensed", "rounded",
+                                                           "handwritten", "serif", "mono", "pixel", "user"]},
+                  "q": {"type": "string"}}),
+            h_list_fonts, scope="global",
         ),
         Tool(
             "upload_font", "Загружаю шрифт",

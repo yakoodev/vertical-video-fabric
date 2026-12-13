@@ -465,8 +465,8 @@
 {
 "name": "list_fonts",
 "title": "Смотрю шрифты",
-"description": "af285f7eb29c4919",
-"parameters": "47055dafa1144126",
+"description": "31622a1e47952869",
+"parameters": "7f00f064c89ffddc",
 "mutating": false,
 "scope": "global",
 "module": null,

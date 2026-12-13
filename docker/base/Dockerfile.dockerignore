@@ -11,3 +11,5 @@
 !vendor/yunet.onnx
 !vendor/yolox_nano.onnx
 !vendor/fonts
+!app/font_catalog.json
+!tools/fetch_fonts.py

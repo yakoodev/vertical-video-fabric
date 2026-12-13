@@ -1,0 +1,1169 @@
+{
+ "version": 1,
+ "about": "Каталог шрифтов моушн-текста, субтитров и шаблонов: OFL-1.1, полная кириллица. bundled — лежит в vendor/fonts; остальные качает tools/fetch_fonts.py при сборке образа.",
+ "sample": "Съешь же ещё этих мягких французских булок",
+ "categories": [{"id": "sans", "label": "Гротески"}, {"id": "display", "label": "Акцидентные"}, {"id": "meme", "label": "Мемы и «Impact»"}, {"id": "condensed", "label": "Узкие"}, {"id": "rounded", "label": "Округлые"}, {"id": "handwritten", "label": "Рукописные"}, {"id": "serif", "label": "С засечками"}, {"id": "mono", "label": "Моноширинные"}, {"id": "pixel", "label": "Пиксельные"}],
+ "families": [
+  {
+   "family": "Montserrat",
+   "category": "sans",
+   "tags": ["universal", "bold", "titles"],
+   "hint": "универсальный жирный заголовок",
+   "weights": [500, 700, 800, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/montserrat/Montserrat%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": null,
+   "bundled": true,
+   "files": [
+    {"file": "Montserrat-Medium.ttf", "weight": 500, "style": "normal", "ass_name": "Montserrat Medium", "url": null, "sha256": "325957d87f28a62d20a855fab84fe5a11eeab6371b2f33f2a26f21b73886c92f", "bytes": 374316},
+    {"file": "Montserrat-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Montserrat", "url": null, "sha256": "6f92eb3d6993600c9ef5ea820c54859973da316bc0962fbfc2c8e762d12f7b19", "bytes": 374592},
+    {"file": "Montserrat-ExtraBold.ttf", "weight": 800, "style": "normal", "ass_name": "Montserrat ExtraBold", "url": null, "sha256": "2a5e7c54fbdc2864df35dbb8542edc8a1dfb23472dd487f9919520211ff4df5c", "bytes": 374656},
+    {"file": "Montserrat-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Montserrat Black", "url": null, "sha256": "641d3a47a90ee0a0556f6633ce6b338fc174a4b29134674ae4f80bea906b71bc", "bytes": 373888}
+   ]
+  },
+  {
+   "family": "Rubik",
+   "category": "sans",
+   "tags": ["friendly", "titles", "kids"],
+   "hint": "округлый, дружелюбный",
+   "weights": [500, 700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/rubik/Rubik%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": true,
+   "files": [
+    {"file": "Rubik-Medium.ttf", "weight": 500, "style": "normal", "ass_name": "Rubik Medium", "url": null, "sha256": "68ce11c02282cc830ea03671745eb375f11eba52ef41be50bec0c86ab39fafbc", "bytes": 212120},
+    {"file": "Rubik-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Rubik", "url": null, "sha256": "bbcd960e957be0f15162cc56e6fef95c39a273f0e9f65e3d5a2d144229e5a245", "bytes": 212244},
+    {"file": "Rubik-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Rubik Black", "url": null, "sha256": "190cac35c0ae88661055f823fb4eb813d134bf9decf8b778d10c7af219b0bb29", "bytes": 211728}
+   ]
+  },
+  {
+   "family": "Unbounded",
+   "category": "display",
+   "tags": ["wide", "trendy", "titles"],
+   "hint": "широкий, модный",
+   "weights": [700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/unbounded/Unbounded%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": true,
+   "files": [
+    {"file": "Unbounded-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Unbounded", "url": null, "sha256": "92da386eb817211cb6a24ab32e71fbf9210fe9a1bd6f963b1ff6d9d69d495f3b", "bytes": 423104},
+    {"file": "Unbounded-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Unbounded Black", "url": null, "sha256": "c9c75c62753b13bdbe8594160feda13dd01ff71ac870c3c890f40eb8f96b1dbd", "bytes": 419704}
+   ]
+  },
+  {
+   "family": "Russo One",
+   "category": "display",
+   "tags": ["game", "sport", "esports"],
+   "hint": "спортивный, геймерский",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright (c) 2011-2012, Jovanny Lemonad (jovanny.ru), with Reserved Font Name \"Russo\"",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/russoone/RussoOne-Regular.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": true,
+   "files": [
+    {"file": "RussoOne-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Russo One", "url": null, "sha256": "bc0abcc660bd8b7ad3000ecb2898a27c58a29a50f7ec81652fa12e75148d09df", "bytes": 39124}
+   ]
+  },
+  {
+   "family": "Exo 2",
+   "category": "display",
+   "tags": ["tech", "sci-fi", "game"],
+   "hint": "техно, фантастика",
+   "weights": [700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2013 The Exo 2 Project Authors (https://github.com/googlefonts/Exo-2.0)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/exo2/Exo2%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": true,
+   "files": [
+    {"file": "Exo2-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Exo 2", "url": null, "sha256": "5a97ddf777d7ee83d398253326146e1e2e11e96990ca1532cedf0c82ddacf0ee", "bytes": 151368},
+    {"file": "Exo2-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Exo 2 Black", "url": null, "sha256": "75589c47bc6b123f5b1fae399fcfc630ef74f1339278cdb9c5191dde6fe690aa", "bytes": 151224}
+   ]
+  },
+  {
+   "family": "Dela Gothic One",
+   "category": "meme",
+   "tags": ["meme", "impact", "loud"],
+   "hint": "очень плотный, кричащий",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.979,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2020 The Dela Gothic Project Authors (https://github.com/syakuzen/DelaGothic)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/delagothicone/DelaGothicOne-Regular.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": true,
+   "files": [
+    {"file": "DelaGothicOne-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Dela Gothic One", "url": null, "sha256": "bf884fc9c21f7f2da2f90481a9d01b2e1b28bae7b050d6c7e98acfe47bd95aa8", "bytes": 68676}
+   ]
+  },
+  {
+   "family": "Rubik Mono One",
+   "category": "display",
+   "tags": ["wide", "caps", "poster"],
+   "hint": "широкий моноширинный, капс",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2015 The Rubik Project Authors (mail@hubertfischer.com)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/rubikmonoone/RubikMonoOne-Regular.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": true,
+   "files": [
+    {"file": "RubikMonoOne-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Rubik Mono One", "url": null, "sha256": "b22624b6a36e543e942106edfccd198c50b57b65b924bfe02a6f0a5699429e6b", "bytes": 141088}
+   ]
+  },
+  {
+   "family": "Rubik Glitch",
+   "category": "display",
+   "tags": ["glitch", "tech", "horror"],
+   "hint": "глитч, помехи",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2020 The Rubik Filtered Project Authors (https://https://github.com/NaN-xyz/Rubik-Filtered)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/rubikglitch/RubikGlitch-Regular.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Rubik",
+   "bundled": true,
+   "files": [
+    {"file": "RubikGlitch-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Rubik Glitch", "url": null, "sha256": "260245012483d56956269100ebece747aa95b4b67e5a9411a81a36e91f55e653", "bytes": 407304}
+   ]
+  },
+  {
+   "family": "Oswald",
+   "category": "meme",
+   "tags": ["impact", "meme", "condensed", "news"],
+   "hint": "узкий, ближе всего к Impact",
+   "weights": [500, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/oswald/Oswald%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": true,
+   "files": [
+    {"file": "Oswald-Medium.ttf", "weight": 500, "style": "normal", "ass_name": "Oswald Medium", "url": null, "sha256": "6aa105398b7a183f7897c60e12ffa3f702e4ba2df421ca2cb95ceb2cd4820130", "bytes": 88912},
+    {"file": "Oswald-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Oswald", "url": null, "sha256": "24443df991bec05a2ca660d7b8f36960c327fe78137e5ae514dc10db65a39486", "bytes": 88908}
+   ]
+  },
+  {
+   "family": "Roboto Condensed",
+   "category": "condensed",
+   "tags": ["neutral", "news", "subtitles"],
+   "hint": "узкий, нейтральный",
+   "weights": [700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2011 The Roboto Project Authors (https://github.com/googlefonts/roboto-classic)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/robotocondensed/RobotoCondensed%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Oswald",
+   "bundled": true,
+   "files": [
+    {"file": "RobotoCondensed-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Roboto Condensed", "url": null, "sha256": "562df0931c6f509d89cdc0e594023a7b25703a4089e25c598b9e0220b97ab5fa", "bytes": 144828},
+    {"file": "RobotoCondensed-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Roboto Condensed Black", "url": null, "sha256": "394b592371b9b1b04ccf4c370a69cacb758646f4199cd34fd77244fb69ba31e3", "bytes": 145428}
+   ]
+  },
+  {
+   "family": "PT Sans Narrow",
+   "category": "condensed",
+   "tags": ["classic", "news", "subtitles"],
+   "hint": "узкий, классика",
+   "weights": [700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright (c) 2010, ParaType Ltd. (http://www.paratype.com/public), with Reserved Font Names \"PT Sans\" and \"ParaType\".",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/ptsansnarrow/PT_Sans-Narrow-Web-Bold.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Oswald",
+   "bundled": true,
+   "files": [
+    {"file": "PTSansNarrow-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "PT Sans Narrow", "url": null, "sha256": "e69d83bcf5bd647892b4e2b22f5098dabd55c989413513197722fc156fb9f00e", "bytes": 487720}
+   ]
+  },
+  {
+   "family": "Alumni Sans",
+   "category": "condensed",
+   "tags": ["meme", "tall", "poster"],
+   "hint": "высокий узкий, мемный",
+   "weights": [800, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2015 The Alumni Sans Project Authors (https://github.com/googlefonts/alumni)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/alumnisans/AlumniSans%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Oswald",
+   "bundled": true,
+   "files": [
+    {"file": "AlumniSans-ExtraBold.ttf", "weight": 800, "style": "normal", "ass_name": "Alumni Sans ExtraBold", "url": null, "sha256": "8879f5e3de600bb003dfaa85ecd4ad50a068a57d0fa4cec96a6bd1b0e0e8d87d", "bytes": 88128},
+    {"file": "AlumniSans-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Alumni Sans Black", "url": null, "sha256": "4409ae2806f01d118d6c938be9b4ca4742e05abd3682c068d3cf40ce17bc437d", "bytes": 87812}
+   ]
+  },
+  {
+   "family": "Inter",
+   "category": "sans",
+   "tags": ["ui", "clean", "subtitles"],
+   "hint": "чистый интерфейсный",
+   "weights": [400, 600, 800],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": true,
+   "files": [
+    {"file": "Inter-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Inter", "url": null, "sha256": "9b5c0bedab7be468db9552ef215c515c26a123da57ee34bc6f3dc403c770d3cd", "bytes": 341396},
+    {"file": "Inter-SemiBold.ttf", "weight": 600, "style": "normal", "ass_name": "Inter SemiBold", "url": null, "sha256": "f6701d95747a5aed69eeaee28550bfe0c8211f2ff82d1caec912b814846a5b1b", "bytes": 342688},
+    {"file": "Inter-ExtraBold.ttf", "weight": 800, "style": "normal", "ass_name": "Inter ExtraBold", "url": null, "sha256": "f5b666f3e26ca28311ec763ce4ff6c67321b57b5f10170e5daa4d317fa3e424b", "bytes": 344000}
+   ]
+  },
+  {
+   "family": "Manrope",
+   "category": "sans",
+   "tags": ["modern", "clean"],
+   "hint": "современный гротеск",
+   "weights": [500, 800],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2018 The Manrope Project Authors (https://github.com/googlefonts/manrope)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/manrope/Manrope%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Inter",
+   "bundled": true,
+   "files": [
+    {"file": "Manrope-Medium.ttf", "weight": 500, "style": "normal", "ass_name": "Manrope Medium", "url": null, "sha256": "a3501c70cb70abf4a532df430c326f67eccf9d6deca0201267a1d675a1639565", "bytes": 97536},
+    {"file": "Manrope-ExtraBold.ttf", "weight": 800, "style": "normal", "ass_name": "Manrope ExtraBold", "url": null, "sha256": "2dfba6b310db50b73a1d67a62bbc84edc2b85997184e073f26c1b18c020cbe41", "bytes": 98056}
+   ]
+  },
+  {
+   "family": "Golos Text",
+   "category": "sans",
+   "tags": ["clean", "subtitles", "ru"],
+   "hint": "отечественный гротеск",
+   "weights": [500, 700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2019 The Golos Text Project Authors (https://github.com/googlefonts/golos-text)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/golostext/GolosText%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Inter",
+   "bundled": true,
+   "files": [
+    {"file": "GolosText-Medium.ttf", "weight": 500, "style": "normal", "ass_name": "Golos Text Medium", "url": null, "sha256": "080a3299448d3c9ca297c93fca14e8581edda87eeb6d0780b0b78f8c06e05213", "bytes": 70352},
+    {"file": "GolosText-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Golos Text", "url": null, "sha256": "82af98f101dde36c439d45bc11b93aae3db77214f6017ea9ccaa5f799bf8c200", "bytes": 70248},
+    {"file": "GolosText-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Golos Text Black", "url": null, "sha256": "df5700dfabf97076c9ba02d63cba0bdfaf3c065859a085f41960df137d702428", "bytes": 70216}
+   ]
+  },
+  {
+   "family": "Nunito",
+   "category": "rounded",
+   "tags": ["soft", "kids", "friendly"],
+   "hint": "мягкий округлый",
+   "weights": [700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/nunito/Nunito%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Rubik",
+   "bundled": true,
+   "files": [
+    {"file": "Nunito-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Nunito", "url": null, "sha256": "9beacf7d1baf92dab3c4cb9d4628123c606efbbd0b1a1696e6d7aeea1def898f", "bytes": 132268},
+    {"file": "Nunito-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Nunito Black", "url": null, "sha256": "56463dea1c966b097ff781306fcf7e3e59ef29458d999ddf9938d426f0d1694e", "bytes": 132164}
+   ]
+  },
+  {
+   "family": "Caveat",
+   "category": "handwritten",
+   "tags": ["marker", "notes", "doodle"],
+   "hint": "от руки маркером",
+   "weights": [700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/caveat/Caveat%5Bwght%5D.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Pangolin",
+   "bundled": true,
+   "files": [
+    {"file": "Caveat-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Caveat", "url": null, "sha256": "225a565836a9fecf5b58853d79d9e5566ae85dcd1034d9b59fc9c9958af43ce3", "bytes": 266456}
+   ]
+  },
+  {
+   "family": "Marck Script",
+   "category": "handwritten",
+   "tags": ["script", "letter"],
+   "hint": "прописи, письмо",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright (c) 2011, Denis Masharov <denis.masharov@gmail.com> & Marck Fogel, with Reserved Font Name \"Marck Script\".",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/marckscript/MarckScript-Regular.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Caveat",
+   "bundled": true,
+   "files": [
+    {"file": "MarckScript-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Marck Script", "url": null, "sha256": "504de8cc6f919163bc9afb67b9bc208d258230c5e8d00cb82ec52474f9fafc3b", "bytes": 83664}
+   ]
+  },
+  {
+   "family": "Comfortaa",
+   "category": "rounded",
+   "tags": ["geometric", "soft", "kids"],
+   "hint": "геометрический округлый",
+   "weights": [700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2011 The Comfortaa Project Authors (https://github.com/alexeiva/comfortaa), with Reserved Font Name \"Comfortaa\".",
+   "source": "https://raw.githubusercontent.com/alexeiva/comfortaa/4aa21cfb7b018629dcf17aab6220e638411c7164/fonts/TTF/Comfortaa-Bold.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Nunito",
+   "bundled": true,
+   "files": [
+    {"file": "Comfortaa-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Comfortaa", "url": null, "sha256": "22b8a186d8a1ceff2ff5a82dc981e271aa988495dc526d1ab6da868fbd34d368", "bytes": 128464}
+   ]
+  },
+  {
+   "family": "Lobster",
+   "category": "handwritten",
+   "tags": ["retro", "signboard", "script"],
+   "hint": "ретро-вывеска",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name \"Lobster\".",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/lobster/Lobster-Regular.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Marck Script",
+   "bundled": true,
+   "files": [
+    {"file": "Lobster-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Lobster", "url": null, "sha256": "d6568e697fd50cedc0be04d8aae4127fe95add607e7bff954ca88604be80c205", "bytes": 406076}
+   ]
+  },
+  {
+   "family": "Pacifico",
+   "category": "handwritten",
+   "tags": ["surf", "summer", "script"],
+   "hint": "сёрф-скрипт",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/pacifico/Pacifico-Regular.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Lobster",
+   "bundled": true,
+   "files": [
+    {"file": "Pacifico-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Pacifico", "url": null, "sha256": "5b6c0d5334a7bf77dea52b975c5a0c408878c0f7115ed5b6fb151f634b7bf701", "bytes": 329380}
+   ]
+  },
+  {
+   "family": "Pangolin",
+   "category": "handwritten",
+   "tags": ["comic", "meme", "kids"],
+   "hint": "комиксный, как Comic Sans",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2016 The Pangolin Project Authors (https://github.com/googlefonts/pangolin)",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/pangolin/Pangolin-Regular.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Caveat",
+   "bundled": true,
+   "files": [
+    {"file": "Pangolin-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Pangolin", "url": null, "sha256": "cf4f0a46704c7859d4943320fce6c6d06cc7dc450ef971c3676ef36f9f482299", "bytes": 593408}
+   ]
+  },
+  {
+   "family": "Press Start 2P",
+   "category": "pixel",
+   "tags": ["8bit", "game", "retro"],
+   "hint": "8-бит, игры",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), with Reserved Font Name \"Press Start 2P\".",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/pressstart2p/PressStart2P-Regular.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": true,
+   "files": [
+    {"file": "PressStart2P-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Press Start 2P", "url": null, "sha256": "034c77f1f05ec89421e4a63f0e3a4ca1ecf852cc6d2bf611f126f275728e017d", "bytes": 118204}
+   ]
+  },
+  {
+   "family": "PT Serif",
+   "category": "serif",
+   "tags": ["book", "news", "classic"],
+   "hint": "книжный с засечками",
+   "weights": [400, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright (c) 2010, ParaType Ltd. (http://www.paratype.com/public), with Reserved Font Names \"PT Sans\", \"PT Serif\" and \"ParaType\".",
+   "source": "https://raw.githubusercontent.com/google/fonts/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/ptserif/PT_Serif-Web-Bold.ttf",
+   "license_url": "vendor/fonts/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": true,
+   "files": [
+    {"file": "PTSerif-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "PT Serif", "url": null, "sha256": "a4951fade06ff8f09b7673aa81ffb65a8cd409e24d3289a6dc670bc4dda2557a", "bytes": 359048},
+    {"file": "PTSerif-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "PT Serif", "url": null, "sha256": "038ba7336bd7ea14f12ad155bed51a4345cac5153275d521dec3ba04021c526e", "bytes": 339996}
+   ]
+  },
+  {
+   "family": "Sofia Sans Extra Condensed",
+   "category": "meme",
+   "tags": ["impact", "meme", "poster", "condensed"],
+   "hint": "плакатный сверхузкий, мемный «Impact»",
+   "weights": [800, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2019 The Sofia Sans Project Authors (https://github.com/lettersoup/Sofia-Sans)",
+   "source": "https://fonts.google.com/specimen/Sofia+Sans+Extra+Condensed",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/sofiasansextracondensed/OFL.txt",
+   "fallback": "Oswald",
+   "bundled": false,
+   "files": [
+    {"file": "SofiaSansExtraCondensed-ExtraBold.ttf", "weight": 800, "style": "normal", "ass_name": "Sofia Sans Extra Condensed ExtraBold", "url": "https://fonts.gstatic.com/s/sofiasansextracondensed/v6/raxdHjafvdAIOju4GcIfJH0i7zi50X3zRtuLNiMS0d6iDr-MD5Si9NGLGm-Efw.ttf", "sha256": "ec588e1b07bd840a1c55e9f067d1baf336f8ec4e7daa41bc889b713cc53091e8", "bytes": 109764},
+    {"file": "SofiaSansExtraCondensed-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Sofia Sans Extra Condensed Black", "url": "https://fonts.gstatic.com/s/sofiasansextracondensed/v6/raxdHjafvdAIOju4GcIfJH0i7zi50X3zRtuLNiMS0d6iDr-MD5Si9NGLM2-Efw.ttf", "sha256": "f6c496e8a1e7cbbffc0dd924526aa7b714b7aa90f996c471f56c4225e052dc2d", "bytes": 109712}
+   ]
+  },
+  {
+   "family": "Days One",
+   "category": "display",
+   "tags": ["sport", "wide", "game"],
+   "hint": "широкий спортивный",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright (c) 2011, Jovanny Lemonad (http://www.jovanny.ru) with Reserved Font Name \"Days One\"",
+   "source": "https://fonts.google.com/specimen/Days+One",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/daysone/OFL.txt",
+   "fallback": "Russo One",
+   "bundled": false,
+   "files": [
+    {"file": "DaysOne-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Days One", "url": "https://fonts.gstatic.com/s/daysone/v19/mem9YaCnxnKRiYZOCLYV.ttf", "sha256": "7826a16474ba36aa3b8676e5f990b8b503f1ec2b41b566ea6e891309b0d97ca6", "bytes": 62748}
+   ]
+  },
+  {
+   "family": "Rubik Spray Paint",
+   "category": "display",
+   "tags": ["graffiti", "street", "meme"],
+   "hint": "граффити из баллончика",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2020 The Rubik Filtered Project Authors (https://https://github.com/NaN-xyz/Rubik-Filtered)",
+   "source": "https://fonts.google.com/specimen/Rubik+Spray+Paint",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/rubikspraypaint/OFL.txt",
+   "fallback": "Rubik Glitch",
+   "bundled": false,
+   "files": [
+    {"file": "RubikSprayPaint-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Rubik Spray Paint", "url": "https://fonts.gstatic.com/s/rubikspraypaint/v1/WnzhHBAoeBPUDTB4EWR82y6EXWPH-Ro-.ttf", "sha256": "1f6ae1eb370d6d05bb3aff14bd035d8ca29f149f06b81e577d8829c32c5add2e", "bytes": 893628}
+   ]
+  },
+  {
+   "family": "Oi",
+   "category": "meme",
+   "tags": ["meme", "fat", "kids", "loud"],
+   "hint": "сверхжирный пузатый, для одного слова",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2019 The Oi! Project Authors (https://github.com/kosbarts/Oi)",
+   "source": "https://fonts.google.com/specimen/Oi",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/oi/OFL.txt",
+   "fallback": "Dela Gothic One",
+   "bundled": false,
+   "files": [
+    {"file": "Oi-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Oi", "url": "https://fonts.gstatic.com/s/oi/v21/w8gXH2EuRqta.ttf", "sha256": "16408bd3e67b9a950fe6a49e643e8628d27ae4f36c2a8f80983a6f20230a71f7", "bytes": 523836}
+   ]
+  },
+  {
+   "family": "Seymour One",
+   "category": "display",
+   "tags": ["wide", "heavy", "poster"],
+   "hint": "широкий тяжёлый плакат",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2011 The Seymour One Project Authors (https://github.com/googlefonts/seymourFont)",
+   "source": "https://fonts.google.com/specimen/Seymour+One",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/seymourone/OFL.txt",
+   "fallback": "Unbounded",
+   "bundled": false,
+   "files": [
+    {"file": "SeymourOne-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Seymour One", "url": "https://fonts.gstatic.com/s/seymourone/v25/4iCp6Khla9xbjQpoWGGd0myI.ttf", "sha256": "a5e14758c0b1b244c019c4de842fdd0cfe0049e581955de090a716e40c9c3581", "bytes": 91468}
+   ]
+  },
+  {
+   "family": "Ruslan Display",
+   "category": "display",
+   "tags": ["slavic", "retro", "fairy-tale"],
+   "hint": "старорусская вывеска, сказки",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2011 Oleg Snarsky, Denis Masharov, Vladimir Rabdu, with Reserved Font Name 'Ruslan', 'Ruslan Display'.",
+   "source": "https://fonts.google.com/specimen/Ruslan+Display",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/ruslandisplay/OFL.txt",
+   "fallback": "PT Serif",
+   "bundled": false,
+   "files": [
+    {"file": "RuslanDisplay-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Ruslan Display", "url": "https://fonts.gstatic.com/s/ruslandisplay/v27/Gw6jwczl81XcIZuckK_e3Upfdzxr.ttf", "sha256": "8ee0119d7d9bf671dff3b5cf14181f3b997c0a22faa76a125f1c44bf28d3d3ca", "bytes": 54088}
+   ]
+  },
+  {
+   "family": "Rubik Bubbles",
+   "category": "display",
+   "tags": ["kids", "bubbles", "meme"],
+   "hint": "надутые буквы-пузыри",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2020 The Rubik Filtered Project Authors (https://https://github.com/NaN-xyz/Rubik-Filtered)",
+   "source": "https://fonts.google.com/specimen/Rubik+Bubbles",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/rubikbubbles/OFL.txt",
+   "fallback": "Rubik",
+   "bundled": false,
+   "files": [
+    {"file": "RubikBubbles-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Rubik Bubbles", "url": "https://fonts.gstatic.com/s/rubikbubbles/v3/JIA1UVdwbHFJtwA7Us1BPFbRNTE.ttf", "sha256": "e7c5a7efd0a2213b9e5c8254fb34eae1f8d5cbd5f733472bba3e2241b964c3cc", "bytes": 207420}
+   ]
+  },
+  {
+   "family": "Rubik Wet Paint",
+   "category": "display",
+   "tags": ["horror", "drip", "halloween"],
+   "hint": "потёки краски, хоррор",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2020 The Rubik Filtered Project Authors (https://https://github.com/NaN-xyz/Rubik-Filtered)",
+   "source": "https://fonts.google.com/specimen/Rubik+Wet+Paint",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/rubikwetpaint/OFL.txt",
+   "fallback": "Rubik Glitch",
+   "bundled": false,
+   "files": [
+    {"file": "RubikWetPaint-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Rubik Wet Paint", "url": "https://fonts.gstatic.com/s/rubikwetpaint/v2/HTx0L20uMDGHgdULcpTF3Oe4d_-F-w.ttf", "sha256": "64291fa00fdf345c28259d795ddf30a12b5b1a7c72cd225902200f2e978617bb", "bytes": 418400}
+   ]
+  },
+  {
+   "family": "Underdog",
+   "category": "display",
+   "tags": ["cartoon", "quirky", "kids"],
+   "hint": "мультяшный, кривенький",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright (c) 2012, Sergey Steblina (sergey@steblina.com), Jovanny Lemonad (lemonad@jovanny.ru), with Reserved Font Name 'Underdog'",
+   "source": "https://fonts.google.com/specimen/Underdog",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/underdog/OFL.txt",
+   "fallback": "Pangolin",
+   "bundled": false,
+   "files": [
+    {"file": "Underdog-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Underdog", "url": "https://fonts.gstatic.com/s/underdog/v24/CHygV-jCElj7diMroVSi.ttf", "sha256": "b4465c6658693482ec4a5f1acc3bd0c76198b95bc0c256e63dd113068afef7a1", "bytes": 75172}
+   ]
+  },
+  {
+   "family": "Montserrat Alternates",
+   "category": "display",
+   "tags": ["geometric", "trendy", "titles"],
+   "hint": "Montserrat с альтернативными буквами",
+   "weights": [700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)",
+   "source": "https://fonts.google.com/specimen/Montserrat+Alternates",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/montserratalternates/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": false,
+   "files": [
+    {"file": "MontserratAlternates-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Montserrat Alternates", "url": "https://fonts.gstatic.com/s/montserratalternates/v18/mFTiWacfw6zH4dthXcyms1lPpC8I_b0juU0xUIL1AA.ttf", "sha256": "4a50daccc12cb48c13f9fb27dd7c7f91563ce6003ba2a230e30708c98a5ff13c", "bytes": 152404},
+    {"file": "MontserratAlternates-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Montserrat Alternates Black", "url": "https://fonts.gstatic.com/s/montserratalternates/v18/mFTiWacfw6zH4dthXcyms1lPpC8I_b0juU0xaID1AA.ttf", "sha256": "23b72298c599027fd25feaaf88e2945f255eeec55be6f7811eb425ad892dbfec", "bytes": 159992}
+   ]
+  },
+  {
+   "family": "Jura",
+   "category": "display",
+   "tags": ["tech", "sci-fi", "hud"],
+   "hint": "техно, интерфейсы будущего",
+   "weights": [500, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.979,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2019 The Jura Project Authors (https://github.com/ossobuffo/jura)",
+   "source": "https://fonts.google.com/specimen/Jura",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/jura/OFL.txt",
+   "fallback": "Exo 2",
+   "bundled": false,
+   "files": [
+    {"file": "Jura-Medium.ttf", "weight": 500, "style": "normal", "ass_name": "Jura Medium", "url": "https://fonts.gstatic.com/s/jura/v34/z7NOdRfiaC4Vd8hhoPzfb5vBTP1v7auh.ttf", "sha256": "9005c3ecedf260295fa663950cd8dcd6aff6b9cdbc519b65181893594e24859c", "bytes": 151124},
+    {"file": "Jura-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Jura", "url": "https://fonts.gstatic.com/s/jura/v34/z7NOdRfiaC4Vd8hhoPzfb5vBTP266quh.ttf", "sha256": "02f3f17d406f3b9e47b9ba07aa15e510b9a1ed5a97229cc834e8597576926fad", "bytes": 150832}
+   ]
+  },
+  {
+   "family": "Tektur",
+   "category": "display",
+   "tags": ["tech", "game", "cyber"],
+   "hint": "кибер, рубленые углы",
+   "weights": [500, 800],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2023 The Tektur Project Authors (https://www.github.com/hyvyys/Tektur)",
+   "source": "https://fonts.google.com/specimen/Tektur",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/tektur/OFL.txt",
+   "fallback": "Exo 2",
+   "bundled": false,
+   "files": [
+    {"file": "Tektur-Medium.ttf", "weight": 500, "style": "normal", "ass_name": "Tektur Medium", "url": "https://fonts.gstatic.com/s/tektur/v6/XoHN2YHtS7q969kXCjzlV0aSkS_o8OacmTe0TYlYFot8TrwcVYtO.ttf", "sha256": "0944eb5c396faa5c8b71944f203c65a178419e600d5a8f11a8d2d52e90060f04", "bytes": 67796},
+    {"file": "Tektur-ExtraBold.ttf", "weight": 800, "style": "normal", "ass_name": "Tektur ExtraBold", "url": "https://fonts.gstatic.com/s/tektur/v6/XoHN2YHtS7q969kXCjzlV0aSkS_o8OacmTe0TYlYFot8TryuUotO.ttf", "sha256": "30176729a374253b12a63a6afed7e21d64c938864b37a9cb656b1108f864c79a", "bytes": 67428}
+   ]
+  },
+  {
+   "family": "Onest",
+   "category": "sans",
+   "tags": ["modern", "clean", "subtitles", "ru"],
+   "hint": "свежий отечественный гротеск",
+   "weights": [400, 700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2021 The Onest Project Authors (https://github.com/googlefonts/onest)",
+   "source": "https://fonts.google.com/specimen/Onest",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/onest/OFL.txt",
+   "fallback": "Golos Text",
+   "bundled": false,
+   "files": [
+    {"file": "Onest-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Onest", "url": "https://fonts.gstatic.com/s/onest/v11/gNMZW3F-SZuj7zOT0IfSjTS16cPh9R-Zsg.ttf", "sha256": "5d27bd7fe4b79e94bbe64e7eed75a2ab9921dd603b2cf02ceb9a19150de48f2c", "bytes": 90296},
+    {"file": "Onest-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Onest", "url": "https://fonts.gstatic.com/s/onest/v11/gNMZW3F-SZuj7zOT0IfSjTS16cPhEhiZsg.ttf", "sha256": "bee38f5b47923dbb2f9d6856de95ed107d277e4568e42836dbe3e665c73bc468", "bytes": 90516},
+    {"file": "Onest-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Onest Black", "url": "https://fonts.gstatic.com/s/onest/v11/gNMZW3F-SZuj7zOT0IfSjTS16cPhXBiZsg.ttf", "sha256": "09088646c0385cf2aa9fd8947394e8f2318b2a540f09490751227756c41a862d", "bytes": 89996}
+   ]
+  },
+  {
+   "family": "Jost",
+   "category": "sans",
+   "tags": ["geometric", "fashion", "clean"],
+   "hint": "геометрический, как Futura",
+   "weights": [400, 700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.792,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type)",
+   "source": "https://fonts.google.com/specimen/Jost",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/jost/OFL.txt",
+   "fallback": "Montserrat",
+   "bundled": false,
+   "files": [
+    {"file": "Jost-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Jost", "url": "https://fonts.gstatic.com/s/jost/v20/92zPtBhPNqw79Ij1E865zBUv7myjJQVG.ttf", "sha256": "c3143e923ed1ca7bdf27f96c351fbafaebcbd3cf3f4c2d30d03e6c7f98e73d7a", "bytes": 58796},
+    {"file": "Jost-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Jost", "url": "https://fonts.gstatic.com/s/jost/v20/92zPtBhPNqw79Ij1E865zBUv7mxEIgVG.ttf", "sha256": "3e49280c154002dcbab4344a77ad291d5587d4157b24b5a02341f68cccd24615", "bytes": 58880},
+    {"file": "Jost-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Jost Black", "url": "https://fonts.gstatic.com/s/jost/v20/92zPtBhPNqw79Ij1E865zBUv7mwKIgVG.ttf", "sha256": "ac83cf7e09b1ce16fec4ca061380acb9331bb9b344b971584c202bb140448f56", "bytes": 58972}
+   ]
+  },
+  {
+   "family": "Yanone Kaffeesatz",
+   "category": "condensed",
+   "tags": ["retro", "cafe", "poster"],
+   "hint": "узкий кофейный ретро",
+   "weights": [400, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2010 The Yanone Kaffeesatz Project Authors (https://github.com/yanone/kaffeesatz)",
+   "source": "https://fonts.google.com/specimen/Yanone+Kaffeesatz",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/yanonekaffeesatz/OFL.txt",
+   "fallback": "Oswald",
+   "bundled": false,
+   "files": [
+    {"file": "YanoneKaffeesatz-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Yanone Kaffeesatz", "url": "https://fonts.gstatic.com/s/yanonekaffeesatz/v34/3y9I6aknfjLm_3lMKjiMgmUUYBs04aUXNxt9gW2LIfto9tWpcA.ttf", "sha256": "790ed41f7ec4873123b07b9a67352e4cbcd51b79225c2ef89dd9e62baaed7395", "bytes": 75548},
+    {"file": "YanoneKaffeesatz-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Yanone Kaffeesatz", "url": "https://fonts.gstatic.com/s/yanonekaffeesatz/v34/3y9I6aknfjLm_3lMKjiMgmUUYBs04aUXNxt9gW2LIftoEdKpcA.ttf", "sha256": "089626541d659b86e6c1b2986255d412c05d1e40b2295c9136c5a46058f0b923", "bytes": 75352}
+   ]
+  },
+  {
+   "family": "Fira Sans Extra Condensed",
+   "category": "condensed",
+   "tags": ["news", "subtitles", "dense"],
+   "hint": "очень узкий, много текста в строку",
+   "weights": [700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright (c) 2012-2015, The Mozilla Foundation and Telefonica S.A.",
+   "source": "https://fonts.google.com/specimen/Fira+Sans+Extra+Condensed",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/firasansextracondensed/OFL.txt",
+   "fallback": "Roboto Condensed",
+   "bundled": false,
+   "files": [
+    {"file": "FiraSansExtraCondensed-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Fira Sans Extra Condensed", "url": "https://fonts.gstatic.com/s/firasansextracondensed/v11/NaPPcYDaAO5dirw6IaFn7lPJFqXmS-M9Atn3wgda3USLn38.ttf", "sha256": "2b2507752185a6e28534362c885e79da402f92afe9013c6fbeae615e6d751074", "bytes": 341160},
+    {"file": "FiraSansExtraCondensed-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Fira Sans Extra Condensed Black", "url": "https://fonts.gstatic.com/s/firasansextracondensed/v11/NaPPcYDaAO5dirw6IaFn7lPJFqXmS-M9Atn3wgda3XyJn38.ttf", "sha256": "03bd9fc6fbde74a7d65a31227f3218efdc95ec99bf28650eb1be97898bd5a93d", "bytes": 342456}
+   ]
+  },
+  {
+   "family": "Balsamiq Sans",
+   "category": "rounded",
+   "tags": ["kids", "sketch", "comic"],
+   "hint": "набросок от руки, округлый",
+   "weights": [400, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2011 The Balsamiq Sans Project Authors (https://github.com/balsamiq/balsamiqsans)",
+   "source": "https://fonts.google.com/specimen/Balsamiq+Sans",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/balsamiqsans/OFL.txt",
+   "fallback": "Nunito",
+   "bundled": false,
+   "files": [
+    {"file": "BalsamiqSans-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Balsamiq Sans", "url": "https://fonts.gstatic.com/s/balsamiqsans/v15/P5sEzZiAbNrN8SB3lQQX7Pnc8dk.ttf", "sha256": "6413e698d9717984696a3e024e3d164363d763c5882376119f48e9acd7c37065", "bytes": 405216},
+    {"file": "BalsamiqSans-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Balsamiq Sans", "url": "https://fonts.gstatic.com/s/balsamiqsans/v15/P5sZzZiAbNrN8SB3lQQX7PncyWUyBY8.ttf", "sha256": "fbd4c015b0bd3a91c95fb5d5c898a02d110c5b64dc2ce9c5290c10925b88399c", "bytes": 367532}
+   ]
+  },
+  {
+   "family": "Playfair Display",
+   "category": "serif",
+   "tags": ["cinematic", "elegant", "magazine"],
+   "hint": "контрастный журнальный, кино",
+   "weights": [400, 700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name \"Playfair Display\"",
+   "source": "https://fonts.google.com/specimen/Playfair+Display",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/playfairdisplay/OFL.txt",
+   "fallback": "PT Serif",
+   "bundled": false,
+   "files": [
+    {"file": "PlayfairDisplay-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Playfair Display", "url": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKdFvUDQ.ttf", "sha256": "1609a54fa3ad1abc8d0037132f73700333241ea0b65672079998e352f151dea7", "bytes": 123240},
+    {"file": "PlayfairDisplay-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Playfair Display", "url": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKeiukDQ.ttf", "sha256": "adefc53e7b3d483f1fa5e85edd82b7689ca79db25a1f6786bd7949cdcfeec601", "bytes": 123536},
+    {"file": "PlayfairDisplay-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Playfair Display Black", "url": "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFvD-vYSZviVYUb_rj3ij__anPXJzDwcbmjWBN2PKfsukDQ.ttf", "sha256": "c549b1064828d22e398c5d9bdce9267aa130569b177c67d550daaf1e8c636288", "bytes": 123532}
+   ]
+  },
+  {
+   "family": "Cormorant Garamond",
+   "category": "serif",
+   "tags": ["cinematic", "classic", "elegant"],
+   "hint": "изящная антиква, титры фильма",
+   "weights": [500, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2015 the Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)",
+   "source": "https://fonts.google.com/specimen/Cormorant+Garamond",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/cormorantgaramond/OFL.txt",
+   "fallback": "PT Serif",
+   "bundled": false,
+   "files": [
+    {"file": "CormorantGaramond-Medium.ttf", "weight": 500, "style": "normal", "ass_name": "Cormorant Garamond Medium", "url": "https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_s06GnM.ttf", "sha256": "1724047c8988ca5155bff667bc48fa52e97d57aabc6b42eebbf986f21a4be20b", "bytes": 290496},
+    {"file": "CormorantGaramond-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Cormorant Garamond", "url": "https://fonts.gstatic.com/s/cormorantgaramond/v21/co3umX5slCNuHLi8bLeY9MK7whWMhyjypVO7abI26QOD_hg9GnM.ttf", "sha256": "440daf036a35abd6d2bdfa92b14ab0f150cce690fe6d767ee5cab15a1a10a87f", "bytes": 289992}
+   ]
+  },
+  {
+   "family": "EB Garamond",
+   "category": "serif",
+   "tags": ["book", "classic", "story"],
+   "hint": "старинная книжная",
+   "weights": [400, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)",
+   "source": "https://fonts.google.com/specimen/EB+Garamond",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/ebgaramond/OFL.txt",
+   "fallback": "PT Serif",
+   "bundled": false,
+   "files": [
+    {"file": "EBGaramond-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "EB Garamond", "url": "https://fonts.gstatic.com/s/ebgaramond/v33/SlGDmQSNjdsmc35JDF1K5E55YMjF_7DPuGi-6_RUAw.ttf", "sha256": "934aa932b4bc1a75d883f7c3d4d5bbc8278e5e7fcc96d5440bbffd61050cf958", "bytes": 389868},
+    {"file": "EBGaramond-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "EB Garamond", "url": "https://fonts.gstatic.com/s/ebgaramond/v33/SlGDmQSNjdsmc35JDF1K5E55YMjF_7DPuGi-DPNUAw.ttf", "sha256": "40b4eb8a3c92f651728bc285ac3acacec1005ef5436cf33a337ab5ffe86daf29", "bytes": 392040}
+   ]
+  },
+  {
+   "family": "Lora",
+   "category": "serif",
+   "tags": ["story", "book", "warm"],
+   "hint": "тёплая книжная, истории",
+   "weights": [400, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2011 The Lora Project Authors (https://github.com/cyrealtype/Lora-Cyrillic), with Reserved Font Name \"Lora\".",
+   "source": "https://fonts.google.com/specimen/Lora",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/lora/OFL.txt",
+   "fallback": "PT Serif",
+   "bundled": false,
+   "files": [
+    {"file": "Lora-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Lora", "url": "https://fonts.gstatic.com/s/lora/v37/0QI6MX1D_JOuGQbT0gvTJPa787weuyJG.ttf", "sha256": "1d37d1e34c77be80f0119754ad78df9aad30d5b1c78132a4cbdac0fe567f5d4f", "bytes": 132188},
+    {"file": "Lora-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Lora", "url": "https://fonts.gstatic.com/s/lora/v37/0QI6MX1D_JOuGQbT0gvTJPa787z5vCJG.ttf", "sha256": "ac3145cd8846b6ab3522ac0579a4f5378271f6a93896cb800d27f301fa9f7758", "bytes": 132124}
+   ]
+  },
+  {
+   "family": "Forum",
+   "category": "serif",
+   "tags": ["cinematic", "roman", "titles"],
+   "hint": "римские капители, эпик",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.99,
+   "license": "OFL-1.1",
+   "copyright": "Copyright (c) 2011, Denis Masharov <denis.masharov@gmail.com>, with Reserved Font Name \"Forum\".",
+   "source": "https://fonts.google.com/specimen/Forum",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/forum/OFL.txt",
+   "fallback": "PT Serif",
+   "bundled": false,
+   "files": [
+    {"file": "Forum-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Forum", "url": "https://fonts.gstatic.com/s/forum/v19/6aey4Ky-Vb8Ew_IW.ttf", "sha256": "0ae21f320a7bae60712908271b15e8bd21f24347a903e246cae8ac5d75a476fc", "bytes": 241080}
+   ]
+  },
+  {
+   "family": "Prata",
+   "category": "serif",
+   "tags": ["fashion", "elegant", "luxury"],
+   "hint": "дидона, мода и люкс",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2011 The Prata Project Authors (https://github.com/cyrealtype/Prata)",
+   "source": "https://fonts.google.com/specimen/Prata",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/prata/OFL.txt",
+   "fallback": "PT Serif",
+   "bundled": false,
+   "files": [
+    {"file": "Prata-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Prata", "url": "https://fonts.gstatic.com/s/prata/v22/6xKhdSpbNNCT-vWI.ttf", "sha256": "6bab61b8b8df3f5a24df69c742f6495060b36aec686f37e534ff91a3bffe40ad", "bytes": 96016}
+   ]
+  },
+  {
+   "family": "Yeseva One",
+   "category": "serif",
+   "tags": ["fashion", "heavy", "titles"],
+   "hint": "жирная контрастная, заголовки",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2012 The Yeseva One Project Authors (lemonad@jovanny.ru), with Reserved Font Name \"Yeseva\".",
+   "source": "https://fonts.google.com/specimen/Yeseva+One",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/yesevaone/OFL.txt",
+   "fallback": "PT Serif",
+   "bundled": false,
+   "files": [
+    {"file": "YesevaOne-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Yeseva One", "url": "https://fonts.gstatic.com/s/yesevaone/v24/OpNJno4ck8vc-xYpwWWxpio.ttf", "sha256": "0a7c998947de95a89eaa6f00066e4c0dc4faefbbcfced589d43d53d37e1f421c", "bytes": 103264}
+   ]
+  },
+  {
+   "family": "Bitter",
+   "category": "serif",
+   "tags": ["slab", "news", "bold"],
+   "hint": "брусковая, крепкие заголовки",
+   "weights": [700, 900],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2011 The Bitter Project Authors (https://github.com/solmatas/BitterPro) with Reserved Font Name \"Bitter Pro\".",
+   "source": "https://fonts.google.com/specimen/Bitter",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/bitter/OFL.txt",
+   "fallback": "PT Serif",
+   "bundled": false,
+   "files": [
+    {"file": "Bitter-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Bitter", "url": "https://fonts.gstatic.com/s/bitter/v42/raxhHiqOu8IVPmnRc6SY1KXhnF_Y8RHYCL8.ttf", "sha256": "266d6ec27877c5c2b5840d1ab5edd0fc1eeb686c6d820b320e7b35e0f62b3e65", "bytes": 150600},
+    {"file": "Bitter-Black.ttf", "weight": 900, "style": "normal", "ass_name": "Bitter Black", "url": "https://fonts.gstatic.com/s/bitter/v42/raxhHiqOu8IVPmnRc6SY1KXhnF_Y8V_YCL8.ttf", "sha256": "bc0d75b77de8aad51cafb389d42987d85ba4e01262a3958a015d2e77dbd599c0", "bytes": 158288}
+   ]
+  },
+  {
+   "family": "Bad Script",
+   "category": "handwritten",
+   "tags": ["letter", "script", "cozy"],
+   "hint": "беглый почерк, записка",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2011 The Bad Script Project Authors (https://github.com/alexeiva/badscript)",
+   "source": "https://fonts.google.com/specimen/Bad+Script",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/badscript/OFL.txt",
+   "fallback": "Marck Script",
+   "bundled": false,
+   "files": [
+    {"file": "BadScript-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Bad Script", "url": "https://fonts.gstatic.com/s/badscript/v18/6NUT8F6PJgbFWQn47_x7lOw.ttf", "sha256": "76d565973abacca765a2592cdb5d88ba15ea5ef0026e9963c80fa3fae6406bad", "bytes": 180128}
+   ]
+  },
+  {
+   "family": "Neucha",
+   "category": "handwritten",
+   "tags": ["marker", "notes", "kids"],
+   "hint": "фломастер, школьная тетрадь",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright (c) 2008-2010 by Jovanny Lemonad (http://www.jovanny.ru)",
+   "source": "https://fonts.google.com/specimen/Neucha",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/neucha/OFL.txt",
+   "fallback": "Caveat",
+   "bundled": false,
+   "files": [
+    {"file": "Neucha-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Neucha", "url": "https://fonts.gstatic.com/s/neucha/v18/q5uGsou0JOdh94bvug.ttf", "sha256": "5c7243c15025e1b1726ac3fd776328da85888e34c16a54ec829a13976a8606ce", "bytes": 106228}
+   ]
+  },
+  {
+   "family": "Amatic SC",
+   "category": "handwritten",
+   "tags": ["chalk", "caps", "condensed"],
+   "hint": "мелом, узкие капители",
+   "weights": [400, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2015 The Amatic SC Project Authors (https://github.com/googlefonts/AmaticSC)",
+   "source": "https://fonts.google.com/specimen/Amatic+SC",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/amaticsc/OFL.txt",
+   "fallback": "Caveat",
+   "bundled": false,
+   "files": [
+    {"file": "AmaticSC-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Amatic SC", "url": "https://fonts.gstatic.com/s/amaticsc/v28/TUZyzwprpvBS1izr_vO0DQ.ttf", "sha256": "cceb66482d8bfffa04e3769c961e07a1b5d2d1345975a9b91fa77f90a1c6f51d", "bytes": 141044},
+    {"file": "AmaticSC-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Amatic SC", "url": "https://fonts.gstatic.com/s/amaticsc/v28/TUZ3zwprpvBS1izr_vOMscG6eQ.ttf", "sha256": "3dbdd1cb02d77a0918f49914376fff2ec449ee8f4a433e021f00126e03f58eb0", "bytes": 144608}
+   ]
+  },
+  {
+   "family": "Shantell Sans",
+   "category": "handwritten",
+   "tags": ["comic", "meme", "kids"],
+   "hint": "комиксный маркер",
+   "weights": [400, 700, 800],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans)",
+   "source": "https://fonts.google.com/specimen/Shantell+Sans",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/shantellsans/OFL.txt",
+   "fallback": "Pangolin",
+   "bundled": false,
+   "files": [
+    {"file": "ShantellSans-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Shantell Sans", "url": "https://fonts.gstatic.com/s/shantellsans/v13/FeUaS0pCoLIo-lcdY7kjvNoQqWVWB0qWpl29ajppTuUTu_kJKmHesPOL-maYi4xZeHCNQ09eBlmv2QcUzJ39-rAISYR8S2i2.ttf", "sha256": "335ce03b4f2e90df95a7e4a383979a817fc4843a33498e8cdb77e692cc740fc4", "bytes": 392708},
+    {"file": "ShantellSans-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Shantell Sans", "url": "https://fonts.gstatic.com/s/shantellsans/v13/FeUaS0pCoLIo-lcdY7kjvNoQqWVWB0qWpl29ajppTuUTu_kJKmHesPOL-maYi4xZeHCNQ09eBlmv2QcUzJ39-rAISYSbTGi2.ttf", "sha256": "8582d69250e8a78463d49e5388fc28f20e0496abb65bc7cae848599128c74d57", "bytes": 392812},
+    {"file": "ShantellSans-ExtraBold.ttf", "weight": 800, "style": "normal", "ass_name": "Shantell Sans ExtraBold", "url": "https://fonts.gstatic.com/s/shantellsans/v13/FeUaS0pCoLIo-lcdY7kjvNoQqWVWB0qWpl29ajppTuUTu_kJKmHesPOL-maYi4xZeHCNQ09eBlmv2QcUzJ39-rAISYT8TGi2.ttf", "sha256": "bc87ace80a3a89c3b462a01e651bbb33068fe8bdac30ab988fe2380bb618c9a9", "bytes": 392308}
+   ]
+  },
+  {
+   "family": "Great Vibes",
+   "category": "handwritten",
+   "tags": ["calligraphy", "wedding", "elegant"],
+   "hint": "каллиграфия, открытки",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2015 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)",
+   "source": "https://fonts.google.com/specimen/Great+Vibes",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/greatvibes/OFL.txt",
+   "fallback": "Marck Script",
+   "bundled": false,
+   "files": [
+    {"file": "GreatVibes-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Great Vibes", "url": "https://fonts.gstatic.com/s/greatvibes/v21/RWmMoKWR9v4ksMfaWd_JN-XC.ttf", "sha256": "9d76b8c67f5289c310114c935c5c3831fc3c25bc2bb888a28210c1659d701b9e", "bytes": 362736}
+   ]
+  },
+  {
+   "family": "Tiny5",
+   "category": "pixel",
+   "tags": ["8bit", "ui", "retro"],
+   "hint": "мелкий пиксельный, ретро-интерфейс",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2022-2024 The Tiny5 Project Authors (https://github.com/Gissio/font_tiny5)",
+   "source": "https://fonts.google.com/specimen/Tiny5",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/tiny5/OFL.txt",
+   "fallback": "Press Start 2P",
+   "bundled": false,
+   "files": [
+    {"file": "Tiny5-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Tiny5", "url": "https://fonts.gstatic.com/s/tiny5/v4/KFPmCnmCvdGT7gY17YjFsqU5P8HylYh0cHNgqfzNZyHYWuYMFEKbbJNjBFkz328200F85S8o1EvtViA7-Im-3J_pQp09C2aSrrZTwwU.ttf", "sha256": "6975cee0a4ff240615a6387521504c00c1c097c1373118f2a1a59b34447e5d17", "bytes": 235236}
+   ]
+  },
+  {
+   "family": "Handjet",
+   "category": "pixel",
+   "tags": ["led", "dot-matrix", "retro"],
+   "hint": "табло из точек",
+   "weights": [400, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2018 The Handjet Project Authors (https://github.com/rosettatype/Handjet/)",
+   "source": "https://fonts.google.com/specimen/Handjet",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/handjet/OFL.txt",
+   "fallback": "Press Start 2P",
+   "bundled": false,
+   "files": [
+    {"file": "Handjet-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "Handjet", "url": "https://fonts.gstatic.com/s/handjet/v23/oY1n8eXHq7n1OnbQrOY_2FrEwYEMLlcdP1mCtZaLaTutCwcIhGZ0lGU0akFcO3XFHTmaUkU.ttf", "sha256": "79bbd2c8a374a6e7427d05f7fb780efcb48fdd71cf9a6227b45f87a13068aea7", "bytes": 183616},
+    {"file": "Handjet-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "Handjet", "url": "https://fonts.gstatic.com/s/handjet/v23/oY1n8eXHq7n1OnbQrOY_2FrEwYEMLlcdP1mCtZaLaTutCwcIhGZ0lGU0akFcO3XFHd6dUkU.ttf", "sha256": "9bc6bf908d90b92fa0fbd12b8d748aa9b99f1718e316c1bca088960173144ea7", "bytes": 183624}
+   ]
+  },
+  {
+   "family": "JetBrains Mono",
+   "category": "mono",
+   "tags": ["code", "tech", "terminal"],
+   "hint": "код, терминал",
+   "weights": [400, 800],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)",
+   "source": "https://fonts.google.com/specimen/JetBrains+Mono",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/jetbrainsmono/OFL.txt",
+   "fallback": "Inter",
+   "bundled": false,
+   "files": [
+    {"file": "JetBrainsMono-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "JetBrains Mono", "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbY2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKxjPQ.ttf", "sha256": "44ce4a84f20d60f24539bd0cef11f79c29e38609e0f8adf18551c9794a5d9dc3", "bytes": 112172},
+    {"file": "JetBrainsMono-ExtraBold.ttf", "weight": 800, "style": "normal", "ass_name": "JetBrains Mono ExtraBold", "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbY2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8SKtjPQ.ttf", "sha256": "bc31e0b0583e8530795907883e768597bf7bdb4e47a65861dc393b4411439e22", "bytes": 112088}
+   ]
+  },
+  {
+   "family": "IBM Plex Mono",
+   "category": "mono",
+   "tags": ["code", "tech", "typewriter"],
+   "hint": "моноширинный инженерный",
+   "weights": [400, 700],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 1.0,
+   "license": "OFL-1.1",
+   "copyright": "Copyright © 2017 IBM Corp. with Reserved Font Name \"Plex\"",
+   "source": "https://fonts.google.com/specimen/IBM+Plex+Mono",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/ibmplexmono/OFL.txt",
+   "fallback": "Inter",
+   "bundled": false,
+   "files": [
+    {"file": "IBMPlexMono-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "IBM Plex Mono", "url": "https://fonts.gstatic.com/s/ibmplexmono/v23/-F63fjptAgt5VM-kVkqdyU8n5ig.ttf", "sha256": "5cbc4288c3489acb668caf9bb59fcab8767f961575ad74c1366c40bc43a8cde3", "bytes": 128692},
+    {"file": "IBMPlexMono-Bold.ttf", "weight": 700, "style": "normal", "ass_name": "IBM Plex Mono", "url": "https://fonts.gstatic.com/s/ibmplexmono/v23/-F6qfjptAgt5VM-kVkqdyU8n3pQP8lc.ttf", "sha256": "e4d9444d1275b26e6ac3d6f7b8c2eaf324b4fc167f7fd0dcdfe7069cfb4665fe", "bytes": 130920}
+   ]
+  },
+  {
+   "family": "PT Mono",
+   "category": "mono",
+   "tags": ["typewriter", "code", "docs"],
+   "hint": "пишущая машинка, документы",
+   "weights": [400],
+   "styles": ["normal"],
+   "cyrillic": true,
+   "cyrillic_block": 0.958,
+   "license": "OFL-1.1",
+   "copyright": "Copyright (c) 2011, ParaType Ltd. (http://www.paratype.com/public), with Reserved Font Names \"PT Sans\", \"PT Serif\", \"PT Mono\" and \"ParaType\".",
+   "source": "https://fonts.google.com/specimen/PT+Mono",
+   "license_url": "https://github.com/google/fonts/blob/47d54ca1ebb14fd864695f1d39dc734f39017c33/ofl/ptmono/OFL.txt",
+   "fallback": "Inter",
+   "bundled": false,
+   "files": [
+    {"file": "PTMono-Regular.ttf", "weight": 400, "style": "normal", "ass_name": "PT Mono", "url": "https://fonts.gstatic.com/s/ptmono/v14/9oRONYoBnWILk-9ArCg.ttf", "sha256": "db7134f3be63a56f9648aa775cc8980dfd2a28d4eed38cfbf46b118b098eb270", "bytes": 157120}
+   ]
+  }
+ ]
+}

@@ -2,8 +2,9 @@
 
 Откуда берётся:
 
-* шрифты — ``vendor/fonts/`` в репозитории (``fonts.json`` + ttf, OFL) и свои, загруженные
-  владельцем/агентом, — ``data/fonts/`` (app/user_fonts.py, тот же формат реестра);
+* шрифты — ``vendor/fonts/`` в репозитории (``fonts.json`` + ttf, OFL), рядом скачанные по каталогу
+  при сборке образа (``catalog-fonts.json``, app/font_catalog.py, tools/fetch_fonts.py) и свои,
+  загруженные владельцем/агентом, — ``data/fonts/`` (app/user_fonts.py, тот же формат реестра);
 * паки — ``vendor/packs/`` (``packs.json`` + ``emoji.json`` + каталоги паков),
   их качает ``tools/fetch_packs.py`` при сборке образа.
 
@@ -117,8 +118,16 @@ def _inside(base: Path, name: str) -> Path | None:
 
 
 def load_vendor_fonts() -> list[dict]:
+    """Шрифты сервиса: комплект (``fonts.json``) и скачанные по каталогу (``catalog-fonts.json``,
+    tools/fetch_fonts.py, app/font_catalog.py) — одна папка, одна схема записей."""
+    from app.font_catalog import load_registry
+
     raw = _load_json(fonts_dir() / "fonts.json", [])
-    return [f for f in raw if isinstance(f, dict) and isinstance(f.get("file"), str) and FILE_RE.match(f["file"])]
+    bundled = [f for f in raw if isinstance(f, dict) and isinstance(f.get("file"), str) and FILE_RE.match(f["file"])]
+    taken = {str(f.get("family") or "").lower() for f in bundled}
+    extra = [f for f in load_registry(fonts_dir())
+             if FILE_RE.match(f["file"]) and str(f.get("family") or "").lower() not in taken]
+    return [*bundled, *extra]
 
 
 def load_fonts() -> list[dict]:
@@ -141,7 +150,31 @@ def font_path(file: str) -> Path | None:
 
 
 def list_fonts() -> list[dict]:
-    return [{**f, "url": f"/api/motion/fonts/{f['file']}"} for f in load_fonts()]
+    """Записи реестров с url файла; категория и запасное семейство — из каталога (app/font_catalog.py)."""
+    from app.font_catalog import enrich
+
+    return [{**enrich(f), "url": f"/api/motion/fonts/{f['file']}"} for f in load_fonts()]
+
+
+def font_catalog_view() -> dict:
+    """Каталог для выбора шрифта: категории, образец текста, семейства с лицензией и пометкой installed
+    (есть в реестрах — можно ставить слою; alias_of — не скачан, рисуется запасным)."""
+    from app import font_catalog
+
+    installed: dict[str, dict] = {}
+    for f in load_vendor_fonts():
+        installed.setdefault(str(f.get("family") or ""), f)
+    fams = []
+    for info in font_catalog.families():
+        reg = installed.get(info["family"])
+        row = {k: info.get(k) for k in ("family", "category", "tags", "hint", "weights", "license", "source",
+                                         "copyright", "fallback", "bundled")}
+        row["installed"] = reg is not None and not reg.get("alias_of")
+        if reg is not None and reg.get("alias_of"):
+            row["alias_of"] = reg["alias_of"]
+        fams.append(row)
+    cat = font_catalog.load_catalog()
+    return {"sample": cat.get("sample") or "", "categories": font_catalog.categories(), "families": fams}
 
 
 def upload_font(data: bytes, filename: str, family: Any = None, weight: Any = None, style: Any = None) -> dict:
@@ -539,6 +572,10 @@ def build_router(auth_dep: Any = None, store: Any = None) -> APIRouter:
     @router.get("/fonts", summary="Шрифты для моушн-слоёв (fonts.json + url)")
     def api_fonts() -> list[dict]:
         return list_fonts()
+
+    @router.get("/font-catalog", summary="Каталог шрифтов: категории, лицензии, что установлено (app/font_catalog.json)")
+    def api_font_catalog() -> dict:
+        return font_catalog_view()
 
     @router.get("/fonts/{file}", include_in_schema=False)
     def api_font_file(file: str) -> FileResponse:

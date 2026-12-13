@@ -139,6 +139,13 @@ RUN npm install --omit=dev --no-audit --no-fund && npm cache clean --force
 # Fonts for motion layers (OFL, committed to the repo — see vendor/fonts/LICENSES.md). Последним слоем базы:
 # новый шрифт пересобирает только его.
 COPY --chown=node:node vendor/fonts /app/vendor/fonts
+# Каталог шрифтов (app/font_catalog.json, OFL-1.1, полная кириллица): семейства, которых нет в vendor/fonts,
+# качаются статичными TTF Google Fonts по закреплённым URL + sha256 в ту же папку + реестр catalog-fonts.json.
+# Не скачалось — алиас на запасной шрифт (сборка не падает); FONTS_CATALOG=offline — без сети.
+ARG FONTS_CATALOG=""
+COPY --chown=node:node app/font_catalog.json /app/app/font_catalog.json
+COPY --chown=node:node tools/fetch_fonts.py /app/tools/fetch_fonts.py
+RUN python3 /app/tools/fetch_fonts.py /app/vendor/fonts $( [ "${FONTS_CATALOG}" = "offline" ] && echo --offline )
 USER root
 
 # Хэш входов базы (docker/base/tag.py): по нему `tag.py --check` видит, что база устарела.

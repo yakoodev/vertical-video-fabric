@@ -186,13 +186,18 @@ export function fontFaces(svg, dirs) {
   const text = svg.toLowerCase();
   const rules = [];
   const seen = new Set();
+  // fonts.json — комплект/свои; catalog-fonts.json — каталог шрифтов, скачанный при сборке (tools/fetch_fonts.py).
+  const lists = [];
   for (const dir of dirs) {
-    let list;
-    try {
-      list = JSON.parse(readFileSync(join(dir, "fonts.json"), "utf8"));
-    } catch {
-      continue;
+    for (const name of ["fonts.json", "catalog-fonts.json"]) {
+      try {
+        lists.push([dir, JSON.parse(readFileSync(join(dir, name), "utf8"))]);
+      } catch {
+        /* нет реестра */
+      }
     }
+  }
+  for (const [dir, list] of lists) {
     for (const f of Array.isArray(list) ? list : []) {
       const family = String(f.family || "").trim();
       const file = String(f.file || "");
