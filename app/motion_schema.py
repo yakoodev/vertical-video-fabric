@@ -24,7 +24,7 @@ from app.motion_limits import (
 from app.logo_vectorize import LogoVectorSpec
 from app.motion_fields import (
     Num, Text, Flag, Choice, Color, Colors, Paint, Obj, ListOf, AssetRef, Opt, StatusBar, OnOff, VoiceTrack,
-    DbOrAuto, FxChain
+    DbOrAuto, FxChain, PluginSpec
 )
 
 # ---------------------------------------------------------------- схема слоёв
@@ -414,6 +414,9 @@ PROPS: dict[str, dict] = {
         "role": Opt(Choice("sfx", AUDIO_ROLES)),
         # Цепочка эффектов звука слоя (app/audio_fx.py): эквалайзер, компрессор, ревёрб, свип фильтра…
         "fx": Opt(FxChain()),
+        # VST-обработка (app/audio_plugins_api.py): исходник, готовый файл, цепочка, обход, рисунок нот. Рендер играет
+        # asset_id (готовый файл или исходник при обходе) — это поле только для повторной правки.
+        "vst": Opt(PluginSpec()),
         # Озвучка add_voiceover (app/voiceover.py): реплика с разметкой (app/voice_markup.py), что движок из неё не
         # понял, дубли с оценками (app/voice_takes.py) и номер выбранного — их меняет voice_takes. Рендер не читает.
         "markup": Opt(Text("", 600)),

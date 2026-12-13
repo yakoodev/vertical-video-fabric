@@ -724,6 +724,8 @@ def registry() -> dict[str, Tool]:
         from app.paper_tools import tools as paper_tools
         # Медиа-инструменты на локальных моделях (плавное слоу RIFE, фон без зелёнки, стереть надпись) — app/media_tools.py.
         from app.media_tools import tools as media_tools
+        # VST3-плагины: эффекты на файл/слой, ноты → звук (app/audio_plugins_api.py).
+        from app.audio_plugins_api import tools as audio_plugin_tools
 
         _REGISTRY = {tool.name: tool for tool in [*_build_registry(), *audio_tools(), *cover_tools(), *lint_tools(),
                                                   *render_tools(), *webpage_tools(), *voice_tools(), *voice_splice_tools(),
@@ -731,7 +733,8 @@ def registry() -> dict[str, Tool]:
                                                   *game_events_tools(), *lyrics_tools(), *world_track_tools(),
                                                   *amv_tools(), *clip_qc_tools(), *reference_compare_tools(),
                                                   *archive_photo_tools(),
-                                                  *style_brief_tools(), *paper_tools(), *media_tools()]}
+                                                  *style_brief_tools(), *paper_tools(), *media_tools(),
+                                                  *audio_plugin_tools()]}
     return _REGISTRY
 
 

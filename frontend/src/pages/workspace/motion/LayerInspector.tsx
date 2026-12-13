@@ -16,6 +16,7 @@ import { CalloutSection, ChartSection, NameplateSection, SocialSection } from ".
 import { FigureSection } from "./inspector/FigureSection";
 import { FxSection, ParticlesSection } from "./inspector/EffectSections";
 import { PhysicsSection } from "./inspector/PhysicsSection";
+import { PluginsSection } from "./inspector/PluginsSection";
 import { Section } from "./inspector/fields";
 import { MediaSection, PageSection, ProgressSection, ShapeSection } from "./inspector/MediaSections";
 import { PositionSection } from "./inspector/PositionSection";
@@ -153,6 +154,7 @@ export function LayerInspector({ layer, words = [], fonts, now, clipDuration, on
       {layer.type === "social" ? <SocialSection layer={layer} refWidth={refWidth} patchProps={patchProps} /> : null}
 
       {layer.type === "audio" ? <AudioSection layer={layer} patchProps={patchProps} /> : null}
+      {layer.type === "audio" ? <PluginsSection key={`vst-${layer.id}`} layer={layer} onChange={onChange} planId={planId} clipDuration={clipDuration} /> : null}
 
       {layer.type === "audio" && isVoiceLayer(layer) ? <VoiceSpliceSection key={layer.id} layer={layer} onChange={onChange} /> : null}
 

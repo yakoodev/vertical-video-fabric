@@ -651,6 +651,26 @@ export type AudioProps = {
   /** Дубли голоса (add_voiceover takes, склейка голоса) и номер выбранного с 1 — рендер их не читает. */
   takes?: { asset_id?: string | number; splice?: boolean; wpm?: number; wer?: number }[];
   take?: number;
+  /**
+   * VST-обработка (app/audio_plugins_api.py): исходник, готовый файл, цепочка, обход, рисунок нот. Рендер её не
+   * читает — играет asset_id (готовый файл или исходник при обходе); поле нужно редактору для повторной правки.
+   */
+  vst?: AudioVstSpec | null;
+};
+
+export type AudioVstStep = {
+  plugin?: string;
+  preset?: string;
+  params?: Record<string, number | string | boolean>;
+  bypass?: boolean;
+  mix?: number;
+};
+export type AudioVstSpec = {
+  source?: string;
+  rendered?: string;
+  chain?: AudioVstStep[];
+  bypass?: boolean;
+  pattern?: { preset?: string; tempo?: number; bars?: number; root?: number; grid?: { pitch: number; steps: number[] }[] };
 };
 
 export type AudioRole = "voice" | "music" | "sfx" | "ambience";

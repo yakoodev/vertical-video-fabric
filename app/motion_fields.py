@@ -432,6 +432,28 @@ class FxChain:
                 "description": "цепочка звуковых эффектов [{fx, …}] или имя пресета — audio_fx_reference"}
 
 
+@dataclass(frozen=True)
+class PluginSpec:
+    """VST-обработка слоя-звука (app/audio_plugins.py): ``{source, rendered, chain, bypass, pattern}``."""
+
+    def norm(self, value: Any, rep: _Report, where: str) -> dict | None:
+        from app.audio_plugins import normalize_layer_spec
+
+        problems: list[str] = []
+        spec = normalize_layer_spec(value, problems)
+        for problem in problems:
+            rep(where, problem)
+        return spec
+
+    def fill(self) -> None:
+        return None
+
+    def describe(self) -> dict:
+        return {"type": "vst_spec", "default": None,
+                "description": "VST-обработка: source — исходный файл, rendered — готовый, chain — цепочка, "
+                               "bypass — играть исходник, pattern — ноты; меняет apply_audio_plugins / render_notes"}
+
+
 def _norm_fields(src: dict, fields: dict, rep: _Report, where: str) -> dict:
     """Нормализовать известные поля; отсутствующие — умолчанием, лишние — выбросить."""
     out: dict = {}
