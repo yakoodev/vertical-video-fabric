@@ -64,6 +64,38 @@ def test_parse_id_and_text_numbers():
     assert P._text_number("5 voices") == 5 and P._text_number("LP 24 dB") is None
 
 
+def test_false_true_choice_is_a_switch():
+    """Dexed отдаёт выключатели (op1_switch, mono_mode) не bool-ом, а значениями False/True; ставить требует bool."""
+
+    class Prm:
+        valid_values = ["False", "True"]
+        range = (None, None, None)
+        units = ""
+
+    class Wrapped:  # как обёртка pedalboard: не bool, str() — «True»
+        def __init__(self, on):
+            self.on = on
+
+        def __str__(self):
+            return str(self.on)
+
+    class Plugin:
+        parameters = {"op1_switch": Prm()}
+
+        def __init__(self):
+            self.__dict__["op1_switch"] = Wrapped(True)
+
+        def __setattr__(self, name, value):
+            assert isinstance(value, bool), value
+            self.__dict__[name] = Wrapped(value)
+
+    plugin, warnings = Plugin(), []
+    for value, want in (("False", False), (True, True), ("off", False), (1, True)):
+        P._set_param(plugin, "op1_switch", value, warnings, "t")
+        assert plugin.op1_switch.on is want and not warnings
+    assert P._describe_loaded(plugin) == [{"name": "op1_switch", "unit": "", "kind": "bool", "value": True}]
+
+
 def test_layer_spec_survives_motion_normalize():
     from app import motion
 

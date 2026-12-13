@@ -1,8 +1,15 @@
 """VST3-плагины и встроенные обработки звука: список, ручки, цепочка эффектов, ноты → звук (docs/audio-plugins.md).
 
-Хост — ``pedalboard`` (Spotify, pip): грузит Linux VST3 без окна. Плагины образа лежат в ``/opt/vst3`` (Dockerfile,
-стадия vst-plugins: Surge XT, LSP, Dragonfly Reverb, Dexed), свои — в ``<DATA_DIR>/plugins/vst3``; ``VST3_PATH``
-(через ``os.pathsep``) заменяет оба каталога.
+Хост — ``pedalboard`` (Spotify, pip): грузит Linux VST3 без окна. Он и плагины живут в отдельном контейнере —
+**модуле VST** (docker/vst: Surge XT, LSP, Dragonfly Reverb, Dexed в ``/opt/vst3``); основной образ сервиса их не
+содержит. Этот файл — один источник правды для обоих: модуль копирует его к себе и считает им, а сервис при
+``VST_URL`` (``http://vst:8000``) отдаёт список, ручки и обработку модулю по HTTP (app/vst_client.py). Модуль не
+отвечает — понятная ошибка «модуль VST недоступен»; если pedalboard стоит и здесь (локальный запуск), считается
+локально (VST3 нет — шаги пресетов берут встроенные замены ``alt``). Файлы по сети не ходят: у сервиса и модуля
+общий том данных ``/data``, в запросе — пути.
+
+Плагины модуля — ``/opt/vst3``, свои — в ``<DATA_DIR>/plugins/vst3``; ``VST3_PATH`` (через ``os.pathsep``)
+заменяет оба каталога.
 
 Плагин по id:
 
@@ -30,7 +37,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from app.audio_plugin_presets import (
     BUILTINS, BUNDLE_LICENSE, FEATURED_LSP, HIDDEN_PARAM_WORDS, INSTRUMENT_PRESETS, KNOWN, VOICE_PRESETS,
@@ -38,7 +45,7 @@ from app.audio_plugin_presets import (
 )
 
 SAMPLE_RATE = 48000
-ENGINE_VERSION = 1  # меняется — кэш готовых обработок не подходит
+ENGINE_VERSION = 2  # меняется — кэш готовых обработок и описаний ручек не подходит (2: выключатели False/True — bool)
 MAX_CHAIN = 12
 MAX_PARAMS = 96
 MAX_INPUT_SEC = 20 * 60
@@ -58,6 +65,7 @@ class PluginError(ValueError):
 
 
 def available() -> bool:
+    """Есть ли pedalboard в ЭТОМ процессе (в модуле VST — да, в образе сервиса — нет)."""
     try:
         import pedalboard  # noqa: F401
     except Exception:  # noqa: BLE001 - нет пакета или его библиотек (libatomic)
@@ -65,19 +73,41 @@ def available() -> bool:
     return True
 
 
+def remote_url() -> str:
+    """Адрес модуля VST (``VST_URL``); пусто — считать в этом процессе."""
+    return os.getenv("VST_URL", "").strip().rstrip("/")
+
+
+def _via_module(remote: Callable[[], Any], local: Callable[[], Any]) -> Any:
+    """Через модуль VST; модуль не отвечает — локально, если здесь есть pedalboard, иначе его ошибка."""
+    from app import vst_client
+
+    try:
+        return remote()
+    except vst_client.ModuleDown:
+        if available():
+            return local()
+        raise
+
+
 # --------------------------------------------------------------------------- где лежат плагины
 
 
-def user_dir() -> Path:
-    from app.settings import settings
+def _data_dir() -> Path:
+    """Каталог данных: настройки сервиса, а в модуле VST (там нет app.settings) — ``DATA_DIR``."""
+    try:
+        from app.settings import settings
+    except ImportError:
+        return Path(os.getenv("DATA_DIR", "/data"))
+    return settings.data_dir
 
-    return settings.data_dir / "plugins" / "vst3"
+
+def user_dir() -> Path:
+    return _data_dir() / "plugins" / "vst3"
 
 
 def cache_dir() -> Path:
-    from app.settings import settings
-
-    path = settings.data_dir / "plugins" / "cache"
+    path = _data_dir() / "plugins" / "cache"
     path.mkdir(parents=True, exist_ok=True)
     return path
 
@@ -152,7 +182,23 @@ def _decorate(entry: dict) -> dict:
 
 
 def list_plugins(*, include_all: bool = False, refresh: bool = False) -> dict:
-    """Встроенные обработки + VST3 из каталогов (скан в отдельном процессе, кэш по времени файлов)."""
+    """Встроенные обработки + VST3 из каталогов (скан в отдельном процессе, кэш по времени файлов).
+    При ``VST_URL`` — список модуля; модуль не отвечает — встроенные + причина в ``problems``."""
+    if remote_url():
+        from app import vst_client
+
+        try:
+            return vst_client.list_plugins(include_all=include_all, refresh=refresh)
+        except vst_client.ModuleDown as exc:
+            if not available():
+                return {"available": False, "dirs": [], "user_dir": str(user_dir()), "plugins": _builtin_entries(),
+                        "problems": [str(exc)]}
+            local = list_plugins_local(include_all=include_all, refresh=refresh)
+            return {**local, "problems": [str(exc), *local["problems"]]}
+    return list_plugins_local(include_all=include_all, refresh=refresh)
+
+
+def list_plugins_local(*, include_all: bool, refresh: bool) -> dict:
     vst: list[dict] = []
     problems: list[str] = []
     if available() and bundles():
@@ -232,6 +278,16 @@ def hidden_param(name: str) -> bool:
     return any(word in name for word in HIDDEN_PARAM_WORDS)
 
 
+def _is_switch(current: Any, options: list[str]) -> bool:
+    """Выключатель: настоящий bool или ручка со значениями ровно False/True (pedalboard отдаёт её не bool-ом,
+    а ставить требует bool — так у Dexed: op1_switch, mono_mode…)."""
+    return isinstance(current, bool) or (len(options) == 2 and {o.casefold() for o in options} == {"false", "true"})
+
+
+def _as_bool(value: Any) -> bool:
+    return value.strip().lower() in ("1", "true", "on", "yes") if isinstance(value, str) else bool(value)
+
+
 def _describe_loaded(plugin: Any) -> list[dict]:
     out = []
     for name, prm in plugin.parameters.items():
@@ -243,8 +299,8 @@ def _describe_loaded(plugin: Any) -> list[dict]:
         except Exception:  # noqa: BLE001
             continue
         row: dict = {"name": name, "unit": str(getattr(prm, "units", "") or "")}
-        if isinstance(value, bool):
-            row.update(kind="bool", value=value)
+        if _is_switch(value, options):
+            row.update(kind="bool", value=_as_bool(str(value)) if not isinstance(value, bool) else value)
         elif isinstance(value, (int, float)):
             lo, hi, step = (list(prm.range) + [None, None, None])[:3]
             row.update(kind="number", value=_finite(value), min=_finite(lo), max=_finite(hi), step=_finite(step))
@@ -261,13 +317,22 @@ def _describe_loaded(plugin: Any) -> list[dict]:
 
 
 def describe(plugin_id: str) -> dict:
-    """Ручки плагина: имя, вид (number/bool/choice/text), значение, пределы. VST3 — в процессе-работнике, с кэшем."""
-    kind, name, inner = parse_id(plugin_id)
+    """Ручки плагина: имя, вид (number/bool/choice/text), значение, пределы. VST3 — в модуле VST или в процессе-работнике, с кэшем."""
+    kind, name, _ = parse_id(plugin_id)
     if kind == "builtin":
         meta = BUILTINS.get(name, {"label": "Барабаны (синтез)", "params": {}})
         return {"id": plugin_id, "label": meta["label"], "key": list(meta["params"]),
                 "params": [{"name": k, "kind": "number", "min": v[0], "max": v[1], "value": v[2]}
                            for k, v in meta["params"].items()]}
+    if remote_url():
+        from app import vst_client
+
+        return _via_module(lambda: vst_client.describe(plugin_id), lambda: describe_local(plugin_id))
+    return describe_local(plugin_id)
+
+
+def describe_local(plugin_id: str) -> dict:
+    _, name, inner = parse_id(plugin_id)
     path = _bundle_path(name)
     if path is None:
         raise PluginError(f"VST3 «{name}» не найден в {', '.join(map(str, plugin_dirs())) or 'каталогах плагинов'}")
@@ -294,8 +359,8 @@ def _set_param(plugin: Any, name: str, value: Any, warnings: list[str], where: s
     try:
         current = getattr(plugin, name)
         options = [str(v) for v in (prm.valid_values or [])]
-        if isinstance(current, bool) or isinstance(value, bool):
-            setattr(plugin, name, bool(value) if not isinstance(value, str) else value.lower() in ("1", "true", "on"))
+        if _is_switch(current, options) or isinstance(value, bool):
+            setattr(plugin, name, _as_bool(value))
             return
         if isinstance(value, str):
             exact = next((o for o in options if o == value), None) or \
@@ -769,12 +834,21 @@ def _dispatch(job: dict) -> dict:
 
 
 def run_job(job: dict, *, timeout: int = JOB_TIMEOUT_SEC) -> dict:
-    """Задание в отдельном процессе (плагин упадёт — упадёт он, а не сервис). Ошибка → PluginError."""
-    from app.settings import settings
+    """Обработка (``op`` effect/notes): при ``VST_URL`` — в модуле VST, иначе в отдельном процессе здесь.
+    Пути ``in``/``out`` — в общем томе данных. Ошибка → PluginError (модуль не отвечает — ModuleDown)."""
+    if remote_url() and job.get("op") in ("effect", "notes"):
+        from app import vst_client
 
+        return _via_module(lambda: vst_client.run_job(job, timeout=timeout), lambda: run_job_local(job, timeout=timeout))
+    return run_job_local(job, timeout=timeout)
+
+
+def run_job_local(job: dict, *, timeout: int) -> dict:
+    """Задание в отдельном процессе (плагин упадёт — упадёт он, а не сервис)."""
     if not available():
-        raise PluginError("pedalboard не установлен — VST-обработка доступна в Docker-образе сервиса")
-    work = settings.tmp_dir / "plugin-jobs"
+        raise PluginError("модуль VST недоступен: VST_URL не задан, а pedalboard здесь не установлен "
+                          "(эффекты и ноты считает контейнер vst — docs/audio-plugins.md)")
+    work = _data_dir() / "tmp" / "plugin-jobs"
     work.mkdir(parents=True, exist_ok=True)
     stamp = hashlib.sha1(f"{time.time_ns()}{os.getpid()}{threading.get_ident()}".encode()).hexdigest()[:12]
     job_path, result_path = work / f"job-{stamp}.json", work / f"result-{stamp}.json"

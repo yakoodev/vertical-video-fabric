@@ -1,6 +1,6 @@
 # Авторство: VST-плагины и аудиохост
 
-Что лежит в Docker-образе для «Эффектов VST» и «Нот» (docs/audio-plugins.md), откуда взято и на какой лицензии.
+Что лежит в Docker-образе модуля VST (docker/vst/Dockerfile, сервис `vst`) для «Эффектов VST» и «Нот» (docs/audio-plugins.md), откуда взято и на какой лицензии.
 Плагины используются внутри сервиса (обработка на сервере), образ наружу не раздаётся. Тексты лицензий лежат в
 образе в `/opt/vst3/LICENSES/`. AGPL и закрытых плагинов в образе нет — это правило, не нарушать при добавлении.
 
@@ -12,7 +12,7 @@
 | Dragonfly Reverb (Hall, Room, Plate, Early Reflections) | 3.2.10 | GPL-3.0 | https://github.com/michaelwillis/dragonfly-reverb/releases/tag/3.2.10 |
 | Dexed (FM-синт) | 1.1.1 | GPL-3.0 | https://github.com/asb2m10/dexed/releases/tag/v1.1.1 |
 
-Контрольные суммы архивов (sha256) записаны в Dockerfile (`ADD --checksum`, стадия `vst-plugins`).
+Контрольные суммы архивов (sha256) записаны в docker/vst/Dockerfile (`ADD --checksum`, стадия `vst-plugins`).
 
 Изменений в плагинах нет: бандлы `.vst3` распакованы как есть, лишнее (LV2, CLAP, LADSPA, standalone) не копируется.
 Встроенные эффекты (`builtin:*`) — классы pedalboard (на основе JUCE, GPL-3.0); `builtin:RingMod` и

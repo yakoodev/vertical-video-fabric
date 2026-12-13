@@ -100,7 +100,7 @@ export function NotesDialog({ initial, clipId, onDone, onClose, doneLabel = "В�
           </button>
         </div>
         {catalog.data && !catalog.data.available ? (
-          <div className="lay-note warn">На этом сервере нет VST-хоста (pedalboard) — ноты собираются в Docker-образе сервиса.</div>
+          <div className="lay-note warn">Модуль VST недоступен (контейнер vst не отвечает) — ноты сейчас не собираются.</div>
         ) : null}
         <div className="li-row">
           <label className="li-num li-grow">

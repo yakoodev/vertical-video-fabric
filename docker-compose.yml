@@ -14,6 +14,8 @@ services:
       POSTING_API_TOKEN: ${POSTING_API_TOKEN:-}
       WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-2}
       TORRENT_LISTEN_PORT: ${TORRENT_LISTEN_PORT:-6881}
+      # Модуль VST (сервис vst ниже): эффекты и ноты на VST3. Пусто — без модуля (только с локальным pedalboard).
+      VST_URL: ${VST_URL:-http://vst:8000}
     ports:
       - "8088:8088"
       # Торренты (aria2): входящие пиры и DHT, по порту на одновременный торрент.
@@ -28,6 +30,24 @@ services:
     # при перерасходе падает только наш процесс.
     mem_limit: ${APP_MEM_LIMIT:-6g}
     memswap_limit: ${APP_MEM_LIMIT:-6g}
+
+  # Модуль VST: pedalboard + Linux VST3 (Surge XT, LSP, Dragonfly, Dexed) — отдельный образ (docker/vst/Dockerfile),
+  # чтобы плагины не пересобирали основной. Порт наружу не открыт: к нему ходит только app по внутренней сети.
+  # Том данных тот же и по тому же пути (/data): в запросах — пути к файлам, не сами файлы.
+  vst:
+    build:
+      context: .
+      dockerfile: docker/vst/Dockerfile
+    environment:
+      DATA_DIR: /data
+      VST3_PATH: /opt/vst3:/data/plugins/vst3
+    volumes:
+      - vv-fabric-data:/data
+    restart: unless-stopped
+    # Surge XT ~200 МБ на задачу, задачи по одной; потолок, чтобы чужой плагин не съел память машины.
+    mem_limit: ${VST_MEM_LIMIT:-2g}
+    memswap_limit: ${VST_MEM_LIMIT:-2g}
+    cpus: ${VST_CPUS:-2}
 
 volumes:
   vv-fabric-data:

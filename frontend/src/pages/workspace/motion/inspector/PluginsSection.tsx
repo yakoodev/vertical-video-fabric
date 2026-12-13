@@ -80,7 +80,7 @@ export function PluginsSection({
         Голос и звук через плагины: пресет или свой набор. Считается новый файл, исходник не меняется — «Обход» вернёт его.
       </div>
       {catalog.data && !catalog.data.available ? (
-        <div className="lay-note warn">На этом сервере нет VST-хоста — обработка работает в Docker-образе сервиса.</div>
+        <div className="lay-note warn">Модуль VST недоступен (контейнер vst не отвечает) — эффекты VST сейчас не считаются.</div>
       ) : null}
       {chain.map((step, i) => (
         <div key={i} className="vst-step">
