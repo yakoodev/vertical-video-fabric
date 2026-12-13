@@ -20,6 +20,7 @@ import { PluginsSection } from "./inspector/PluginsSection";
 import { Section } from "./inspector/fields";
 import { MediaSection, PageSection, ProgressSection, ShapeSection } from "./inspector/MediaSections";
 import { PositionSection } from "./inspector/PositionSection";
+import { PinSection, TemplateControlsSection } from "./inspector/TemplateSections";
 import { CounterSection, EmojiSection, TextSection } from "./inspector/TextSections";
 import { AnimationSection, ShadowSection, TimeSection } from "./inspector/TimingSections";
 import { VoiceSpliceSection, isVoiceLayer } from "./inspector/VoiceSpliceSection";
@@ -53,9 +54,12 @@ type Props = {
   group?: { size: number; parent: { id: string; title: string } | null };
   onUngroup?: () => void;
   onSelectLayer?: (id: string) => void;
+  /** Все слои клипа и правка нескольких сразу: ручки шаблона (весь экземпляр) и выбор цели пина. */
+  layers?: Layer[];
+  onChangeLayers?: (fn: (prev: Layer[]) => Layer[]) => void;
 };
 
-export function LayerInspector({ layer, words = [], fonts, now, clipDuration, onChange, onDelete, onDuplicate, onSeek, keyed = false, hasCamera = false, refWidth = 1080, planId, onPickPoint, transcript = [], group, onUngroup, onSelectLayer }: Props) {
+export function LayerInspector({ layer, words = [], fonts, now, clipDuration, onChange, onDelete, onDuplicate, onSeek, keyed = false, hasCamera = false, refWidth = 1080, planId, onPickPoint, transcript = [], group, onUngroup, onSelectLayer, layers, onChangeLayers }: Props) {
   // Время перечитываем несколько раз в секунду: от него зависят ◆ и значения
   // анимированных свойств, а весь редактор ради этого перерисовывать не нужно.
   const [t, setT] = useState(now());
@@ -115,6 +119,8 @@ export function LayerInspector({ layer, words = [], fonts, now, clipDuration, on
         </p>
       ) : null}
 
+      {layers && onChangeLayers && layer.template?.inst ? <TemplateControlsSection layer={layer} layers={layers} onChangeLayers={onChangeLayers} /> : null}
+
       {layer.type === "text" ? <TextSection layer={layer} fonts={fonts} refWidth={refWidth} patchProps={patchProps} /> : null}
 
       {layer.type === "fx" ? <FxSection layer={layer} patchProps={patchProps} /> : null}
@@ -161,6 +167,8 @@ export function LayerInspector({ layer, words = [], fonts, now, clipDuration, on
       {layer.type !== "audio" ? (
         <PositionSection layer={layer} t={t} now={now} keyed={keyed} hasCamera={hasCamera} planId={planId} onChange={onChange} onPickPoint={onPickPoint} />
       ) : null}
+
+      {layers && layer.type !== "audio" && layer.type !== "fx" && layer.type !== "group" ? <PinSection layer={layer} layers={layers} onChange={onChange} /> : null}
 
       <TimeSection layer={layer} t={t} clipDuration={clipDuration} onChange={onChange} onSeek={onSeek} />
 

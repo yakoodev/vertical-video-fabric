@@ -9,9 +9,12 @@ export * from "./masks";
 export { DEFAULT_FORMAT, FORMATS, FORMAT_IDS, normalizeFormat, clipFormat, layersFormat, frameSize, formatRefSize, formatEnv, isLandscape, sourceStrategy, type FormatId, type FormatInfo } from "./formats";
 export { reframeBetween, reframeMotion, reframePlan, layerSize, assetKey, pyRound, type AssetSizes, type ReframePlan } from "./reframe";
 export { EASINGS, EASING_NAMES, EASING_LABELS, DEFAULT_EASE, GSAP_EASE_ALIASES, ease, easingFn, cubicBezier, clamp, clamp01, lerp, springCurve, springBounceOf, SPRING_DEFAULT_BOUNCE } from "./easing";
-export { arcPoint, bezierPoint, hasPath, keysHavePath, pathBendOf, pathPosition, withPathBend, BEND_LIMIT, HANDLE_LIMIT } from "./motionpath";
+export { arcPoint, bezierPoint, hasPath, keysHavePath, pathBendOf, pathPosition, withPathBend, constantPathPosition, pathTable, smoothPathThrough, BEND_LIMIT, HANDLE_LIMIT } from "./motionpath";
+export { MIN_INFLUENCE, MAX_EASE_Y, EASY_SIDE, LINEAR_SIDE, cleanSide, temporalBezier, bezierSides, sidesOfEase, hasTemporal, segmentSides, segmentEasing, segmentEase } from "./temporal";
+export { keyTime, layerTimeOfKey, withResponsive } from "./responsive";
+export { applyPin, hasPins, layoutBox, pinTarget, resolvePins, type PinBox, type PinMeasure } from "./pins";
 export { MEASURED_EASING_NAMES, MEASURED_FRAMES_AT_30, MEASURED_LABELS, MEDIAN_MOVE_FRAMES, type MeasuredEasing } from "./measuredEasings";
-export { interpolateKeys, noise1, hashString, rand01 } from "./keys";
+export { interpolateKeys, keysSpeed, noise1, hashString, rand01 } from "./keys";
 export {
   GROUP_MAX_DEPTH,
   IDENTITY,
@@ -108,7 +111,7 @@ export {
   type Plane,
   type Projector,
 } from "./space3d";
-export { drawFrame, drawLayer, inScene, has3dFields, layerPlane, visibleLayers, holdFinalLayers, liftOverGrayscale, FINAL_HOLD_EPS, layerBox, hitLayer, layerShutter, layerBlurPlan, type LayerBox } from "./render";
+export { drawFrame, drawLayer, inScene, has3dFields, layerPlane, visibleLayers, holdFinalLayers, liftOverGrayscale, FINAL_HOLD_EPS, layerBox, hitLayer, layerShutter, layerBlurPlan, pinMeasure, pinnedLayers, type LayerBox } from "./render";
 export {
   MOTION_BLUR_MIN_SAMPLES,
   MOTION_BLUR_MAX_SAMPLES,
@@ -259,7 +262,20 @@ export {
   buildTemplate,
   fitTemplate,
   newLayerId,
+  coerceControl,
+  controlValue,
+  instanceLayers,
+  layerControls,
+  newTemplateInst,
+  readParam,
+  roleMatches,
+  setControl,
+  stampTemplate,
+  writeParam,
+  type ControlValue,
   type MotionTemplate,
+  type TemplateControl,
+  type TemplateControlKind,
   type TemplateParam,
   type TemplateResult,
 } from "./templates";

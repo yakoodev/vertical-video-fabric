@@ -49,6 +49,7 @@ NOT_CHECKED: dict[str, tuple[str, ...] | Callable[[dict, dict], list[str]]] = {
     "remove_layers": ("что кадр без слоя не опустел — view_frame",),
     "clear_layers": ("что кадр без слоёв не опустел — view_frame",),
     "add_motion_template": (_LOOK, _ZONES, _NO_FILE),
+    "set_template_controls": (_LOOK, _NO_FILE),
     "set_camera": (_MOTION, "главный объект в кадре на всём наезде — contact_sheet по отрезку"),
     "camera_preset": (_MOTION, "главный объект в кадре на всём наезде — contact_sheet по отрезку"),
     "add_insert": (_LOOK, "звук вставки к голосу — listen"),

@@ -145,3 +145,31 @@ ideas: bang-motion (MIT) — объяснялки на GSAP/Three.js. Взяты
 - Где лежит: `frontend/src/motion/textanim.ts`, `frontend/src/motion/textAnimators.json`,
   `frontend/src/motion/behaviors.ts`, `frontend/src/motion/masks.ts`, `frontend/src/motion/layers/text.ts`
   (`makeAnimatorFx`), `app/motion_limits.py`, `app/motion_schema.py` (`TEXT_ANIMATOR`).
+
+## storytold/craft-libs (crates/ease) — MIT License (из двойной MIT OR Apache-2.0 берём MIT)
+
+- Проект: craft-libs, крейт `craft-ease`, https://github.com/storytold/craft-libs/tree/main/crates/ease (разбор —
+  `docs/research/artcraft-2026-12-13.md`, пункт 4 «Что берём»). Copyright (c) 2026 ArtCraft Team and contributors.
+  MIT License.
+- Что взято (семантика, код свой):
+  - изинг «скорость + влияние» стороны отрезка и перевод в cubic-bezier: `Easing::from_temporal` —
+    (i0, s0·i0, 1 − i1, 1 − s1·i1), обратный `Easing::temporal`, пределы MIN_INFLUENCE 0.001 и MAX_EASE_Y 10,
+    стороны EASY (0, 1/3) и LINEAR (1, 1/6);
+  - путь с постоянной скоростью по таблице длин и продолжение по прямой за концами (`MotionPath::point_at_length`);
+  - сглаживание пути через точки: касательная = 1/6 линии между соседями (`MotionPath::through`).
+- Изменения: переписано на TypeScript под наш формат ключей (`easeIn`/`easeOut` у точки, недостающая сторона — из
+  пресета `ease`); таблица длин — ломаная по 48 точкам на отрезок (у них — квадратура Гаусса–Лежандра); путь строится
+  из наших отрезков (прямая, дуга `bend`, Безье `handles`).
+- Где лежит: `frontend/src/motion/temporal.ts`, `frontend/src/motion/keys.ts`, `frontend/src/motion/motionpath.ts`
+  (`constantPathPosition`, `smoothPathThrough`), `frontend/src/pages/workspace/motion/KeyGraph.tsx`,
+  `app/motion_normalize.py` (`_norm_temporal`).
+
+## storytold/filmcraft (docs/graphics.md) — только идеи (MIT OR Apache-2.0)
+
+- Проект: FilmCraft, https://github.com/storytold/filmcraft, разделы «Responsive design» и «Graphics templates
+  (.fcgt)» (разбор — пункт 5 «Что берём»). Copyright (c) 2026 ArtCraft Team and contributors.
+- Что взято как идея, своими словами и своим кодом: ручки шаблона `controls` ({id, name, kind, layer: роль, param,
+  min, max}, `param: "enabled"` — видимость), стабильная роль слоя `uid`, пины краёв к той же стороне цели с отступом,
+  разрешение по зависимостям; умное растяжение intro/outro (вход и уход держат время, середина тянется).
+- Где лежит: `frontend/src/motion/templates/controls.ts`, `frontend/src/motion/pins.ts`,
+  `frontend/src/motion/responsive.ts`, `app/motion_template_tools.py` (`set_template_controls`).

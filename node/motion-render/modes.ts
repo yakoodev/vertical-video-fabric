@@ -77,14 +77,17 @@ export async function coverDocMode(argv: string[]): Promise<void> {
 
 /**
  * Галерея шаблонов для агента и MCP (app/motion_template_tools.py): `--list-templates` печатает в stdout
- * JSON [{id, name, category, description, duration, params, place?, pitfalls?}] — тот же список, что в редакторе;
- * pitfalls — «известные грабли» шаблона (frontend/src/motion/templates/pitfalls.ts).
+ * JSON [{id, name, category, description, duration, params, place?, pitfalls?, controls?, responsive?}] — тот же
+ * список, что в редакторе; pitfalls — «известные грабли» шаблона (frontend/src/motion/templates/pitfalls.ts),
+ * controls — ручки вставленного шаблона (templates/controls.ts), responsive — умное растяжение его слоёв.
  */
 export function listTemplatesMode(): void {
   const out = TEMPLATES.map((t) => ({
     id: t.id, name: t.name, category: t.category, description: t.description, duration: t.duration, params: t.params,
     ...(t.place ? { place: t.place } : {}),
     ...(t.pitfalls?.length ? { pitfalls: t.pitfalls } : {}),
+    ...(t.controls?.length ? { controls: t.controls } : {}),
+    ...(t.responsive ? { responsive: t.responsive } : {}),
   }));
   process.stdout.write(JSON.stringify(out));
 }

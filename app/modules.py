@@ -557,7 +557,7 @@ CORE_TOOLS: frozenset[str] = frozenset({
     "voice_splice", "voice_words",
     # слои, камера, библиотека
     "get_motion_reference", "get_motion_rules", "get_scene_reference", "preview_scene_frame", "add_layers", "update_layer", "remove_layers", "clear_layers", "group_layers", "ungroup_layers", "set_camera",
-    "camera_preset", "flow_transition", "frame_shots", "idle_drift", "add_annotation", "add_physics", "add_glitch", "list_motion_templates", "add_motion_template", "list_3d_presets",
+    "camera_preset", "flow_transition", "frame_shots", "idle_drift", "add_annotation", "add_physics", "add_glitch", "list_motion_templates", "add_motion_template", "set_template_controls", "list_3d_presets",
     # графика по типу фразы и карточки стилей ролика (app/phrase_graphics.py, app/style_cards.py)
     "suggest_graphics", "list_styles", "get_style", "apply_style", "style_brief",
     "check_3d_plan", "list_animations",

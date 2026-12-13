@@ -1,4 +1,4 @@
-import { frameCameraMatrix, groupWorldAffine, groupedLayerBox, interpolateKeys, invertAffine, isGroup, resolveShots, shiftGroup, type Layer } from "@/motion";
+import { frameCameraMatrix, groupWorldAffine, groupedLayerBox, interpolateKeys, invertAffine, isGroup, keyTime, resolveShots, shiftGroup, type Layer } from "@/motion";
 import { browserEnv } from "@/pages/workspace/motion/runtime";
 import { handleAt, layerAt, setAnimated, type TransformHandle } from "@/pages/workspace/motion/edit";
 import { INSERT_GEOM, LEGACY_W, legacyCv } from "@/pages/workspace/preview/frame";
@@ -109,7 +109,7 @@ export function layerCanvasHandlers({
         }
         return;
       }
-      const localT = t - layer.start;
+      const localT = keyTime(layer, t - layer.start);
       layerDragRef.current = {
         id: layer.id,
         handle,

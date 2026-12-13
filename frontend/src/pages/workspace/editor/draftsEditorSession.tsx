@@ -2,7 +2,7 @@ import { clipPlansApi } from "@/api/clipPlans";
 import { type Clip, type SourceDetail, segLen, segSpeed } from "@/api/types";
 import { writePref, type InspTabDef } from "@/pages/workspace/InspectorParts";
 import { type SubtitleStyle, type SubtitleWord } from "@/pages/workspace/subtitlePreview";
-import { endScreenFor, interpolateKeys, type CameraKey, type Layer } from "@/motion";
+import { endScreenFor, interpolateKeys, keyTime, type CameraKey, type Layer } from "@/motion";
 import { duplicateLayer, layerTitle, placeLayers, setAnimated } from "@/pages/workspace/motion/edit";
 import { normalizeBackdrop } from "@/pages/workspace/chromaKey";
 import { BackdropStrip, isCanvasSource } from "@/pages/workspace/canvasClip";
@@ -220,7 +220,7 @@ export function buildDraftsEditorSession(state: DraftsEditorState, source: Sourc
     const step = big ? 0.02 : 0.004;
     const dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
     const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
-    const localT = Math.max(0, clipTimeExact() - layer.start);
+    const localT = keyTime(layer, Math.max(0, clipTimeExact() - layer.start));
     const x = interpolateKeys(layer.keys?.x, localT, layer.x ?? 0.5) + dx;
     const y = interpolateKeys(layer.keys?.y, localT, layer.y ?? 0.5) + dy;
     const next = setAnimated(setAnimated(layer, "x", x, localT), "y", y, localT);

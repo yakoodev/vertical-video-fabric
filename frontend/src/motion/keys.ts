@@ -3,13 +3,15 @@
  *
  * До первой точки держится значение первой, после последней — последней.
  * Ease точки действует на отрезке от неё до следующей (как в After Effects:
- * «выход из ключа»), по умолчанию inOutCubic.
+ * «выход из ключа»), по умолчанию inOutCubic. Скорость и влияние сторон (`easeOut` точки, `easeIn` следующей)
+ * заменяют ease отрезка кривой cubic-bezier — temporal.ts.
  */
-import { DEFAULT_EASE, ease, lerp } from "./easing";
+import { lerp } from "./easing";
+import { segmentEase } from "./temporal";
 import type { KeyPoint } from "./types";
 
 /** Точки по возрастанию времени. Обычно уже отсортированы — тогда без копии. */
-function sorted(points: KeyPoint[]): KeyPoint[] {
+export function sorted(points: KeyPoint[]): KeyPoint[] {
   for (let i = 1; i < points.length; i++) {
     if (points[i].t < points[i - 1].t) return [...points].sort((a, b) => a.t - b.t);
   }
@@ -29,10 +31,22 @@ export function interpolateKeys(points: KeyPoint[] | undefined, t: number, fallb
     if (t >= a.t && t < b.t) {
       const span = b.t - a.t;
       const p = span > 0 ? (t - a.t) / span : 1;
-      return lerp(num(a.v, fallback), num(b.v, fallback), ease(a.ease ?? DEFAULT_EASE, p));
+      return lerp(num(a.v, fallback), num(b.v, fallback), segmentEase(a, b, p));
     }
   }
   return num(last.v, fallback);
+}
+
+/**
+ * Скорость ключей в момент `t`, единиц значения в секунду (график скорости редактора): разность значений на ±1 мс.
+ * На ключе — скорость входа слева и выхода справа могут различаться; `side` выбирает, какую брать.
+ */
+export function keysSpeed(points: KeyPoint[] | undefined, t: number, side: "left" | "right" | "mid" = "mid"): number {
+  if (!points || points.length < 2) return 0;
+  const h = 1e-3;
+  const a = side === "right" ? t : t - h;
+  const b = side === "left" ? t : t + h;
+  return (interpolateKeys(points, b, 0) - interpolateKeys(points, a, 0)) / (b - a);
 }
 
 const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);

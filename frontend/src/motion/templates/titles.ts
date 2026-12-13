@@ -2,7 +2,7 @@
 import { CAPTION_STYLES, DEFAULT_CAPTION_STYLE } from "../layers/captions";
 import { CHAT_STYLES } from "../layers/chat";
 import type { CameraKey, ChatStyle, Layer } from "../types";
-import { bool, dur, durationParam, FONT, glow, layer, type MotionTemplate, num, shadeHex, SOFT, sparkles, str, VIOLET, YELLOW } from "./kit";
+import { bool, dur, durationParam, FONT, glow, layer, type MotionTemplate, num, role, shadeHex, SOFT, sparkles, str, VIOLET, YELLOW } from "./kit";
 
 /* ---------- шаблоны ---------- */
 
@@ -19,11 +19,18 @@ export const titlePop: MotionTemplate = {
     { name: "sparkles", label: "Искры", type: "bool", default: true },
     durationParam(3),
   ],
+  // Ручки после вставки: текст, цвет и кегль заголовка, искры — без пересборки шаблона.
+  controls: [
+    { id: "text", name: "Текст", kind: "text", layer: "title", param: "props.text" },
+    { id: "color", name: "Цвет", kind: "color", layer: "title", param: "props.color" },
+    { id: "size", name: "Кегль", kind: "slider", layer: "title", param: "props.size", min: 60, max: 220, step: 2 },
+    { id: "sparkles", name: "Искры", kind: "checkbox", layer: "spark*", param: "enabled" },
+  ],
   build(p, at) {
     const end = at + dur(p, 3);
     const y = num(p, "y", 0.42);
     const color = str(p, "color", YELLOW);
-    const title = layer(
+    const title = role(layer(
       "text",
       {
         start: at,
@@ -48,8 +55,10 @@ export const titlePop: MotionTemplate = {
         uppercase: true,
         align: "center",
       },
-    );
-    return { layers: [title, ...(bool(p, "sparkles", true) ? sparkles(at, end, 0.5, y, color) : [])] };
+    ), "title");
+    // Искры всегда в шаблоне (ручка «Искры» их прячет и показывает); параметр sparkles: false — сразу спрятаны.
+    const spark = sparkles(at, end, 0.5, y, color).map((l, i) => role(bool(p, "sparkles", true) ? l : { ...l, hidden: true }, `spark${i}`));
+    return { layers: [title, ...spark] };
   },
 };
 
@@ -113,32 +122,82 @@ export const quoteCard: MotionTemplate = {
     { name: "color", label: "Акцент", type: "color", default: VIOLET },
     durationParam(5),
   ],
+  // Карточка, кавычки и автор приколоты к цитате (pins.ts): длинная цитата — карточка выше, автор ниже.
+  controls: [
+    { id: "text", name: "Цитата", kind: "text", layer: "quote", param: "props.text" },
+    { id: "author", name: "Автор", kind: "text", layer: "author", param: "props.text" },
+    { id: "size", name: "Кегль цитаты", kind: "slider", layer: "quote", param: "props.size", min: 44, max: 110, step: 2 },
+    {
+      id: "color",
+      name: "Акцент",
+      kind: "color",
+      layer: "marks",
+      param: "props.color",
+      also: [
+        { layer: "marks", param: "props.gradient.1" },
+        { layer: "marks", param: "shadow.color" },
+        { layer: "card", param: "shadow.color" },
+      ],
+    },
+  ],
   build(p, at) {
     const end = at + dur(p, 5);
     const color = str(p, "color", VIOLET);
     const out = { type: "fade" as const, duration: 0.3 };
     return {
       layers: [
-        layer(
+        role(layer(
           "shape",
-          { start: at, end, y: 0.46, name: "Карточка", in: { type: "zoom", duration: 0.4 }, out, shadow: glow(color, 60, 0.45) },
+          {
+            start: at,
+            end,
+            y: 0.46,
+            name: "Карточка",
+            in: { type: "zoom", duration: 0.4 },
+            out,
+            shadow: glow(color, 60, 0.45),
+            // Рамка цитаты + место под кавычки сверху и автора снизу.
+            pin: { to: "quote", pad: [80, 190, 80, 230] },
+          },
           { kind: "rect", w: 900, h: 600, fill: "#100B22EB", stroke: { color: shadeHex(color, 0.2), width: 4 }, radius: 48 },
-        ),
-        layer(
+        ), "card"),
+        role(layer(
           "text",
-          { start: at + 0.2, end, track: 1, x: 0.22, y: 0.33, rotation: -4, name: "Кавычки", in: { type: "pop", duration: 0.4 }, out, shadow: glow(color, 30, 0.8) },
+          {
+            start: at + 0.2,
+            end,
+            track: 1,
+            x: 0.22,
+            y: 0.33,
+            rotation: -4,
+            name: "Кавычки",
+            in: { type: "pop", duration: 0.4 },
+            out,
+            shadow: glow(color, 30, 0.8),
+            pin: { to: "quote", edges: ["left", "top"], pad: [20, 175, 0, 0] },
+          },
           { text: "“", font: FONT, weight: 900, size: 340, color, gradient: [shadeHex(color, 0.35), color], lineHeight: 0.8 },
-        ),
-        layer(
+        ), "marks"),
+        role(layer(
           "text",
           { start: at + 0.35, end, track: 1, x: 0.5, y: 0.448, name: "Цитата", in: { type: "words", duration: 0.8 }, out },
           { text: str(p, "text", "Каждый момент — это история"), font: FONT, weight: 900, size: 72, color: "#ffffff", align: "left", boxWidth: 740, maxWidth: 740, lineHeight: 1.12 },
-        ),
-        layer(
+        ), "quote"),
+        role(layer(
           "text",
-          { start: at + 0.9, end, track: 1, x: 0.66, y: 0.556, name: "Автор", in: { type: "slideLeft", duration: 0.4 }, out },
+          {
+            start: at + 0.9,
+            end,
+            track: 1,
+            x: 0.66,
+            y: 0.556,
+            name: "Автор",
+            in: { type: "slideLeft", duration: 0.4 },
+            out,
+            pin: { to: "quote", edges: ["right", "bottom"], pad: [0, 0, 0, 130] },
+          },
           { text: str(p, "author", "Алексей Петров"), font: FONT, weight: 700, size: 40, color: "#ffffff", bg: { color: "#ffffff", opacity: 0.12, radius: 30, padX: 30, padY: 12 } },
-        ),
+        ), "author"),
       ],
     };
   },

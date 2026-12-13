@@ -131,11 +131,34 @@ def _norm_keys(raw: Any, rep: _Report, where: str, ltype: str = "") -> dict:
                 if ease:
                     item["ease"] = ease
             _norm_path(point, item, prop, rep, at)
+            _norm_temporal(point, item, rep, at)
             clean.append(item)
         if clean:
             # Точки по времени: интерполяция ищет отрезок, в котором t.
             out[prop] = sorted(clean, key=lambda p: p["t"])
     return out
+
+
+TEMPORAL_SPEED = Num(0, -100, 100, 4)
+TEMPORAL_INFLUENCE = Num(0.3333, 0.001, 1, 4)
+
+
+def _norm_temporal(point: dict, item: dict, rep: _Report, at: str) -> None:
+    """Изинг «скорость + влияние» (frontend/src/motion/temporal.ts): ``easeOut`` — выход из ключа, ``easeIn`` — вход
+    в него, ``{speed, influence}``: speed — в долях средней скорости отрезка (1 — как прямая, 0 — из покоя),
+    influence 0.001..1 — доля отрезка под ручкой. snake_case ``ease_in``/``ease_out`` агента — то же."""
+    for side, alias in (("easeIn", "ease_in"), ("easeOut", "ease_out")):
+        raw = point.get(side, point.get(alias))
+        if raw is None:
+            continue
+        if not isinstance(raw, dict) or ("speed" not in raw and "influence" not in raw):
+            rep(f"{at}.{side}", "нужно {speed, influence}: скорость в долях средней (0 — из покоя), влияние 0.001..1 "
+                                "— отброшено")
+            continue
+        item[side] = {
+            "speed": TEMPORAL_SPEED.norm(raw.get("speed", 0), rep, f"{at}.{side}.speed"),
+            "influence": TEMPORAL_INFLUENCE.norm(raw.get("influence", 0.3333), rep, f"{at}.{side}.influence"),
+        }
 
 
 def _norm_path(point: dict, item: dict, prop: str, rep: _Report, at: str) -> None:

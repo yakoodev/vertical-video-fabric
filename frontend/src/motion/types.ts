@@ -90,7 +90,27 @@ export type WordAnchor = { index?: number; text?: string; nth?: number; edge?: "
  * `bend` — дуга окружности, прогиб = bend · длина хорды (−1..1; + — влево от направления движения, − — вправо);
  * `handles` — кривая Безье [выходX, выходY, входX, входY]: ручки в долях кадра от начала и от конца отрезка.
  */
-export type KeyPoint = { t: number; v: number; ease?: Easing; at_word?: WordAnchor; bend?: number; handles?: [number, number, number, number] };
+export type KeyPoint = {
+  t: number;
+  v: number;
+  ease?: Easing;
+  at_word?: WordAnchor;
+  bend?: number;
+  handles?: [number, number, number, number];
+  /**
+   * Изинг «скорость + влияние» (temporal.ts, как Keyframe Velocity в AE): `easeOut` — выход из этого ключа (отрезок до
+   * следующего), `easeIn` — вход в этот ключ (отрезок от предыдущего). Задана хоть одна сторона отрезка — кривая
+   * отрезка cubic-bezier из сторон, недостающая сторона — из `ease`. Нет обеих — `ease`, как раньше.
+   */
+  easeIn?: TemporalEase;
+  easeOut?: TemporalEase;
+};
+
+/**
+ * Сторона изинга: `speed` — скорость у ключа в долях средней скорости отрезка (1 — как у прямой, 0 — из покоя),
+ * `influence` — доля отрезка, на которую тянется ручка (0.001..1; 1/3 — обычная).
+ */
+export type TemporalEase = { speed: number; influence: number };
 
 /**
  * cropX/cropY/cropW/cropH — окно `crop` картинки (image) и видео (video) в долях: скролл
@@ -1152,7 +1172,34 @@ export type LayerBase = {
    * Видно, пока видна группа. Нет, или такой группы нет — слой сам по себе.
    */
   parent?: string | null;
+  /**
+   * Ровная скорость по пути (motionpath.ts): ключи x/y — точки одного пути, слой идёт по нему с постоянной скоростью
+   * по длине от первого ключа до последнего («rove across time» в AE); времена промежуточных ключей не читаются,
+   * ход по пути — кривая первого отрезка (ease / easeOut первого ключа и easeIn последнего).
+   */
+  pathConstant?: boolean;
+  /**
+   * Умное растяжение по времени (responsive.ts, как Responsive Design – Time): ключи в первых `intro` с держат время
+   * от начала слоя, в последних `outro` с — от конца, середина тянется. `base` — длина слоя, под которую ставились
+   * ключи (их t — в этой длине). Нет — ключи стоят на своих секундах, как раньше.
+   */
+  responsive?: LayerResponsive | null;
+  /** Пин (pins.ts): края плашки следуют за измеренной рамкой другого слоя (обычно текста). */
+  pin?: LayerPin | null;
+  /** Слой из шаблона с ручками (templates/controls.ts): id шаблона, экземпляр вставки, роль слоя в шаблоне. */
+  template?: LayerTemplateRef | null;
 };
+
+export type LayerResponsive = { intro?: number; outro?: number; base: number };
+
+/**
+ * Пин: `to` — id слоя-цели (или роль `template.uid` в том же экземпляре шаблона), `edges` — какие края следуют
+ * (нет — все четыре), `pad` — [лево, верх, право, низ], опорн. px: отступ края от того же края цели наружу.
+ * Плашка (shape) с обоими краями по оси меняет размер, остальные слои только сдвигаются.
+ */
+export type LayerPin = { to: string; edges?: ("left" | "top" | "right" | "bottom")[]; pad?: [number, number, number, number] };
+
+export type LayerTemplateRef = { id: string; inst: string; uid?: string };
 
 /** За чем следует слой: лицо, объект класса COCO или точка/область кадра. */
 export type TrackTarget = {

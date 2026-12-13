@@ -6,9 +6,15 @@
  * читаются. Ход по кривой — ease точки x (как у прямой), скорость по длине ровная (дуга — по углу, Безье — по
  * таблице длин). Перелёт кривой (spring, outBack) уводит точку дальше по той же кривой. Считается в px опорного
  * кадра: дуга остаётся дугой окружности при любом соотношении сторон.
+ *
+ * Ровная скорость по всему пути (`pathConstant` слоя, `constantPathPosition`): точки ключей — вершины одного пути
+ * (отрезки — прямые, дуги и Безье, как выше), по нему строится таблица длин, и слой идёт с постоянной скоростью
+ * по длине от первого ключа до последнего; за концами пути — по прямой, по касательной (перелёт пружины). Сглаживание
+ * через точки (`smoothPathThrough`) — ручки по правилу MotionPath::through из storytold/craft-libs crates/ease (MIT):
+ * у каждой точки касательная = 1/6 отрезка между соседями.
  */
-import { DEFAULT_EASE, ease } from "./easing";
 import { interpolateKeys } from "./keys";
+import { segmentEase } from "./temporal";
 import type { KeyPoint, LayerKeys } from "./types";
 
 type Pt = { x: number; y: number };
@@ -118,7 +124,7 @@ export function pathPosition(keys: LayerKeys, local: number, baseX: number, base
   const b = pts[i + 1];
   if (!hasPath(a)) return null;
   const span = b.t - a.t;
-  const u = ease(a.ease ?? DEFAULT_EASE, span > 0 ? (local - a.t) / span : 1);
+  const u = segmentEase(a, b, span > 0 ? (local - a.t) / span : 1);
   const W = ref.w;
   const H = ref.h;
   const A = { x: (finite(a.v) ? a.v : baseX) * W, y: interpolateKeys(keys.y, a.t, baseY) * H };
@@ -154,6 +160,142 @@ export function withPathBend(keys: LayerKeys, baseX: number, bend: number): Laye
   const next = xs.map((p, i) => {
     const { bend: _b, handles: _h, ...rest } = p;
     return Math.abs(b) > 1e-4 && i < xs.length - 1 ? { ...rest, bend: b } : rest;
+  });
+  return { ...keys, x: next };
+}
+
+/* ---------- ровная скорость по всему пути ---------- */
+
+type PathTable = { pts: Pt[]; len: number[]; total: number; t0: number; t1: number; first: KeyPoint; last: KeyPoint };
+
+const PATH_SAMPLES = 48;
+const tableCache = new WeakMap<LayerKeys, { sig: string; table: PathTable | null }>();
+
+/** Ключи, по которым строится путь: x (≥ 2 точек), иначе y — по времени. */
+function pathAnchors(keys: LayerKeys): KeyPoint[] {
+  const src = (keys.x?.length ?? 0) >= 2 ? keys.x! : (keys.y?.length ?? 0) >= 2 ? keys.y! : [];
+  return src.every((p, i) => i === 0 || p.t >= src[i - 1].t) ? src : [...src].sort((a, b) => a.t - b.t);
+}
+
+/** Точка отрезка a→b при параметре s 0..1 (не по длине): прямая, дуга или Безье — как у pathPosition. */
+function segmentAt(a: KeyPoint, A: Pt, B: Pt, W: number, H: number, s: number): Pt {
+  if (Array.isArray(a.handles) && a.handles.length === 4 && a.handles.every(finite)) {
+    const [ox, oy, ix, iy] = a.handles.map((v) => Math.max(-HANDLE_LIMIT, Math.min(HANDLE_LIMIT, v)));
+    return cubic(A, { x: A.x + ox * W, y: A.y + oy * H }, { x: B.x + ix * W, y: B.y + iy * H }, B, s);
+  }
+  if (finite(a.bend) && Math.abs(a.bend) > 1e-4) return arcPoint(A, B, a.bend, s);
+  return { x: A.x + (B.x - A.x) * s, y: A.y + (B.y - A.y) * s };
+}
+
+function buildTable(keys: LayerKeys, baseX: number, baseY: number, W: number, H: number): PathTable | null {
+  const anchors = pathAnchors(keys);
+  if (anchors.length < 2) return null;
+  const onX = (keys.x?.length ?? 0) >= 2;
+  const at = (p: KeyPoint): Pt => ({
+    x: (onX ? (finite(p.v) ? p.v : baseX) : interpolateKeys(keys.x, p.t, baseX)) * W,
+    y: (onX ? interpolateKeys(keys.y, p.t, baseY) : finite(p.v) ? p.v : baseY) * H,
+  });
+  const pts: Pt[] = [];
+  const len: number[] = [];
+  let total = 0;
+  for (let k = 0; k < anchors.length - 1; k++) {
+    const a = anchors[k];
+    const A = at(a);
+    const B = at(anchors[k + 1]);
+    // Путь (дуга, Безье) — только у ключей x; путь по y-ключам — ломаная.
+    const seg = onX ? a : { t: a.t, v: a.v };
+    for (let i = k === 0 ? 0 : 1; i <= PATH_SAMPLES; i++) {
+      const q = segmentAt(seg, A, B, W, H, i / PATH_SAMPLES);
+      if (pts.length) total += Math.hypot(q.x - pts[pts.length - 1].x, q.y - pts[pts.length - 1].y);
+      pts.push(q);
+      len.push(total);
+    }
+  }
+  const first = anchors[0];
+  const last = anchors[anchors.length - 1];
+  if (!(last.t > first.t)) return null;
+  return { pts, len, total, t0: first.t, t1: last.t, first, last };
+}
+
+/** Точка пути на длине `d` (px); за концами — по прямой, по касательной крайнего кусочка. */
+function pointAtLength(tb: PathTable, d: number): Pt {
+  const { pts, len, total } = tb;
+  const n = pts.length;
+  if (total < 1e-6) return pts[0];
+  if (d <= 0) {
+    const dir = unit(pts[0], pts[1]);
+    return { x: pts[0].x + dir.x * d, y: pts[0].y + dir.y * d };
+  }
+  if (d >= total) {
+    const dir = unit(pts[n - 2], pts[n - 1]);
+    return { x: pts[n - 1].x + dir.x * (d - total), y: pts[n - 1].y + dir.y * (d - total) };
+  }
+  let lo = 0;
+  let hi = n - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (len[mid] <= d) lo = mid;
+    else hi = mid;
+  }
+  const seg = len[hi] - len[lo];
+  const f = seg > 0 ? (d - len[lo]) / seg : 0;
+  return { x: pts[lo].x + (pts[hi].x - pts[lo].x) * f, y: pts[lo].y + (pts[hi].y - pts[lo].y) * f };
+}
+
+function unit(a: Pt, b: Pt): Pt {
+  const L = Math.hypot(b.x - a.x, b.y - a.y);
+  return L > 1e-9 ? { x: (b.x - a.x) / L, y: (b.y - a.y) / L } : { x: 0, y: 0 };
+}
+
+/** Таблица длин пути (кэш на объект ключей: превью и смаз зовут это много раз за кадр). */
+export function pathTable(keys: LayerKeys, baseX: number, baseY: number, ref: { w: number; h: number }): PathTable | null {
+  const sig = `${ref.w}x${ref.h}:${baseX}:${baseY}`;
+  const hit = tableCache.get(keys);
+  if (hit && hit.sig === sig) return hit.table;
+  const table = buildTable(keys, baseX, baseY, ref.w, ref.h);
+  tableCache.set(keys, { sig, table });
+  return table;
+}
+
+/**
+ * Позиция (доли кадра) при ровной скорости по пути в момент `local`; null — пути нет (меньше двух ключей) или момент
+ * вне ключей (там держатся крайние значения, как обычно). Ход по длине — кривая первого отрезка: ease / easeOut
+ * первого ключа и easeIn последнего.
+ */
+export function constantPathPosition(keys: LayerKeys, local: number, baseX: number, baseY: number, ref: { w: number; h: number }): Pt | null {
+  const tb = pathTable(keys, baseX, baseY, ref);
+  if (!tb || local < tb.t0 || local >= tb.t1) return null;
+  const u = segmentEase(tb.first, tb.last, (local - tb.t0) / (tb.t1 - tb.t0));
+  const p = pointAtLength(tb, u * tb.total);
+  return { x: p.x / ref.w, y: p.y / ref.h };
+}
+
+/**
+ * Сгладить путь через точки ключей (MotionPath::through): каждому отрезку x — ручки Безье, касательная в точке —
+ * 1/6 линии между соседями (у крайних — до единственного соседа). Ключи y в моменты x дают вторую координату.
+ * Нет ключей x, но есть y — x заводится в те же моменты (как withPathBend). Изгиб `bend` снимается.
+ */
+export function smoothPathThrough(keys: LayerKeys, baseX: number, baseY: number): LayerKeys {
+  let xs: KeyPoint[] = keys.x ?? [];
+  if (xs.length < 2 && (keys.y?.length ?? 0) >= 2) {
+    xs = (keys.y ?? []).map((p) => ({ t: p.t, v: interpolateKeys(keys.x, p.t, baseX), ...(p.ease ? { ease: p.ease } : {}) }));
+  }
+  if (xs.length < 2) return keys;
+  const sortedXs = [...xs].sort((a, b) => a.t - b.t);
+  const P = sortedXs.map((p) => ({ x: finite(p.v) ? p.v : baseX, y: interpolateKeys(keys.y, p.t, baseY) }));
+  const n = P.length;
+  const tan = (i: number): Pt => {
+    const a = P[Math.max(0, i - 1)];
+    const c = P[Math.min(n - 1, i + 1)];
+    return { x: (c.x - a.x) / 6, y: (c.y - a.y) / 6 };
+  };
+  const r4 = (v: number) => Math.round(Math.max(-HANDLE_LIMIT, Math.min(HANDLE_LIMIT, v)) * 10000) / 10000;
+  const next = sortedXs.map((p, i) => {
+    const { bend: _b, handles: _h, ...rest } = p;
+    if (i >= n - 1) return rest;
+    const o = tan(i);
+    const into = tan(i + 1);
+    return { ...rest, handles: [r4(o.x), r4(o.y), r4(-into.x), r4(-into.y)] as [number, number, number, number] };
   });
   return { ...keys, x: next };
 }

@@ -60,6 +60,7 @@ import { drawLayerGroup, planGroups } from "./groups";
 import type { BlendMode, CameraKey, CaptionWord, ChatMessage, Composition, Ctx2D, FxLayer, GroupLayer, Layer, LayerType, RenderEnv, SceneLayer, ScratchCanvas, TrackedTextLayer, TrailLayer, VoiceTrack } from "./types";
 import { layerUnit, refSize } from "./types";
 import { clipMask } from "./masks";
+import { resolvePins, type PinMeasure } from "./pins";
 
 const RENDERERS: Partial<Record<LayerType, LayerRenderer>> = {
   text: textRenderer as LayerRenderer,
@@ -186,7 +187,9 @@ export function drawFrame(
   pass?: "behind" | "front",
 ): void {
   const data: FrameData = { words: comp.words, chat: comp.chat, voice: comp.voice, levels: comp.levels };
-  const visible = visibleLayers(comp.layers || [], t);
+  // Пины (pins.ts): плашка следует за измеренной рамкой своего текста — до всего остального, как часть раскладки.
+  const layers = resolvePins(comp.layers || [], pinMeasure(ctx, env, data), refSize(env));
+  const visible = visibleLayers(layers, t);
   const box = comp.key ? null : comp.cameraBox;
   // 3D-камера (dolly, облёт, фокусное); в раскладке стрима (окно игры) — только плоский наезд.
   const use3d = has3dCamera(comp.camera) && (comp.key || !comp.cameraBox);
@@ -196,9 +199,9 @@ export function drawFrame(
   const cam3 = cam3At(t);
   const fps = Number(comp.fps) > 0 ? Number(comp.fps) : 30;
   // Перетекающие переходы (flow.ts): слои сцен A и B рисуются группами со своей матрицей и маской.
-  const flows = pass === "behind" ? null : planFlows(comp.layers || [], visible, t, env, data.levels, (l) => layerBox(ctx, l, t, env, data, null));
+  const flows = pass === "behind" ? null : planFlows(layers, visible, t, env, data.levels, (l) => layerBox(ctx, l, t, env, data, null));
   // Группы слоёв (groups.ts): дети рисуются вместе с группой, на её месте, её матрицей поверх своей.
-  const groups = planGroups(comp.layers || [], visible);
+  const groups = planGroups(layers, visible);
   /** Слой «как одиночный», без перехода и смаза: fx, слои «в мире», остальное — paintScene. */
   const paintPlain = (c: Ctx2D, layer: Layer): void => {
     if (layer.type === "transition" || layer.type === "audio" || layer.type === "group") return;
@@ -276,6 +279,39 @@ export function drawFrame(
     }
     paintPlain(ctx, layer);
   }
+}
+
+const staticCache = new WeakMap<Layer, Layer>();
+
+/** Слой «в раскладке»: база без ключей, входа, петель и реакции — по нему меряется рамка для пинов. */
+function staticLayer(layer: Layer): Layer {
+  let s = staticCache.get(layer);
+  if (!s) {
+    s = { ...layer, start: 0, end: 1e6, keys: undefined, in: null, out: null, loop: null, react: null, responsive: null, pin: null } as Layer;
+    staticCache.set(layer, s);
+  }
+  return s;
+}
+
+/** Размер слоя (опорн. px без scale) рендерером движка — для пинов (pins.ts); тот же в превью и рендере. */
+export function pinMeasure(ctx: Ctx2D, env: RenderEnv, data?: CaptionWord[] | FrameData): PinMeasure {
+  const frame = frameOf(0, data);
+  return (layer) => {
+    const r = RENDERERS[layer.type];
+    if (!r) return null;
+    const s = staticLayer(layer);
+    const st = resolveLayer(s, 1, refSize(env), null);
+    if (!st) return null;
+    ctx.save();
+    const size = r.measure(ctx, s, st, env, frame);
+    ctx.restore();
+    return size && Number.isFinite(size.w) && Number.isFinite(size.h) ? { w: size.w, h: size.h } : null;
+  };
+}
+
+/** Пины слоёв кадра (pins.ts) — редактору: рамка выделения у приколотой плашки та же, что в кадре. */
+export function pinnedLayers(ctx: Ctx2D, layers: Layer[], env: RenderEnv, data?: CaptionWord[] | FrameData): Layer[] {
+  return resolvePins(layers, pinMeasure(ctx, env, data), refSize(env));
 }
 
 /** Один слой кадра в момент `t` со своей камерой (`cam` — плоский наезд, `cam3` — 3D). */
