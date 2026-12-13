@@ -45,6 +45,28 @@
 "label": true
 },
 {
+"name": "frame_marks",
+"title": "Смотрю пометки владельца",
+"description": "d0c4220f0ddc1245",
+"parameters": "a5fa021eb8914f17",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_frame_marks",
+"label": true
+},
+{
+"name": "resolve_frame_marks",
+"title": "Отмечаю пометки сделанными",
+"description": "4d298bb9b0a9ccb7",
+"parameters": "3bac84bb8893a564",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_resolve_frame_marks",
+"label": true
+},
+{
 "name": "find_noises",
 "title": "Ищу посторонние звуки",
 "description": "04c14bb3dad998dd",
