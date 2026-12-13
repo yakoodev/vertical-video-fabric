@@ -6,19 +6,30 @@
   не считается — отдаётся тот же файл (кэш по исходнику, его времени изменения и цепочке);
 * слой-звук клипа хранит в ``props.vst`` исходник (``source``), готовый файл (``rendered``), цепочку и обход
   (``bypass``): обход — слой играет исходник, снятый обход — готовый файл; правка цепочки считает заново с исходника;
-* ноты → файл; с ``clip_id`` и ``at`` — сразу слоем-дорожкой (role music) в клип, рисунок нот — в ``props.vst.pattern``.
+* ноты → файл; с ``clip_id`` и ``at`` — сразу слоем-дорожкой (role music) в клип, рисунок нот — в ``props.vst.pattern``;
+* «Музыка» — песня из нескольких дорожек (app/audio_song.py) → один файл; песня — в ``props.vst.song`` слоя,
+  прослушивание — временный mp3 (не в библиотеке); сэмплы барабанов (файлы библиотеки и паков ``sfx:``) сервис
+  переводит в WAV в общем томе и отдаёт модулю путями;
+* MIDI: .mid → дорожки нот, ноты дорожки → .mid (app/midi_file.py).
 
 Ручки (``/api/audio-plugins``):
 
 * ``GET  /api/audio-plugins?all=false&refresh=false`` — плагины (встроенные + VST3) и пресеты;
 * ``GET  /api/audio-plugins/describe?plugin=vst3:Surge XT`` — ручки плагина;
 * ``POST /api/audio-plugins/apply`` ``{asset_id, chain, tail?, label?, clip_id?}`` — файл через цепочку;
-* ``POST /api/audio-plugins/notes`` ``{preset | plugin, params?, notes | grid, tempo, bars?, length?, label?, clip_id?}``.
+* ``POST /api/audio-plugins/notes`` ``{preset | plugin, params?, notes | grid, tempo, bars?, length?, label?, clip_id?}``;
+* ``POST /api/audio-plugins/song`` ``{song, label?, clip_id?}`` — песня → новый файл библиотеки;
+* ``POST /api/audio-plugins/song/preview`` ``{song, track?}`` → ``{url, duration}`` — послушать (временный mp3);
+* ``GET  /api/audio-plugins/preview/{key}.mp3`` — этот mp3;
+* ``POST /api/audio-plugins/midi/import`` (multipart ``file``) → ``{tempo, tracks: [{name, channel, drums, notes}]}``;
+* ``POST /api/audio-plugins/midi/export`` ``{notes, tempo, name?, drums?}`` → ``{name, data: base64}``.
 """
 
 # Без from __future__ import annotations: FastAPI читает аннотации вида _auth: auth_dep при объявлении ручек.
+import base64
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import threading
@@ -26,15 +37,19 @@ from pathlib import Path
 from typing import Any, Callable
 from uuid import uuid4
 
-from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi import APIRouter, Body, File, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
 
 from app import audio_plugins as P
+from app import audio_song as AS
 from app.settings import settings
 from app.tool_core import Tool, ToolContext, ToolError, _obj
 
 _CACHE_LOCK = threading.Lock()
 STEP_BEATS = 0.25  # шаг сетки — шестнадцатая
 MAX_BARS = 64
+PREVIEW_KEEP = 40  # временных mp3 прослушивания «Музыки» хранится не больше
+_PREVIEW_RE = re.compile(r"^[0-9a-f]{32}\.mp3$")
 
 
 # --------------------------------------------------------------------------- файлы
@@ -214,6 +229,134 @@ def render_notes(store: Any, args: dict, *, project: int | None = None) -> dict:
     return _out(asset, False, {k: report[k] for k in ("plugins", "warnings", "notes", "beats", "tempo", "seconds")})
 
 
+# --------------------------------------------------------------------------- «Музыка»: песня из дорожек
+
+
+def _is_drums(track: dict) -> bool:
+    preset = P.INSTRUMENT_PRESETS.get(track.get("preset") or "", {})
+    return bool(preset.get("drums")) or track.get("plugin") == "builtin:Drums"
+
+
+def _song_prepare(store: Any, song: Any) -> tuple[dict, list[str], list]:
+    """Песня → чистый вид, замечания и отпечатки файлов-сэмплов (для ключа кэша). Сэмпл не нашёлся — ошибка."""
+    problems: list[str] = []
+    clean = AS.normalize_song(song, problems)
+    stamps = []
+    for track in clean["tracks"]:
+        if not track.get("samples"):
+            continue
+        if not _is_drums(track):
+            problems.append(f"{track['name']}: свои сэмплы бывают только у барабанов — пропущены")
+            track.pop("samples")
+            continue
+        for pitch, ref in track["samples"].items():
+            path, _ = source_path(store, ref)
+            st = path.stat()
+            stamps.append([track["id"], pitch, str(path), st.st_mtime_ns, st.st_size])
+    return clean, problems, stamps
+
+
+def _song_job(store: Any, clean: dict, work: Path) -> dict:
+    """Сэмплы барабанов → WAV в рабочей папке (общий том с модулем), в песне — пути к ним."""
+    song = json.loads(json.dumps(clean))
+    for track in song["tracks"]:
+        for pitch, ref in list((track.get("samples") or {}).items()):
+            path, _ = source_path(store, ref)
+            dest = work / f"sample-{track['id']}-{pitch}.wav"
+            _ffmpeg(["-i", str(path), "-vn", "-ac", "2", "-ar", str(P.SAMPLE_RATE), "-t", str(AS.MAX_SAMPLE_SEC),
+                     "-c:a", "pcm_f32le", str(dest)], f"сэмпл {ref}")
+            track["samples"][pitch] = str(dest)
+    return song
+
+
+def _song_report(report: dict, problems: list[str]) -> dict:
+    out = {k: report[k] for k in ("plugins", "tracks", "peak_db", "seconds") if k in report}
+    out["warnings"] = [*problems, *report.get("warnings", [])]
+    return out
+
+
+def _song_title(clean: dict) -> str:
+    names = [t["name"] for t in clean["tracks"]][:4]
+    return f"Музыка: {', '.join(names)}{'…' if len(clean['tracks']) > 4 else ''}, {clean['tempo']:g} BPM"
+
+
+def render_song(store: Any, song: Any, *, label: str = "", project: int | None = None) -> dict:
+    """Песня → новый файл библиотеки (mp3); тот же запрос второй раз — тот же файл."""
+    clean, problems, stamps = _song_prepare(store, song)
+    key = hashlib.sha256(json.dumps([P.ENGINE_VERSION, "song", clean, stamps, project], ensure_ascii=False,
+                                    sort_keys=True).encode()).hexdigest()[:32]
+    cached = _cache_get(store, key)
+    if cached is not None:
+        return _out(cached, True)
+    work = settings.tmp_dir / f"vst-{uuid4().hex}"
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        job = {"op": "song", "song": _song_job(store, clean, work), "out": str(work / "out.wav")}
+        report = P.run_job(job)
+        n = len(clean["tracks"])
+        asset = _save(store, work / "out.wav", label=label.strip() or _song_title(clean),
+                      description=f"Музыка VST: {n} дорож{'ка' if n == 1 else 'ки' if n < 5 else 'ек'}, "
+                                  f"{clean['bars']} тактов, {clean['tempo']:g} BPM.",
+                      tags="музыка, ноты, vst", key=key, project=project)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return _out(asset, False, _song_report(report, problems))
+
+
+def _preview_dir() -> Path:
+    path = settings.tmp_dir / "vst-preview"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def preview_song(store: Any, song: Any, *, track: str | None = None) -> dict:
+    """Послушать песню (или одну дорожку): временный mp3 вне библиотеки, кэш по содержимому."""
+    clean, problems, stamps = _song_prepare(store, song)
+    if track and not any(t["id"] == track for t in clean["tracks"]):
+        raise P.PluginError(f"дорожки {track} нет в песне")
+    key = hashlib.sha256(json.dumps([P.ENGINE_VERSION, "preview", clean, stamps, track or ""], ensure_ascii=False,
+                                    sort_keys=True).encode()).hexdigest()[:32]
+    folder = _preview_dir()
+    dest, meta = folder / f"{key}.mp3", folder / f"{key}.json"
+    if dest.is_file() and meta.is_file():
+        try:
+            data = json.loads(meta.read_text(encoding="utf-8"))
+            dest.touch()
+            return {"ok": True, "url": f"/api/audio-plugins/preview/{key}.mp3", "cached": True, **data}
+        except (OSError, ValueError):
+            pass
+    work = settings.tmp_dir / f"vst-{uuid4().hex}"
+    work.mkdir(parents=True, exist_ok=True)
+    try:
+        job = {"op": "song", "song": _song_job(store, clean, work), "track": track or None,
+               "out": str(work / "out.wav")}
+        report = P.run_job(job)
+        _ffmpeg(["-i", str(work / "out.wav"), "-c:a", "libmp3lame", "-b:a", "192k", str(dest)], "сжатие в mp3")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    data = {"duration": report.get("duration"), "report": _song_report(report, problems)}
+    meta.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    old = sorted(folder.glob("*.mp3"), key=lambda f: f.stat().st_mtime, reverse=True)[PREVIEW_KEEP:]
+    for f in old:
+        f.unlink(missing_ok=True)
+        f.with_suffix(".json").unlink(missing_ok=True)
+    return {"ok": True, "url": f"/api/audio-plugins/preview/{key}.mp3", "cached": False, **data}
+
+
+def midi_export(args: dict) -> dict:
+    from app.midi_file import write_midi
+
+    problems: list[str] = []
+    notes = AS._notes(args.get("notes"), problems, "notes")
+    if not notes:
+        raise P.PluginError("notes: нет нот для MIDI")
+    tempo = AS._num(args.get("tempo"), 30, 300, 120)
+    name = str(args.get("name") or "").strip()[:60] or "Дорожка"
+    data = write_midi(notes, tempo, name=name, channel=9 if args.get("drums") else 0)
+    safe = re.sub(r"[^\w\- ]+", "", name, flags=re.UNICODE).strip() or "track"
+    return {"name": f"{safe}.mid", "data": base64.b64encode(data).decode("ascii"), "notes": len(notes)}
+
+
 # --------------------------------------------------------------------------- HTTP
 
 
@@ -255,6 +398,37 @@ def build_audio_plugins_router(auth_dep: Any, get_store: Callable[[], Any]) -> A
     @router.post("/notes", summary="🎹 Ноты на инструменте (Surge XT, Dexed, барабаны) → новый файл")
     def api_notes(_auth: auth_dep, payload: dict = Body(...)) -> dict:  # type: ignore[valid-type]
         return _guard(lambda: render_notes(get_store(), payload, project=_project(payload.get("clip_id"))))
+
+    @router.post("/song", summary="🎼 Музыка: песня из дорожек (инструменты, эффекты, автоматизация) → новый файл")
+    def api_song(_auth: auth_dep, payload: dict = Body(...)) -> dict:  # type: ignore[valid-type]
+        return _guard(lambda: render_song(get_store(), payload.get("song"), label=str(payload.get("label") or ""),
+                                          project=_project(payload.get("clip_id"))))
+
+    @router.post("/song/preview", summary="🎼 Послушать песню или одну дорожку (временный mp3)")
+    def api_song_preview(_auth: auth_dep, payload: dict = Body(...)) -> dict:  # type: ignore[valid-type]
+        return _guard(lambda: preview_song(get_store(), payload.get("song"),
+                                           track=str(payload.get("track") or "") or None))
+
+    @router.get("/preview/{name}", summary="🎼 Временный mp3 прослушивания «Музыки»")
+    def api_preview_file(name: str, _auth: auth_dep) -> FileResponse:  # type: ignore[valid-type]
+        path = _preview_dir() / name
+        if not _PREVIEW_RE.match(name) or not path.is_file():
+            raise HTTPException(status_code=404, detail="прослушивание устарело — нажмите ▶ ещё раз")
+        return FileResponse(path, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+    @router.post("/midi/import", summary="🎼 MIDI-файл → дорожки нот")
+    async def api_midi_import(_auth: auth_dep, file: UploadFile = File(...)) -> dict:  # type: ignore[valid-type]
+        from app.midi_file import MAX_FILE_BYTES, MidiError, read_midi
+
+        data = await file.read(MAX_FILE_BYTES + 1)
+        try:
+            return read_midi(data)
+        except MidiError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/midi/export", summary="🎼 Ноты дорожки → MIDI-файл (base64)")
+    def api_midi_export(_auth: auth_dep, payload: dict = Body(...)) -> dict:  # type: ignore[valid-type]
+        return _guard(lambda: midi_export(payload))
 
     return router
 
@@ -381,6 +555,50 @@ def h_render_notes(ctx: ToolContext, args: dict) -> dict:
     return {**out, "layer": f"notes_{n}", "start": at}
 
 
+def h_render_song(ctx: ToolContext, args: dict) -> dict:
+    from app import agent_tools as T
+    from app.tool_core import _current_render, _layers_of
+
+    layer_id = str(args.get("layer") or "").strip()
+    placing = layer_id or args.get("at") not in (None, "")
+    cctx = _clip_ctx(ctx, args, "музыка") if placing else None
+    if placing and cctx is None:
+        raise ToolError("layer или at — слой клипа: нужен clip_id")
+    song = args.get("song")
+    if song is None and layer_id:
+        song = ((_layer(cctx, layer_id).get("props") or {}).get("vst") or {}).get("song")
+        if song is None:
+            raise ToolError(f"у слоя {layer_id} нет песни (props.vst.song) — передайте song")
+    out = _run(lambda: render_song(ctx.store, song, label=str(args.get("label") or ""),
+                                   project=_project_of(ctx, cctx)))
+    clean = AS.normalize_song(song)
+    vst = {"rendered": str(out["asset_id"]), "source": str(out["asset_id"]), "song": clean}
+    if cctx is None:
+        out["song"] = clean
+        out["next"] = "в клип — тот же вызов с clip_id и at (секунда клипа) или layer (заменить песню слоя)"
+        return out
+    cctx.before_change()
+    if layer_id:
+        layer = _layer(cctx, layer_id)
+        patch = {"end": round(float(layer.get("start") or 0) + out["duration"], 3),
+                 "props": {"asset_id": str(out["asset_id"]), "offset": 0, "vst": vst}}
+        result, ok = T.run_tool(cctx, "update_layer", {"id": layer_id, "patch": patch})
+        if not ok:
+            raise ToolError(f"слой не обновился: {(result or {}).get('error')}")
+        return {**out, "layer": layer_id}
+    ids = {str(l.get("id")) for l in _layers_of(_current_render(cctx))}
+    n = 1
+    while f"music_{n}" in ids:
+        n += 1
+    at = round(float(args["at"]), 3)
+    result, ok = T.run_tool(cctx, "add_layers", {"layers": [{
+        "id": f"music_{n}", "type": "audio", "name": "Музыка", "start": at, "end": round(at + out["duration"], 3),
+        "props": {"asset_id": str(out["asset_id"]), "mode": "track", "role": "music", "volume": 1.0, "vst": vst}}]})
+    if not ok:
+        raise ToolError(f"слой не встал: {(result or {}).get('error') if isinstance(result, dict) else result}")
+    return {**out, "layer": f"music_{n}", "start": at}
+
+
 _STEP = {"type": "object", "properties": {
     "plugin": {"type": "string", "description": "builtin:PitchShift | vst3:DragonflyHallReverb | "
                                                 "vst3:lsp-plugins/Compressor Stereo …"},
@@ -419,8 +637,9 @@ def tools() -> list[Tool]:
              h_apply_audio_plugins, mutating=True, scope="global", cost=("cpu",),
              label=lambda a: f"Обрабатываю звук: {a.get('chain') if isinstance(a.get('chain'), str) else 'цепочка'}"),
         Tool("render_notes", "Ноты → звук",
-             "Сочинить кусок музыки: ноты на инструменте → файл библиотеки. preset — surge-bass, surge-pad, "
-             "surge-lead, surge-pluck, dexed-fm, drums (36 бочка, 38 малый, 39 хлопок, 42 хэт, 46 открытый) или "
+             "Сочинить кусок музыки: ноты на инструменте → файл библиотеки. preset — surge-bass, surge-808, surge-pad, "
+             "surge-lead, surge-pluck, surge-keys, surge-organ, surge-arp (аккорды → арпеджио), dexed-epiano "
+             "(DX7 E.PIANO 1), dexed-fm, drums (36 бочка, 38 малый, 39 хлопок, 42 хэт, 46 открытый) или "
              "plugin (vst3-инструмент) + params. notes [{pitch, start, dur, vel}] в долях или grid "
              "[{pitch, steps: [0…15]}] — шестнадцатые одного такта, повторяется bars раз. tempo (120). С clip_id и "
              "at — слоем-дорожкой в клип. Бесплатно, локально. / Render notes on a synth (Surge XT, Dexed) or drums "
@@ -436,4 +655,19 @@ def tools() -> list[Tool]:
                    "at": {"type": "number", "minimum": 0, "description": "секунда клипа для слоя"}}),
              h_render_notes, mutating=True, scope="global", cost=("cpu",),
              label=lambda a: f"Играю ноты: {a.get('preset') or a.get('plugin') or 'инструмент'}"),
+        Tool("render_song", "Музыка (несколько дорожек)",
+             "Песня из нескольких дорожек → один звук (файл библиотеки), песня хранится в props.vst.song слоя и "
+             "открывается в редакторе «Музыка». song: {tempo, bars (длина, 4/4), tracks: [{name, preset (как у "
+             "render_notes) | plugin + params, chain (эффекты, как у apply_audio_plugins), volume 0…2, pan −1…1, "
+             "mute, solo, notes [{pitch, start, dur, vel}] в долях, automation [{target: instrument | fx:<номер "
+             "шага>, param, points [{beat, value}]}] — ручка меняется линейно между точками, samples (барабаны) "
+             "{\"36\": \"sfx:пак/файл\" | asset_id} — свой звук строке}]}. С clip_id и at — новым слоем; "
+             "с layer — заменить песню слоя (song можно не передавать — пересчитать его песню). Бесплатно, "
+             "локально. / Render a multi-track song (instruments, effects, knob automation, drum samples) into one "
+             "audio asset; optionally place or replace it in the clip.",
+             _obj({"song": {"type": "object"}, "clip_id": {"type": "integer"}, "layer": {"type": "string"},
+                   "at": {"type": "number", "minimum": 0, "description": "секунда клипа для нового слоя"},
+                   "label": {"type": "string", "maxLength": 120}}),
+             h_render_song, mutating=True, scope="global", cost=("cpu",),
+             label=lambda a: "Свожу музыку"),
     ]

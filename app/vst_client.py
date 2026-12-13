@@ -90,7 +90,7 @@ def describe(plugin_id: str) -> dict:
 
 
 def run_job(job: dict, *, timeout: int = JOB_TIMEOUT_SEC) -> dict:
-    """Задание app/audio_plugins.py (``op`` effect | notes) → ручка модуля; ответ — тот же, что у локального run_job."""
+    """Задание app/audio_plugins.py (``op`` effect | notes | song) → ручка модуля; ответ — как у локального run_job."""
     op = job.get("op")
     if op == "effect":
         path, body = "/render_chain", {"in_path": str(job["in"]), "chain": job.get("chain"), "tail": job.get("tail"),
@@ -99,7 +99,9 @@ def run_job(job: dict, *, timeout: int = JOB_TIMEOUT_SEC) -> dict:
         path, body = "/render_notes", {
             "preset": job.get("preset"), "plugin": job.get("plugin"), "params": job.get("params") or {},
             "notes": job.get("notes"), "tempo": job.get("tempo", 120), "length": job.get("length"),
-            "tail": job.get("tail"), "out_path": str(job["out"])}
+            "tail": job.get("tail"), "samples": job.get("samples"), "out_path": str(job["out"])}
+    elif op == "song":
+        path, body = "/render_song", {"song": job.get("song"), "track": job.get("track"), "out_path": str(job["out"])}
     else:
         raise PluginError(f"модуль VST: операция {op!r} не поддерживается")
     result = _request("POST", path, json={**body, "timeout": int(timeout)}, timeout=timeout + _MARGIN_SEC)

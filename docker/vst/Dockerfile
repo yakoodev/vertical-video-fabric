@@ -54,9 +54,9 @@ RUN pip install --no-cache-dir -r /tmp/vst-requirements.txt && rm /tmp/vst-requi
 
 COPY --from=vst-plugins /opt/vst3 /opt/vst3
 
-# Код: тот же app/audio_plugins.py, что у сервиса (один источник правды), и HTTP-обёртка.
+# Код: те же app/audio_plugins.py, audio_song.py, audio_plugin_host.py, что у сервиса (один источник правды), и HTTP-обёртка.
 WORKDIR /srv
-COPY app/__init__.py app/audio_plugins.py app/audio_plugin_presets.py /srv/app/
+COPY app/__init__.py app/audio_plugins.py app/audio_plugin_presets.py app/audio_plugin_host.py app/audio_song.py /srv/app/
 COPY docker/vst/server.py /srv/server.py
 
 # Плагины образа + свои в общем томе данных; кэш скана/описаний — /data/plugins/cache.

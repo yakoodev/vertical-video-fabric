@@ -41,10 +41,13 @@ services:
     environment:
       DATA_DIR: /data
       VST3_PATH: /opt/vst3:/data/plugins/vst3
+      # Работник плагинов (app/audio_plugin_host.py): задач параллельно и бюджет кэша загруженных плагинов.
+      VST_THREADS: ${VST_THREADS:-2}
+      VST_CACHE_MB: ${VST_CACHE_MB:-900}
     volumes:
       - vv-fabric-data:/data
     restart: unless-stopped
-    # Surge XT ~200 МБ на задачу, задачи по одной; потолок, чтобы чужой плагин не съел память машины.
+    # Surge XT ~115 МБ на экземпляр, кэш плагинов до VST_CACHE_MB; потолок, чтобы чужой плагин не съел память машины.
     mem_limit: ${VST_MEM_LIMIT:-2g}
     memswap_limit: ${VST_MEM_LIMIT:-2g}
     cpus: ${VST_CPUS:-2}

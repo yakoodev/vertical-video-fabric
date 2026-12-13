@@ -26,7 +26,7 @@ import { qk } from "@/api/keys";
 import { ApiError } from "@/api/client";
 import { useToast } from "@/components/Toast";
 import { LAYER_DND } from "@/pages/workspace/ClipTimeline";
-import { NotesDialog } from "@/pages/workspace/motion/NotesDialog";
+import { MusicDialog } from "@/pages/workspace/motion/music/MusicDialog";
 import { browserEnv } from "@/pages/workspace/motion/runtime";
 
 export type AddLayers = (layers: Layer[], camera?: CameraKey[]) => void;
@@ -742,14 +742,14 @@ export function SoundsPanel({ onAdd, clipDuration, clipId }: { onAdd: AddLayers;
     }) as Layer;
   return (
     <div className="lib-panel">
-      <button type="button" className="btn sm lib-notes-btn" onClick={() => setNotesOpen(true)} title="Сочинить кусок музыки: сетка нот на синтезаторе (Surge XT, Dexed) или барабанах → слой-дорожка">
-        🎹 Ноты…
+      <button type="button" className="btn sm lib-notes-btn" onClick={() => setNotesOpen(true)} title="Сочинить музыку: несколько дорожек (Surge XT, Dexed, барабаны со своими звуками), пиано-ролл → слой-дорожка">
+        🎹 Музыка…
       </button>
       {notesOpen ? (
-        <NotesDialog
+        <MusicDialog
           clipId={clipId}
           onClose={() => setNotesOpen(false)}
-          onDone={(res, pattern, label) => {
+          onDone={(res, song, label) => {
             setNotesOpen(false);
             onAdd([
               {
@@ -759,7 +759,7 @@ export function SoundsPanel({ onAdd, clipDuration, clipId }: { onAdd: AddLayers;
                 start: 0,
                 end: Math.round(res.duration * 1000) / 1000,
                 track: 0,
-                props: { asset_id: String(res.asset_id), mode: "track", role: "music", volume: 1, vst: { rendered: String(res.asset_id), source: String(res.asset_id), pattern } },
+                props: { asset_id: String(res.asset_id), mode: "track", role: "music", volume: 1, vst: { rendered: String(res.asset_id), source: String(res.asset_id), song } },
               } as Layer,
             ]);
           }}
