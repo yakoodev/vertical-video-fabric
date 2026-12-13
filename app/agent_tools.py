@@ -728,6 +728,8 @@ def registry() -> dict[str, Tool]:
         from app.media_tools import tools as media_tools
         # VST3-плагины: эффекты на файл/слой, ноты → звук (app/audio_plugins_api.py).
         from app.audio_plugins_api import tools as audio_plugin_tools
+        # Пакет правок клипа одним вызовом и одной отменой (app/command_batch.py).
+        from app.command_batch import tools as command_batch_tools
 
         _REGISTRY = {tool.name: tool for tool in [*_build_registry(), *audio_tools(), *cover_tools(), *lint_tools(),
                                                   *render_tools(), *webpage_tools(), *voice_tools(), *voice_splice_tools(),
@@ -736,7 +738,7 @@ def registry() -> dict[str, Tool]:
                                                   *amv_tools(), *clip_qc_tools(), *reference_compare_tools(),
                                                   *archive_photo_tools(),
                                                   *style_brief_tools(), *paper_tools(), *media_tools(),
-                                                  *audio_plugin_tools()]}
+                                                  *audio_plugin_tools(), *command_batch_tools()]}
     return _REGISTRY
 
 
@@ -811,7 +813,28 @@ def run_tool(ctx: ToolContext, name: str, args: dict | None, *, validate: bool =
 
     ``validate`` — вызов модели (MCP, чат, ИИ-монтажёр): аргументы сверяются со схемой (app/tool_args.py), лишний или
     пропущенный обязательный — отказ с ожидаемыми именами. Вызовы самого сервиса (API, сборки) не сверяются: они
-    передают свои поля. ``injected`` — что подставил вызывающий (чат — project_id проекта): это не ошибка модели."""
+    передают свои поля. ``injected`` — что подставил вызывающий (чат — project_id проекта): это не ошибка модели.
+    Вызов модели в контексте клипа пишется в журнал клипа (app/agent_repro.py) — его можно проиграть заново."""
+    clip_id = getattr(ctx, "clip_plan_id", None)
+    if not validate or clip_id is None:
+        return _run_tool(ctx, name, args, validate=validate, injected=injected)
+    import time as _time
+
+    from app import agent_repro
+
+    asked = {k: v for k, v in dict(args or {}).items() if k != "clip_id"}
+    started = _time.monotonic()
+    result, ok = _run_tool(ctx, name, args, validate=validate, injected=injected)
+    try:
+        mutating = bool(get_tool(name).mutating)
+    except KeyError:
+        mutating = False
+    agent_repro.log_call(clip_id, name, asked, ok, result, mutating=mutating, ms=(_time.monotonic() - started) * 1000)
+    return result, ok
+
+
+def _run_tool(ctx: ToolContext, name: str, args: dict | None, *, validate: bool = False,
+              injected: frozenset[str] = frozenset()) -> tuple[Any, bool]:
     try:
         tool = get_tool(name)
     except KeyError:

@@ -21,8 +21,15 @@ def _status_view(job: dict) -> dict:
            "status": job["status"], "created_at": job["created_at"], "started_at": job["started_at"],
            "finished_at": job["finished_at"]}
     if job["status"] in RJ.ACTIVE:
+        # Ход (stateless MCP — без notifications/progress): этап, шаги, доля этапа, прошло и оценка остатка.
+        for key in ("stage", "steps_done", "stage_progress", "elapsed_sec", "eta_seconds", "eta_basis",
+                    "cancel_requested"):
+            if job.get(key) is not None:
+                out[key] = job[key]
         out["note"] = ("рендер идёт (очередь тяжёлых задач — одно за раз, обычно 1–5 мин): "
-                       "render_status(render_id, wait_sec=30) ещё раз")
+                       "render_status(render_id, wait_sec=30) ещё раз; остановить — render_cancel(render_id)")
+        if job.get("cancel_requested"):
+            out["note"] = "отмена запрошена — рендер остановится на ближайшем шаге: render_status(render_id, wait_sec=10)"
         if job.get("note"):
             # Ждёт место в очереди или память машины (app/memory_guard.py) — причина как есть.
             out["waiting"] = job["note"]
@@ -42,6 +49,9 @@ def _status_view(job: dict) -> dict:
             out["note"] = f"файл готов, но {out['voice']}"
             out["next"] = ("сначала озвучка: check_voiceover(clip_id) — там fix у каждой находки; поправь, render_clip "
                            "снова. Такой ролик не выдавай за готовый")
+    elif job["status"] == "cancelled":
+        out["note"] = "рендер отменён (render_cancel): файла нет"
+        out["next"] = "поправь клип, если нужно, и запусти render_clip снова"
     else:
         out["error"] = job.get("error") or "рендер не удался"
         if job.get("result"):
@@ -105,6 +115,19 @@ def h_render_status(ctx: ToolContext, args: dict) -> dict:
     return _status_view(job)
 
 
+def h_render_cancel(ctx: ToolContext, args: dict) -> dict:
+    render_id = str(args.get("render_id") or "").strip().lstrip("#")
+    if not render_id:
+        raise ToolError("нужен render_id (из render_clip)")
+    job = RJ.cancel(render_id)
+    if job is None:
+        raise ToolError(f"нет задания рендера {render_id}: отменить можно только идущее задание render_clip (r…)")
+    out = _status_view(job)
+    if job["status"] not in RJ.ACTIVE:
+        out["note"] = f"задание уже закончено ({job['status']}) — отменять нечего"
+    return out
+
+
 def tools() -> list[Tool]:
     return [
         Tool(
@@ -124,7 +147,9 @@ def tools() -> list[Tool]:
             "рендера), video_url, длительность, размер и qc (отчёт проверки файла); voice — вердикт озвучки («озвучка "
             "с ошибками: …» — файл есть, но сдавать нельзя: check_voiceover и поправить); failed — error. wait_sec (до 50) — "
             "подождать окончания в этом вызове, чтобы не опрашивать часто. render_id — id задания (r…) из render_clip; "
-            "число — номер готового рендера (render_clip_id из get_clip / lint_clip): статус из базы. "
+            "число — номер готового рендера (render_clip_id из get_clip / lint_clip): статус из базы. Пока идёт — ход: "
+            "stage (этап), steps_done, stage_progress (доля этапа, если известна), elapsed_sec, eta_seconds (оценка "
+            "по прошлым рендерам, eta_basis); cancelled — отменён render_cancel. "
             "/ Status of a render_clip job (or of a finished render by its numeric render_clip_id).",
             _obj({"render_id": {"type": "string",
                                 "description": "id задания из render_clip (r…) или номер готового рендера render_clip_id"},
@@ -132,5 +157,15 @@ def tools() -> list[Tool]:
                                "description": "ждать окончания до N секунд (0 — ответить сразу)"}}, ["render_id"]),
             h_render_status, scope="global",
             label=lambda a: "Смотрю, как идёт рендер",
+        ),
+        Tool(
+            "render_cancel", "Останавливаю рендер",
+            "Отменить задание render_clip: идущий шаг рендера (ffmpeg / компоновщик) останавливается, задание — "
+            "status cancelled, файла нет. В очереди — отменится, как только дойдёт до первого шага (render_status "
+            "покажет cancel_requested). Закончено — ответит как есть. Зови, если запустил рендер не того клипа или "
+            "нашёл ошибку до конца рендера. / Cancel a running render_clip job.",
+            _obj({"render_id": {"type": "string", "description": "id задания из render_clip (r…)"}}, ["render_id"]),
+            h_render_cancel, mutating=True, scope="global",
+            label=lambda a: "Останавливаю рендер",
         ),
     ]

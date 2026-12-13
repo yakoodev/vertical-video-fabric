@@ -1,9 +1,15 @@
 """Звук по меткам, а не вручную (findings.md п. 53–55): только записи пака freesound (настоящие, CC0).
 
-* склейка / переход → whoosh, пик на склейке (начало звука за 50 мс до неё);
+* склейка / переход → whoosh, пик на склейке;
 * крик / громко (``audio_map.label_spans``) → «бум» (drama-boom), а на смехе/коротком громком — «динь» со
   вспышкой (``fx flash_frame``);
 * неловкая пауза после реплики дольше 1,5 с → «awkward» (в паке нет сверчков; ближайшая запись — record-scratch).
+
+Каждый звук ставится по своему паспорту (app/sfx_meta.py, ``app/sfx_meta.json``): начало слоя = событие −
+``sync.at`` — точка файла, которая должна совпасть с событием (у вжуха — пик пролёта, у «бума» — атака в начале,
+у райзера — вершина в конце). Раньше все сдвигались одинаково на 50 мс, и часть ударов промахивалась мимо склейки.
+Событие раньше точки синхронизации (начало ролика) — звук с 0 с, а лишнее начало файла пропускается (``offset``).
+Записи в паспорте нет — прежнее правило: вжух на 50 мс раньше склейки, остальное ровно на событие.
 
 Плотность ограничена: не больше ``MAX_PER_MIN`` звуков в минуту (скользящее окно 60 с) и не ближе
 ``MIN_GAP`` друг к другу; при споре важнее крик, потом склейка, потом пауза. ``check_sfx`` — замер: у каждой
@@ -28,8 +34,10 @@ MIN_GAP = 1.2
 SAME_KIND_GAP = 4.0  # один и тот же звук не чаще раза в 4 с (пилот GTA 6 v5: четыре «бума» за 4 с на крике)
 AWKWARD_PAUSE = 1.5
 SHOUT_MIN_SEC = 0.4
-CUT_LEAD = 0.05
+CUT_LEAD = 0.05  # только запасной: звук без записи в паспорте (app/sfx_meta.json)
 CUT_TOLERANCE = 0.05
+MIN_SOUND_SEC = 1.2
+SYNC_TAIL_SEC = 0.6  # после точки синхронизации звук звучит ещё не меньше стольких секунд
 FLASH_SEC = 0.25
 
 
@@ -100,8 +108,22 @@ def _would_exceed(kept: list[dict], t: float, max_per_min: int) -> bool:
     return False
 
 
+def _default_sync(kind: str) -> float:
+    return CUT_LEAD if kind == "transition" else 0.0
+
+
+def sound_sync(ref: str, kind: str = "") -> float:
+    """Секунда файла, которая должна совпасть с событием: из паспорта звука, иначе прежнее правило."""
+    from app.sfx_meta import sync_at
+
+    return sync_at(ref, _default_sync(kind))
+
+
 def sfx_layers(events: list[dict], available: Iterable[str], duration: float, prefix: str = "lsfx_") -> list[dict]:
-    """Слои ``audio`` (и вспышка ``fx flash_frame`` у «динь») по событиям; кинды без записи в паке пропускаются."""
+    """Слои ``audio`` (и вспышка ``fx flash_frame`` у «динь») по событиям; кинды без записи в паке пропускаются.
+    Звук встаёт так, чтобы его точка синхронизации (паспорт app/sfx_meta.json) пришлась ровно на событие."""
+    from app.sfx_meta import lookup, placement
+
     have = set(available)
     out: list[dict] = []
     for n, ev in enumerate(events):
@@ -109,12 +131,20 @@ def sfx_layers(events: list[dict], available: Iterable[str], duration: float, pr
         if not ref:
             continue
         t = float(ev["t"])
-        start = max(0.0, t - CUT_LEAD) if ev["kind"] == "transition" else t
-        end = min(duration, start + 1.2)
+        place = placement(ref, t, _default_sync(ev["kind"]))
+        start, offset = place["start"], place["offset"]
+        length = max(MIN_SOUND_SEC, place["sync_at"] + SYNC_TAIL_SEC) - offset
+        known = (lookup(ref) or {}).get("duration")
+        if known:
+            length = min(length, float(known) - offset)
+        end = min(duration, start + length)
         if end - start < 0.1:
             continue
+        props = {"asset_id": ref, "volume": VOLUME[ev["kind"]], "role": "sfx"}
+        if offset > 0:
+            props["offset"] = round(offset, 3)
         out.append({"id": f"{prefix}{n:02d}", "type": "audio", "name": f"Звук: {ev['kind']}", "start": round(start, 3),
-                    "end": round(end, 3), "props": {"asset_id": ref, "volume": VOLUME[ev["kind"]], "role": "sfx"}})
+                    "end": round(end, 3), "props": props})
         if ev["kind"] == "ding":
             out.append({"id": f"{prefix}{n:02d}f", "type": "fx", "name": "Вспышка", "start": round(t, 3),
                         "end": round(min(duration, t + FLASH_SEC), 3), "track": 9,
@@ -143,8 +173,10 @@ def check_sfx(layers: list[dict], cuts: Iterable[float], duration: float, droppe
         ref = str((layer.get("props") or {}).get("asset_id") or "")
         if not ref.startswith(f"sfx:{PACK}/") or (have is not None and ref.split("/", 1)[1] not in have):
             problems.append(f"{layer.get('id')}: {ref} не из пака {PACK}")
-        is_cut = "whoosh" in ref
-        peaks.append(float(layer["start"]) + (CUT_LEAD if is_cut else 0.0))
+        # Где звук «встречает» событие: начало слоя + точка синхронизации − пропущенное начало файла.
+        kind = "transition" if "whoosh" in ref else ""
+        offset = float((layer.get("props") or {}).get("offset") or 0.0)
+        peaks.append(float(layer["start"]) + sound_sync(ref, kind) - offset)
     dropped_t = {round(float(e["t"]), 3) for e in dropped or [] if e.get("kind") == "transition"}
     missing = [t for t in cuts if 0 < float(t) < duration and round(float(t), 3) not in dropped_t
                and not any(abs(p - float(t)) <= CUT_TOLERANCE + 1e-6 for p in peaks)]

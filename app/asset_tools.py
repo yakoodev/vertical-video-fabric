@@ -180,6 +180,14 @@ def h_search_pack(_ctx: ToolContext, args: dict) -> dict:
         for item in found.get("items") or []:
             entry = {k: item.get(k) for k in ("name", "tags", "duration") if item.get(k)}
             entry.update(pack=pack_id, kind=found.get("kind"), ref=_layer_ref(str(item.get("ref") or "")))
+            passport = item.get("passport") or {}
+            if passport.get("sync"):
+                # Паспорт звука (app/sfx_meta.json): слой audio ставь на «событие − sync_at».
+                entry["sync_at"] = passport["sync"].get("at")
+                entry["sync_meets"] = passport["sync"].get("meets")
+            for key in ("use_for", "avoid_for", "level_under_voice"):
+                if passport.get(key) not in (None, [], ""):
+                    entry[key] = passport[key]
             results.append(entry)
         if len(results) >= limit:
             break
@@ -596,7 +604,9 @@ def tools() -> list[Tool]:
             "search_pack", "Ищу в паке",
             "Поиск звуков/стикеров/мемов по словам (рус/англ): pack — конкретный пак, или kind "
             "(sfx/sticker/meme) — по всем пакам вида. Вернёт ref: sfx:<pack>/<file> для audio asset_id, "
-            "sticker:<pack>/<file> для image src. / Search sfx/sticker/meme packs.",
+            "sticker:<pack>/<file> для image src. У звуков — паспорт: sync_at (секунда файла, которая должна "
+            "совпасть с событием: слой audio ставь со start = событие − sync_at), use_for/avoid_for (когда ставить), "
+            "level_under_voice (на сколько дБ тише под речью). / Search sfx/sticker/meme packs.",
             _obj({"q": {"type": "string"}, "pack": {"type": "string"},
                   "kind": {"type": "string", "enum": ["sfx", "sticker", "meme"]}, "limit": {"type": "integer"}}),
             h_search_pack, scope="global",

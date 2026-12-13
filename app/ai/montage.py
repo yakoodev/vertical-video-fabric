@@ -21,6 +21,7 @@ from typing import Any, Callable
 
 from app.ai.gemini import GeminiClient, _extract_response_text
 from app.clip_spec import MAX_PIECES, SpecError, export_spec, validate_spec
+from app.pacing_rules import PROMPT_RULES as PACING_PROMPT
 from app.settings import settings
 from app.store import MAX_SEGMENT_DURATION_SEC, MIN_SEGMENT_DURATION_SEC
 from app.transitions import FRAG_REJECTED, SFX_KINDS, TRANSITIONS
@@ -54,6 +55,7 @@ RULES = f"""\
    клип почти как есть.
 6. Бой в игре — история целиком: от первого урона до последнего нока/убийства и реакции. Не выкидывай
    ноки из середины боя и его начало; режь только пробежку, лут, возрождение, камеру в пустоту.
+{PACING_PROMPT}
 
 Ограничения (иначе правка не пройдёт проверку):
 - каждый кусок {MIN_SEGMENT_DURATION_SEC}–{MAX_SEGMENT_DURATION_SEC} с, не больше {MAX_PIECES} кусков;
@@ -456,6 +458,22 @@ def diff(old: dict, new: dict) -> dict:
     }
 
 
+def pacing_review(store: Any, spec: dict, source_id: Any = None) -> list[str]:
+    """Правила темпа (app/pacing_rules.py) для клипа-файла: сцены по кускам, хук и слова — по расшифровке
+    источника (``source_id``; без него — из ``spec.source``)."""
+    from app.pacing_rules import check_montage
+
+    try:
+        sid = source_id if source_id is not None else (spec.get("source") or {}).get("id")
+        cues = store.get_source_transcript(int(sid))
+    except Exception:  # noqa: BLE001 - без расшифровки проверяется только число сцен
+        cues = []
+    try:
+        return check_montage(list(spec.get("pieces") or []), cues)
+    except Exception:  # noqa: BLE001 - обзор — подсказка, а не причина сорвать предложение
+        return []
+
+
 def propose_montage(
     store: Any,
     clip_plan_id: int,
@@ -514,6 +532,8 @@ def propose_montage(
                 "spec": new_spec,
                 "diff": diff(spec, new_spec),
                 "rationale": [str(r) for r in proposal.get("rationale") or []],
+                # Темп (хук, сцены, длина сцены по словам) — предупреждения для обзора, правку не валят.
+                "pacing": pacing_review(store, new_spec, spec["source"].get("id")),
                 "attempts": attempt,
                 "model": used_model,
                 "has_transcript": context["has_transcript"],

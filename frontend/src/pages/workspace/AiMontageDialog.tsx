@@ -201,6 +201,16 @@ export function AiMontageDialog({
                 ))}
               </ul>
             ) : null}
+            {proposal.pacing?.length ? (
+              <div className="aim-pacing">
+                <div className="muted">Темп — проверь перед применением:</div>
+                <ul className="aim-why">
+                  {proposal.pacing.map((p, i) => (
+                    <li key={i}>⚠ {p}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
