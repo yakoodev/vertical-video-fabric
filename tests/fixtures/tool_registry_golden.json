@@ -1483,12 +1483,23 @@
 {
 "name": "render_status",
 "title": "Смотрю рендер",
-"description": "055cd4556923d743",
+"description": "a56bea18cd22ffaa",
 "parameters": "3e4e1191ff76aae5",
 "mutating": false,
 "scope": "global",
 "module": null,
 "handler": "h_render_status",
+"label": true
+},
+{
+"name": "render_cancel",
+"title": "Останавливаю рендер",
+"description": "571829f20cbbbeee",
+"parameters": "7e47b601b6994441",
+"mutating": true,
+"scope": "global",
+"module": null,
+"handler": "h_render_cancel",
 "label": true
 },
 {
@@ -2083,6 +2094,17 @@
 "cost": [
 "cpu"
 ]
+},
+{
+"name": "command_batch",
+"title": "Пакет правок",
+"description": "44257c1c01f116db",
+"parameters": "8edd486d3397247a",
+"mutating": true,
+"scope": "clip",
+"module": null,
+"handler": "h_command_batch",
+"label": true
 }
 ],
 "discovery": [

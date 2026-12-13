@@ -540,7 +540,9 @@ CORE_TOOLS: frozenset[str] = frozenset({
     # клип против референса цифрами, лист «референс и наш», кадры «до | после» правки (app/reference_compare_tools.py)
     "compare_to_reference", "reference_compare_sheet", "fix_proof",
     # рендер клипа заданием (app/render_tools.py): без него нечего сдавать
-    "render_clip", "render_status",
+    "render_clip", "render_status", "render_cancel",
+    # пакет правок клипа одним вызовом и одной отменой (app/command_batch.py)
+    "command_batch",
     # «Лента» готовых работ (app/feed_tools.py): сдать версию, вердикт владельца, отметка «выложено»
     "feed_create_work", "feed_add_version", "feed_set_status", "feed_mark_posted", "feed_list", "feed_request_ab",
     # независимый критик готового ролика перед сдачей (app/critique_tools.py)

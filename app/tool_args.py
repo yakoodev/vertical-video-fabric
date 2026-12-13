@@ -39,6 +39,9 @@ SYNONYMS: dict[str, tuple[str, ...]] = {
 }
 _DEPTH = 3
 _cache: dict[int, frozenset[str]] = {}
+# Код JSON-RPC «неверные параметры» (правила MCP filmcraft docs/agents.md: незнакомый ключ — -32602 с перечнем
+# допустимых). Отказ идёт результатом инструмента с isError (его видит модель), код — в поле ``code``.
+INVALID_PARAMS = -32602
 
 
 # --------------------------------------------------------------------------- #
@@ -231,7 +234,7 @@ def check_args(tool: Any, args: dict, injected: Any = ()) -> dict | None:
         problems.append(f"нет обязательного аргумента {key}" + (f" ({kind})" if kind else "")
                         + (f": {about}" if about else ""))
     error = f"{tool.name}: " + "; ".join(problems) + f". Ожидаются: {expected}"
-    out: dict = {"ok": False, "error": error, "problems": problems, "expected": allowed}
+    out: dict = {"ok": False, "error": error, "problems": problems, "expected": allowed, "code": INVALID_PARAMS}
     if unknown:
         out["unknown"] = unknown
     if hints:
@@ -239,3 +242,20 @@ def check_args(tool: Any, args: dict, injected: Any = ()) -> dict | None:
     if missing:
         out["missing"] = missing
     return out
+
+
+def _no_keys(_ctx: Any, _args: dict) -> None:
+    return None
+
+
+def check_schema_args(name: str, schema: Any, args: dict) -> dict | None:
+    """То же, что ``check_args``, для инструментов MCP без обработчика реестра (голосовой монтаж, указатели
+    монтажки, find_tools, call_tool, пакет правок): допустимы только поля схемы ``inputSchema``. None — всё в порядке."""
+    from types import SimpleNamespace
+
+    schema = schema if isinstance(schema, dict) else {}
+    props = schema.get("properties") if isinstance(schema.get("properties"), dict) else {}
+    required = [r for r in schema.get("required") or [] if isinstance(r, str)]
+    holder = SimpleNamespace(name=name, parameters={"type": "object", "properties": props, "required": required},
+                             handler=_no_keys)
+    return check_args(holder, args)

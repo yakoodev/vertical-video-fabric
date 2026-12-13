@@ -85,7 +85,11 @@ voice_splice(pieces, clip_id, to_layer).
 Готовые сценарии — MCP prompts scenario-* (рилс из стрима, проверка перед выкладкой, мем по шаблону, объяснялка с
 маскотом, перемонтаж по комментариям владельца).
 Длинные описания инструментов здесь укорочены («… Полностью — describe_tool»): правила и примеры — describe_tool(name).
-Аргументы сверяются со схемой: лишний или пропущенный — ошибка с ожидаемыми именами и «может, …?».
+Аргументы сверяются со схемой: лишний или пропущенный — ошибка с ожидаемыми именами и «может, …?» (code -32602).
+Много правок одного клипа — command_batch(clip_id, commands [{name, arguments}]): всё сверяется до первой правки,
+одна отмена на пакет, команда не прошла — пакет откатан целиком. Вызовы правок пишутся в журнал клипа (JSONL,
+GET /api/clip-plans/{id}/agent-calls) — баг агента воспроизводится тем же порядком вызовов.
+Рендер идёт заданием: render_status показывает этап, долю этапа и eta_seconds; не тот клип — render_cancel(render_id).
 «Готово»/«отрендерено» — только после render_status со status done.
 Что можно без владельца, решает он в настройках проекта: get_agent_settings (ждать ли ответов, стоп на списке клипов,
 траты, публикация). Отказ называет настройку и где её менять: перескажи ему, сам не меняй и не обходи.
@@ -169,6 +173,20 @@ def api_agent_clear(clip_plan_id: int) -> dict:
         return {"deleted": editor_agent.clear_chat(_store(), clip_plan_id)}
     except editor_agent.AgentBusy as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get(
+    "/api/clip-plans/{clip_plan_id}/agent-calls",
+    tags=["AI agent"],
+    summary="Журнал вызовов агента по клипу (JSONL) — проиграть заново: tools/agent_replay.py",
+    dependencies=_auth,
+)
+def api_agent_calls(clip_plan_id: int, limit: int | None = None) -> Response:
+    from app import agent_repro
+
+    rows = agent_repro.read_log(clip_plan_id, limit=max(1, min(int(limit), 5000)) if limit else None)
+    text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+    return Response(text, media_type="application/x-ndjson; charset=utf-8")
 
 
 @router.get("/api/agent/tools", tags=["AI agent"], summary="Инструменты ИИ-монтажёра (общие с MCP)", dependencies=_auth)
@@ -279,9 +297,32 @@ def mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | No
     """Вызов инструмента → MCP CallToolResult (text + image). ``project_hint`` — проект работы клиента
     (``/mcp?project_id=N``): списки и новые холсты — в нём. Вызвать можно ЛЮБОЙ инструмент каталога, даже не
     перечисленный в tools/list; ``tools_mode`` — режим списка клиента (для поля ``listed`` у find_tools)."""
+    from app import agent_repro
+
+    with agent_repro.source("mcp"):
+        return _mcp_call_tool(store, name, arguments, project_hint, tools_mode)
+
+
+def _schema_refusal(name: str, schema: Any, arguments: dict) -> dict | None:
+    """Строгие аргументы и у инструментов вне реестра (find_tools, call_tool, голосовой монтаж, указатели):
+    незнакомый ключ — отказ с перечнем допустимых (код -32602 в ответе), а не молчаливый пропуск."""
+    from app.tool_args import check_schema_args
+
+    bad = check_schema_args(name, schema, dict(arguments or {}))
+    return _json_result(bad, True) if bad else None
+
+
+def _mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | None = None,
+                   tools_mode: Any = None) -> dict:
     from app import editor_pointers, mcp_catalog, voice_edit_mcp
     from app.clip_history import snapshot
 
+    # call_tool сверяется ниже по-своему: аргументы рядом с name (а не в arguments) — тоже понимаем.
+    if name == mcp_catalog.FIND_TOOLS or name in voice_edit_mcp.NAMES or name in editor_pointers.NAMES:
+        own = {t["name"]: t for t in [*mcp_catalog.meta_tools(), *voice_edit_mcp.tool_list(), *editor_pointers.tool_list()]}
+        refusal = _schema_refusal(name, (own.get(name) or {}).get("inputSchema"), dict(arguments or {}))
+        if refusal is not None:
+            return refusal
     if name == mcp_catalog.FIND_TOOLS:
         catalog = mcp_tool_list(store)
         listed = {t["name"] for t in mcp_listed_tools(store, tools_mode)}
@@ -299,7 +340,15 @@ def mcp_call_tool(store: Any, name: str, arguments: dict, project_hint: int | No
         if extra and not inner_args:
             # Модель положила аргументы рядом с name, а не в arguments — так тоже поймём.
             inner_args = {k: args[k] for k in extra}
-        return mcp_call_tool(store, inner.strip(), inner_args, project_hint, tools_mode)
+        elif extra == ["clip_id"] and "clip_id" not in inner_args:
+            inner_args = {**inner_args, "clip_id": args["clip_id"]}  # клип рядом с name — понятно, чей
+        elif extra:
+            # И arguments, и что-то рядом: рядом лежащее молча потерялось бы — отказ с перечнем.
+            return _json_result({"ok": False, "code": -32602, "unknown": extra, "expected": ["name", "arguments"],
+                                 "error": f"call_tool: неизвестные аргументы {', '.join(extra)}. Ожидаются: name* "
+                                          "(string), arguments (object) — аргументы инструмента кладутся в arguments"},
+                                True)
+        return _mcp_call_tool(store, inner.strip(), inner_args, project_hint, tools_mode)
     if name in voice_edit_mcp.NAMES or name in editor_pointers.NAMES:
         if name in voice_edit_mcp.NAMES:
             payload = voice_edit_mcp.call(store, name, dict(arguments or {}))
