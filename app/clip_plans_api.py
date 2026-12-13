@@ -586,6 +586,11 @@ def build_clip_plans_router(
                 # Концовку ставит агент/бренд (app/end_screen.py): редактор без этого поля её не стирает.
                 current = get_store().get_clip_plan(clip_plan_id, include_segments=False).get("render_settings") or {}
                 settings_in["end_screen"] = current.get("end_screen")
+            if "takes" not in settings_in:
+                # Дубли слоёв и кусков (app/takes.py): панель их не шлёт — сохранённые остаются.
+                current = get_store().get_clip_plan(clip_plan_id, include_segments=False).get("render_settings") or {}
+                if current.get("takes"):
+                    settings_in["takes"] = current["takes"]
             if "style" not in settings_in:
                 # Стиль ролика ставит apply_style / кнопка «Стиль»: автосохранение редактора без поля его не стирает.
                 current = get_store().get_clip_plan(clip_plan_id, include_segments=False).get("render_settings") or {}

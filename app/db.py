@@ -640,6 +640,10 @@ class Database:
             from app.frame_marks import ensure_schema as ensure_frame_marks_schema
 
             ensure_frame_marks_schema(conn)
+            # Метки агента на таймлайне: вопрос/заметка/проблема на отрезке, ветка ответов (app/tacks.py).
+            from app.tacks import ensure_schema as ensure_tacks_schema
+
+            ensure_tacks_schema(conn)
             # Автопилот канала: очередь одобрения, лента, расписание, Telegram, чат проекта (app/autopilot.py).
             from app.autopilot import ensure_autopilot_schema
 

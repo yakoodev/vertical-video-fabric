@@ -67,6 +67,72 @@
 "label": true
 },
 {
+"name": "tacks",
+"title": "Смотрю метки и ответы",
+"description": "7b9e3930f5890b48",
+"parameters": "0f02c82c0dbba26e",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_tacks",
+"label": true
+},
+{
+"name": "pin_tack",
+"title": "Ставлю метку владельцу",
+"description": "fa7a15559505570e",
+"parameters": "6e4c163cb3859714",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_pin_tack",
+"label": true
+},
+{
+"name": "reply_tack",
+"title": "Отвечаю в метке",
+"description": "b8146c0b3d8c150d",
+"parameters": "9b809c3ddcab8a6d",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_reply_tack",
+"label": true
+},
+{
+"name": "takes",
+"title": "Смотрю дубли",
+"description": "a10e42068176de51",
+"parameters": "47055dafa1144126",
+"mutating": false,
+"scope": "clip",
+"module": null,
+"handler": "h_takes",
+"label": false
+},
+{
+"name": "add_takes",
+"title": "Предлагаю варианты",
+"description": "862e5e01a99f88ec",
+"parameters": "f046f618415d2763",
+"mutating": true,
+"scope": "clip",
+"module": null,
+"handler": "h_add_takes",
+"label": true
+},
+{
+"name": "select_take",
+"title": "Выбираю дубль",
+"description": "1cb956d3735d0316",
+"parameters": "423f2b791ecab057",
+"mutating": true,
+"scope": "clip",
+"module": null,
+"handler": "h_select_take",
+"label": true
+},
+{
 "name": "find_noises",
 "title": "Ищу посторонние звуки",
 "description": "04c14bb3dad998dd",

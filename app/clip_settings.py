@@ -205,6 +205,13 @@ def normalize_render_settings(raw: object) -> dict:
     }
     # Правки и замки человека (app/human_edits.py): только непустые — клип без них нормализуется как раньше.
     out.update(normalize_marks(src, layers))
+    # Дубли слоёв и кусков (app/takes.py): варианты рядом с живым, в рендер идёт выбранный. Только непустые.
+    if src.get("takes"):
+        from app.takes import normalize_takes
+
+        takes = normalize_takes(src.get("takes"), layers)
+        if takes:
+            out["takes"] = takes
     return out
 
 

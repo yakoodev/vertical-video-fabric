@@ -106,8 +106,10 @@ def tool_groups(catalog: list[dict]) -> dict[str, tuple[str, list[str]]]:
                       "вопросы по стриму", project)
     out["voice_edit"] = ("голосовой монтаж «Claude по подписке»: взять команду из монтажки, журнал, закрыть",
                          [n for n in voice_edit_mcp.NAMES if n in known])
-    out["editor"] = ("открытая монтажка: на что указывает владелец, его пометки на кадре (1A, 1B…)",
-                     [n for n in (*editor_pointers.NAMES, "frame_marks", "resolve_frame_marks") if n in known])
+    out["editor"] = ("открытая монтажка: на что указывает владелец, его пометки на кадре (1A, 1B…), твои метки-вопросы "
+                     "на таймлайне и дубли (варианты слоёв и кусков)",
+                     [n for n in (*editor_pointers.NAMES, "frame_marks", "resolve_frame_marks", "tacks", "pin_tack",
+                                  "reply_tack", "takes", "add_takes", "select_take") if n in known])
     taken = {n for _d, members in out.values() for n in members}
     out["other"] = ("остальное", [n for n in names if n not in taken])
     return {g: v for g, v in out.items() if v[1]}

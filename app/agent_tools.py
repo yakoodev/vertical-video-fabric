@@ -121,6 +121,8 @@ from app.asset_tools import tools as asset_tools
 from app.brand_tools import tools as brand_tools
 from app.cut_tools import tools as cut_tools
 from app.frame_marks_tools import tools as frame_marks_tools
+from app.tacks_tools import tools as tacks_tools
+from app.takes_tools import tools as takes_tools
 from app.framing_tools import tools as framing_tools
 from app.layer_tools import tools as layer_tools
 from app.layer_groups import tools as group_tools
@@ -583,6 +585,7 @@ def clip_warnings(ctx: ToolContext) -> list[str]:
 # новый инструмент, которого здесь нет, встаёт в конец.
 TOOL_ORDER = (
     "get_clip", "get_transcript", "export_timeline_package", "view_frame", "frame_marks", "resolve_frame_marks",
+    "tacks", "pin_tack", "reply_tack", "takes", "add_takes", "select_take",
     "find_noises", "listen", "contact_sheet",
     "source_contact_sheet", "source_loudness", "chat_activity", "get_chat", "set_source_audio",
     "get_motion_reference", "get_motion_rules", "get_scene_reference", "preview_scene_frame", "add_layers", "add_pngtuber",
@@ -677,7 +680,8 @@ def _build_registry() -> list[Tool]:
     rank = {name: index for index, name in enumerate(TOOL_ORDER)}
     entries = [*_clip_view_tools(), *subtitle_tools(), *asset_tools(), *framing_tools(), *layer_tools(), *group_tools(),
                *motion_template_tools(), *phrase_graphics_tools(), *style_tools(), *presets3d_tools(), *sound_tools(),
-               *cut_tools(), *source_tools(), *brand_tools(), *frame_marks_tools()]
+               *cut_tools(), *source_tools(), *brand_tools(), *frame_marks_tools(), *tacks_tools(),
+               *takes_tools()]
     return sorted(entries, key=lambda tool: rank.get(tool.name, len(rank)))
 
 

@@ -360,6 +360,13 @@ def run_agent(
     marks_block, mark_images = _frame_marks_context(store, clip_plan_id, message)
     if marks_block:
         first += f"\n\n---\n{marks_block}"
+    from app import tacks as TC
+    from app import takes as TK
+
+    # Свои метки-вопросы на таймлайне с ответами владельца и дубли слоёв/кусков (app/tacks.py, app/takes.py).
+    for block in (TC.open_block(store, clip_plan_id), TK.prompt_block(store, clip_plan_id)):
+        if block:
+            first += f"\n\n---\n{block}"
     contents = _history_contents(history or []) + [{"role": "user", "parts": [{"text": first}, *mark_images]}]
     if len(contents) > 1 and contents[-2]["role"] == "user":  # история кончилась вопросом без ответа
         contents[-2]["parts"][0]["text"] += "\n\n(ответа не было)"

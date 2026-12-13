@@ -533,6 +533,10 @@ CORE_TOOLS: frozenset[str] = frozenset({
     "get_clip", "get_transcript", "view_frame", "contact_sheet", "source_contact_sheet", "source_loudness",
     # пометки владельца на кадре для ИИ-правок (app/frame_marks_tools.py)
     "frame_marks", "resolve_frame_marks",
+    # метки агента на таймлайне — вопросы владельцу с ответами (app/tacks_tools.py)
+    "tacks", "pin_tack", "reply_tack",
+    # дубли слоёв и кусков: варианты, в рендер идёт выбранный (app/takes_tools.py)
+    "takes", "add_takes", "select_take",
     # события геймплея записи игры (app/game_events_tools.py): нокауты, убийства, смерть, бои
     "game_events",
     "export_timeline_package",

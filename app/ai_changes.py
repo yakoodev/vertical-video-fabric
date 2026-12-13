@@ -31,8 +31,9 @@ ORIGINS = {
 OPEN = "open"
 MAX_STEPS = 60
 MAX_SUB_ITEMS = 12
-# Служебные поля настроек: не правки монтажа.
-_SKIP_RENDER = {"layers", "locks", "overrides"}
+# Служебные поля настроек: не правки монтажа. Дубли (app/takes.py) — часть своего слоя или куска: смена варианта
+# видна правкой слоя, откат слоя возвращает и его дубли.
+_SKIP_RENDER = {"layers", "locks", "overrides", "takes"}
 _META = {"title": "Название", "description": "Описание", "notes": "Заметки"}
 _SETTING_RU = {
     "transition": "Переход", "subs_on": "Субтитры вкл.", "inserts": "Вставки", "camera": "Камера",
@@ -134,22 +135,45 @@ def _num(value: Any) -> float | None:
         return None
 
 
-def _layer_items(old: list, new: list) -> list[dict]:
+def _takes_map(render: dict, target: str) -> dict[str, dict]:
+    """Группы дублей (app/takes.py) одного вида: {id: группа}."""
+    return {str(g.get("id")): g for g in render.get("takes") or []
+            if isinstance(g, dict) and g.get("target") == target}
+
+
+def _takes_detail(old: dict | None, new: dict | None) -> str:
+    if old == new:
+        return ""
+    if not old:
+        return f"дубли: {len((new or {}).get('items') or [])} вар."
+    if not new:
+        return "дубли убраны"
+    if old.get("selected") != new.get("selected"):
+        label = next((i.get("label") for i in new.get("items") or [] if i.get("id") == new.get("selected")), "")
+        return f"выбран дубль «{label}»" if label else "выбран другой дубль"
+    return f"дубли: {len(new.get('items') or [])} вар."
+
+
+def _layer_items(old: list, new: list, old_takes: dict | None = None, new_takes: dict | None = None) -> list[dict]:
     from app.human_edits import changed_paths, path_title
 
     def by_id(layers: Any) -> dict[str, dict]:
         return {str(l.get("id")): l for l in layers or [] if isinstance(l, dict) and l.get("id") is not None}
 
     a, b = by_id(old), by_id(new)
+    old_takes, new_takes = old_takes or {}, new_takes or {}
     items: list[dict] = []
     for lid, layer in b.items():
         base = {"group": "layers", "key": f"layer:{lid}", "revert_key": f"layer:{lid}", "revertable": True,
                 "t0": _num(layer.get("start")), "t1": _num(layer.get("end"))}
+        takes = _takes_detail(old_takes.get(lid), new_takes.get(lid))
         if lid not in a:
-            items.append({**base, "change": "added", "label": _layer_label(layer)})
-        elif a[lid] != layer:
-            paths = changed_paths(a[lid], layer)
-            detail = ", ".join(dict.fromkeys(path_title(p) for p in paths[:6])) if paths else "порядок или служебные поля"
+            items.append({**base, "change": "added", "label": _layer_label(layer), **({"detail": takes} if takes else {})})
+        elif a[lid] != layer or takes:
+            paths = changed_paths(a[lid], layer) if a[lid] != layer else []
+            detail = ", ".join(dict.fromkeys(path_title(p) for p in paths[:6])) if paths else (
+                "" if takes else "порядок или служебные поля")
+            detail = takes if not detail else (f"{takes}: {detail}" if takes else detail)
             items.append({**base, "change": "changed", "label": _layer_label(layer), "detail": detail})
     order_a = [i for i in a if i in b]
     order_b = [i for i in b if i in a]
@@ -248,8 +272,16 @@ def diff(before: dict, after: dict) -> list[dict]:
     old_spec, new_spec = dict(before.get("spec") or {}), dict(after.get("spec") or {})
     old_render = old_spec.get("render") if isinstance(old_spec.get("render"), dict) else {}
     new_render = new_spec.get("render") if isinstance(new_spec.get("render"), dict) else {}
-    items = _layer_items(old_render.get("layers") or [], new_render.get("layers") or [])
-    items += _piece_items(list(old_spec.get("pieces") or []), list(new_spec.get("pieces") or []))
+    items = _layer_items(old_render.get("layers") or [], new_render.get("layers") or [],
+                         _takes_map(old_render, "layer"), _takes_map(new_render, "layer"))
+    pieces = _piece_items(list(old_spec.get("pieces") or []), list(new_spec.get("pieces") or []))
+    old_pt, new_pt = _takes_map(old_render, "piece"), _takes_map(new_render, "piece")
+    if old_pt != new_pt and not pieces:
+        # Дубли кусков без правки самих кусков (агент предложил варианты): откат — вместе с кусками.
+        details = [d for d in (_takes_detail(old_pt.get(k), new_pt.get(k)) for k in dict.fromkeys([*old_pt, *new_pt])) if d]
+        pieces = [{"group": "pieces", "key": "pieces:takes", "revert_key": "pieces", "revertable": True,
+                   "change": "changed", "label": "Дубли кусков", "detail": "; ".join(details)[:120]}]
+    items += pieces
     if "subtitles" in before or "subtitles" in after:
         items += _sub_items(before.get("subtitles"), after.get("subtitles"))
     for key in sorted((set(old_render) | set(new_render)) - _SKIP_RENDER):
@@ -344,11 +376,13 @@ def _patched(before: dict, current: dict, key: str) -> dict:
         else:
             raise KeyError(f"слоя {lid} нет ни в клипе, ни в точке возврата")
         render["layers"] = layers
+        _restore_takes(render, old_render, "layer", lid)
     elif key == "layers:order":
         rank = {str(l.get("id")): i for i, l in enumerate(old_render.get("layers") or []) if isinstance(l, dict)}
         render["layers"] = sorted(render.get("layers") or [], key=lambda l: rank.get(str(l.get("id")), len(rank)))
     elif key == "pieces":
         spec["pieces"] = old_spec.get("pieces") or []
+        _restore_takes(render, old_render, "piece", None)
     elif key == "subtitles":
         state["subtitles"] = before.get("subtitles")
     elif key.startswith("set:"):
@@ -365,6 +399,19 @@ def _patched(before: dict, current: dict, key: str) -> dict:
     else:
         raise KeyError(f"неизвестная правка: {key}")
     return state
+
+
+def _restore_takes(render: dict, old_render: dict, target: str, gid: str | None) -> None:
+    """Дубли слоя ``gid`` (или все дубли кусков) — как в точке возврата: вариант и его дубли откатываются вместе."""
+    def mine(g: Any) -> bool:
+        return isinstance(g, dict) and g.get("target") == target and (gid is None or str(g.get("id")) == gid)
+
+    groups = [g for g in render.get("takes") or [] if not mine(g)]
+    groups += [g for g in old_render.get("takes") or [] if mine(g)]
+    if groups:
+        render["takes"] = groups
+    else:
+        render.pop("takes", None)
 
 
 def revert(store: Any, clip_plan_id: int, session_id: int | None = None, key: str | None = None) -> dict:
