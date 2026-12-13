@@ -3,9 +3,15 @@
  * камере (наземные стоят низом на земле), фокус-линии — на весь кадр (плоскость перед камерой). Плоские цвета,
  * жёсткие края, обводка; смена рисунка — по расписанию (на двойках/тройках, холд ключевого) — кадр зависит только
  * от t: рисунок перерисовывается, когда меняется его номер, а фокус-линии (центр идёт за героем) — каждый кадр.
+ *
+ * Свет эффекта (``light``, celfx_light.ts): точечный свет в точке эффекта (над основанием), сила и цвет — по фазам
+ * и с мерцанием на двойках; тёплая подсветка сцены (ambient, ``spill``) и ореол-спрайт позади рисунка (без bloom).
+ * Свет создаётся сразу и не прячется (visible = false пересобрал бы шейдеры) — вне эффекта у него сила 0.
  */
 import * as THREE from "three";
 import { FX_FRAME, fxDrawing, fxDrawingAt, fxStart, type CelFxSpec, type Drawing, type Layer } from "./celfx_shapes.ts";
+import { fxLightAt, fxLightOpts, type FxLightOpts } from "./celfx_light.ts";
+import { haloSprite } from "../post.ts";
 
 export type { CelFxSpec };
 
@@ -93,6 +99,7 @@ interface Item {
   obj: THREE.Sprite | THREE.Mesh;
   drawn: number;
   anchor: THREE.Vector3 | null;
+  light: { opts: FxLightOpts; point: THREE.PointLight; amb: THREE.AmbientLight | null; halo: THREE.Sprite | null } | null;
 }
 
 export class CelFx {
@@ -134,8 +141,51 @@ export class CelFx {
       obj.userData.outline = false;
       obj.name = `celfx:${s.type}`;
       scene.add(obj);
-      this.items.push({ spec: s, screen, canvas, g, tex, obj, drawn: -1, anchor: null });
+      this.items.push({ spec: s, screen, canvas, g, tex, obj, drawn: -1, anchor: null, light: screen ? null : this.makeLight(s, scene) });
     }
+  }
+
+  private makeLight(s: CelFxSpec, scene: THREE.Scene): Item["light"] {
+    const o = fxLightOpts(s);
+    if (!o) return null;
+    const point = new THREE.PointLight(o.color || "#ff9a3a", 0, o.radius, o.decay);
+    point.name = `celfx-light:${s.type}`;
+    if (o.shadow) {
+      point.castShadow = true;
+      point.shadow.mapSize.set(512, 512);
+      point.shadow.bias = -0.003;
+      point.shadow.normalBias = 0.03;
+      point.shadow.camera.near = 0.1;
+      point.shadow.camera.far = Math.max(4, o.radius);
+    }
+    scene.add(point);
+    const amb = o.spill > 0 ? new THREE.AmbientLight(o.color || "#ff9a3a", 0) : null;
+    if (amb) {
+      amb.name = `celfx-spill:${s.type}`;
+      scene.add(amb);
+    }
+    let halo: THREE.Sprite | null = null;
+    if (o.halo > 0) {
+      const sc = s.scale ?? 0.6;
+      halo = haloSprite(o.color || "#ff8a2a", sc * 2.4 * o.halo);
+      // За рисунком: свой порядок ниже, глубину проверяет (герой перед огнём закрывает ореол).
+      halo.renderOrder = 4;
+      halo.material.opacity = 0;
+      halo.visible = false;
+      halo.name = `celfx-halo:${s.type}`;
+      scene.add(halo);
+    }
+    return { opts: o, point, amb, halo };
+  }
+
+  /** Свет эффектов на t: {тип: {k, color, phase}} — для журнала кадра. */
+  lights(t: number, fps: number): Record<string, { k: number; color: string; phase: string }> {
+    const out: Record<string, { k: number; color: string; phase: string }> = {};
+    this.items.forEach((it, i) => {
+      const L = it.light ? fxLightAt(it.spec, t, fps) : null;
+      if (L) out[`${it.spec.type}#${i}`] = { ...L, k: Math.round(L.k * 1000) / 1000 };
+    });
+    return out;
   }
 
   /** Какие эффекты видны на t (для журнала кадра). */
@@ -152,9 +202,35 @@ export class CelFx {
       const s = it.spec, f = FX_FRAME[s.type];
       const st = fxDrawingAt(s, t, fps);
       it.obj.visible = !!st;
+      const L = it.light;
+      if (L) {
+        L.point.intensity = 0;
+        if (L.amb) L.amb.intensity = 0;
+        if (L.halo) L.halo.visible = false;
+      }
       if (!st) continue;
       const follow = s.follow ?? f.follow;
       const p = where(s, follow ? t : fxStart(s));
+      if (L && p) {
+        const lt = fxLightAt(s, t, fps);
+        if (lt && lt.k > 0) {
+          const sc = s.scale ?? 0.6;
+          const o = L.opts;
+          L.point.position.set(p.x + o.offset[0], p.y + o.offset[1] + (sc / f.aspect) * o.lift, p.z + o.offset[2]);
+          L.point.color.set(lt.color);
+          L.point.intensity = o.intensity * lt.k;
+          if (L.amb) {
+            L.amb.color.set(lt.color);
+            L.amb.intensity = o.spill * Math.min(1.5, lt.k);
+          }
+          if (L.halo) {
+            L.halo.position.copy(L.point.position);
+            L.halo.material.color.set(lt.color);
+            L.halo.material.opacity = Math.min(1, 0.4 * lt.k);
+            L.halo.visible = true;
+          }
+        }
+      }
       if (it.screen) {
         // Плоскость на весь кадр перед камерой; центр фокус-линий — проекция точки эффекта (или середина кадра).
         const d = Math.max(camera.near * 4, 0.05);
@@ -176,10 +252,12 @@ export class CelFx {
       if (p) it.obj.position.copy(p);
       const sc = s.scale ?? 0.6;
       it.obj.scale.set(sc, sc / f.aspect, 1);
-      if (it.drawn !== st.d) {
-        paintDrawing(it.g, fxDrawing(s, st.d, st.n), it.canvas.width, it.canvas.height);
+      // Зацикленные — по сквозному шагу (рисунки идут по кругу, но жизнь огня у шага своя).
+      const key = st.step ?? st.d;
+      if (it.drawn !== key) {
+        paintDrawing(it.g, fxDrawing(s, st.d, st.n, { life: st.life }), it.canvas.width, it.canvas.height);
         it.tex.needsUpdate = true;
-        it.drawn = st.d;
+        it.drawn = key;
       }
     }
   }

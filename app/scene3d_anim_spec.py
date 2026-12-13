@@ -10,8 +10,15 @@
       "lineOfAction": {"exaggeration": 0.6, "auto": true, "keys": [{"t": 1.2, "hold": 0.3}], "debug": false}
     }
 
-``at`` числом — время (как ``t``), списком — точка мира (как у ``impacts``). Ошибки — ``SceneSpecError`` с полем,
-которое надо поправить; мягкие замечания — в список предупреждений.
+``at`` числом — время (как ``t``), списком — точка мира (как у ``impacts``). Зацикленные ``fire`` / ``smoke_column``
+(celfx_fire.ts): ``duration`` (без — до конца сцены), ``grow``/``fade`` (с), ``dir`` [ветер, 1]; где — ещё ``obj`` (id
+объекта сцены). Свет эффекта ``light`` (celfx_light.ts): по умолчанию у explosion и fire, ``false`` — выкл., объект —
+``{intensity, color, radius, decay, lift, offset, flicker, spill, halo, shadow}``.
+
+«Плёнка» постобработки (``environment.post.look``, post_vhs.ts) — ``validate_post_look``: ``"vhs" | "camcorder"`` или
+``{preset, strength, …поправки}``, сила ``lookStrength`` 0..1.5.
+
+Ошибки — ``SceneSpecError`` с полем, которое надо поправить; мягкие замечания — в список предупреждений.
 """
 
 from __future__ import annotations
@@ -20,8 +27,14 @@ import math
 import re
 from typing import Any
 
-CEL_FX_TYPES = ("impact", "speedlines", "dust", "swirl", "sparkle", "smoke_ring", "explosion")
-GROUND_FX = {"dust", "smoke_ring", "explosion"}
+CEL_FX_TYPES = ("impact", "speedlines", "dust", "swirl", "sparkle", "smoke_ring", "explosion", "fire", "smoke_column")
+GROUND_FX = {"dust", "smoke_ring", "explosion", "fire", "smoke_column"}
+LOOP_FX = {"fire", "smoke_column"}
+LIGHT_DEFAULT_ON = {"explosion", "fire"}
+LOOK_PRESETS = ("vhs", "camcorder")
+LOOK_PARAMS = {"blur": (0, 20), "bleed": (0, 30), "chroma": (-20, 20), "scan": (0, 1), "jitter": (0, 20), "band": (0, 1),
+               "grain": (0, 1), "vignette": (0, 1), "lift": (0, 0.3), "saturation": (0, 2), "warm": (-1, 1), "rolloff": (0, 1)}
+LIGHT_FIELDS = {"intensity", "color", "radius", "decay", "lift", "offset", "flicker", "spill", "halo", "shadow"}
 LOA_LEAD = {"head", "hand_l", "hand_r"}
 LOA_BASE = {"foot_l", "foot_r"}
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -62,9 +75,39 @@ def fx_start(f: dict) -> float | None:
     return float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) else None
 
 
-def validate_fx(fx: Any, *, duration: float, chars: set[str], warnings: list[str]) -> None:
+def validate_fx_light(v: Any, name: str, ftype: str, warnings: list[str]) -> bool:
+    """``light`` эффекта; True — свет будет (для подсчёта теней)."""
+    if v is None:
+        return ftype in LIGHT_DEFAULT_ON
+    if isinstance(v, bool):
+        return v
+    if not isinstance(v, dict):
+        raise _err(f"{name}.light: true | false | {{intensity, color, radius, …}}")
+    for k in v:
+        if k not in LIGHT_FIELDS:
+            raise _err(f"{name}.light.{k}: поля {', '.join(sorted(LIGHT_FIELDS))}")
+    _opt(v, "intensity", f"{name}.light", 0, 10000)
+    _opt(v, "radius", f"{name}.light", 0, 500)
+    _opt(v, "decay", f"{name}.light", 0, 4)
+    _opt(v, "lift", f"{name}.light", -3, 3)
+    _opt(v, "flicker", f"{name}.light", 0, 1)
+    _opt(v, "spill", f"{name}.light", 0, 3)
+    if v.get("color") is not None and (not isinstance(v["color"], str) or not _HEX.match(v["color"])):
+        raise _err(f"{name}.light.color: цвет #rrggbb")
+    if v.get("offset") is not None:
+        _vec(v["offset"], f"{name}.light.offset")
+    halo = v.get("halo")
+    if halo is not None and not isinstance(halo, bool):
+        _num(halo, f"{name}.light.halo", 0, 6)
+    if v.get("shadow") is not None and not isinstance(v["shadow"], bool):
+        raise _err(f"{name}.light.shadow: true | false")
+    return True
+
+
+def validate_fx(fx: Any, *, duration: float, chars: set[str], warnings: list[str], objects: set[str] | None = None) -> None:
     if not isinstance(fx, list):
         raise _err("animation.fx: нужен список эффектов")
+    shadows = 0
     for i, f in enumerate(fx):
         name = f"animation.fx[{i}]"
         if not isinstance(f, dict):
@@ -88,9 +131,30 @@ def validate_fx(fx: Any, *, duration: float, chars: set[str], warnings: list[str
             raise _err(f"{name}.char: нет персонажа «{f['char']}»")
         if f.get("bone") is not None and not isinstance(f["bone"], str):
             raise _err(f"{name}.bone: имя кости строкой")
+        if f.get("obj") is not None:
+            if not isinstance(f["obj"], str):
+                raise _err(f"{name}.obj: id объекта строкой")
+            if objects is not None and f["obj"] not in objects:
+                raise _err(f"{name}.obj: нет объекта «{f['obj']}»")
         screen = f["type"] == "speedlines" and f.get("mode", "radial") == "radial"
-        if not screen and f.get("pos") is None and not isinstance(at, list) and f.get("char") is None:
-            raise _err(f"{name}: где — pos [x, y, z] или char (герой, кость bone)")
+        if not screen and f.get("pos") is None and not isinstance(at, list) and f.get("char") is None and f.get("obj") is None:
+            raise _err(f"{name}: где — pos [x, y, z], obj (объект сцены) или char (герой, кость bone)")
+        loop = f["type"] in LOOP_FX
+        for k in ("duration", "grow", "fade", "loop"):
+            if f.get(k) is not None and not loop:
+                raise _err(f"{name}.{k}: только у зацикленных (fire, smoke_column)")
+        _opt(f, "duration", name, 0.05, 3600)
+        _opt(f, "grow", name, 0, 30)
+        _opt(f, "fade", name, 0, 30)
+        if f.get("loop") is not None and not isinstance(f["loop"], bool):
+            raise _err(f"{name}.loop: true | false")
+        if loop and f.get("duration") is not None and t + float(f["duration"]) > duration + 1e-6:
+            warnings.append(f"{name}: {f['type']} горит дольше сцены — обрежется на {duration:g} с")
+        lit = validate_fx_light(f.get("light"), name, f["type"], warnings)
+        if f.get("light") and screen:
+            raise _err(f"{name}.light: у фокус-линий нет точки — свет не к чему привязать")
+        if lit and isinstance(f.get("light"), dict) and f["light"].get("shadow"):
+            shadows += 1
         if f.get("mode") is not None:
             if f["type"] != "speedlines" or f["mode"] not in ("radial", "parallel"):
                 raise _err(f"{name}.mode: только у speedlines — radial | parallel")
@@ -115,6 +179,35 @@ def validate_fx(fx: Any, *, duration: float, chars: set[str], warnings: list[str
             warnings.append(f"{name}: {f['type']} стоит на земле — кость {f['bone']} берётся только для следящих эффектов")
         if f.get("on") is not None and float(f["on"]) == 1:
             warnings.append(f"{name}: on 1 — рисунок меняется каждый кадр, «на двойках» (2) читается рисованнее")
+    if shadows > 2:
+        warnings.append(f"animation.fx: тени у {shadows} светов эффектов — каждый point-свет с тенью рендерит сцену 6 раз, кадр медленнее")
+
+
+def validate_post_look(post: Any) -> None:
+    """``environment.post.look`` / ``lookStrength`` — «плёнка» последним проходом (post_vhs.ts)."""
+    if not isinstance(post, dict):
+        return
+    _opt(post, "lookStrength", "environment.post", 0, 1.5)
+    look = post.get("look")
+    if look is None or look is False:
+        return
+    name = "environment.post.look"
+    if isinstance(look, str):
+        if look not in LOOK_PRESETS:
+            raise _err(f"{name}: {' | '.join(LOOK_PRESETS)}")
+        return
+    if not isinstance(look, dict):
+        raise _err(f"{name}: имя пресета ({' | '.join(LOOK_PRESETS)}) или {{preset, strength, …}}")
+    if look.get("preset") is not None and look["preset"] not in LOOK_PRESETS:
+        raise _err(f"{name}.preset: {' | '.join(LOOK_PRESETS)}")
+    _opt(look, "strength", name, 0, 1.5)
+    for k, v in look.items():
+        if k in ("preset", "strength"):
+            continue
+        if k not in LOOK_PARAMS:
+            raise _err(f"{name}.{k}: поля preset, strength, {', '.join(LOOK_PARAMS)}")
+        lo, hi = LOOK_PARAMS[k]
+        _num(v, f"{name}.{k}", lo, hi)
 
 
 def validate_auto_fx(v: Any) -> None:
@@ -174,7 +267,7 @@ def validate_line_of_action(v: Any, *, duration: float, chars: set[str], warning
         warnings.append(f"{name}.debug: линия действия будет нарисована на кадрах (только для проверки)")
 
 
-def validate_animation(anim: Any, *, duration: float, chars: set[str], warnings: list[str]) -> None:
+def validate_animation(anim: Any, *, duration: float, chars: set[str], warnings: list[str], objects: set[str] | None = None) -> None:
     """Блок ``animation``: общие поля + fx / autoFx / lineOfAction (остальное проверяет движок)."""
     if anim is None:
         return
@@ -183,7 +276,7 @@ def validate_animation(anim: Any, *, duration: float, chars: set[str], warnings:
     _opt(anim, "fps", "animation", 1, 120)
     _opt(anim, "on", "animation", 1, 4)
     if anim.get("fx") is not None:
-        validate_fx(anim["fx"], duration=duration, chars=chars, warnings=warnings)
+        validate_fx(anim["fx"], duration=duration, chars=chars, warnings=warnings, objects=objects)
     if anim.get("autoFx") is not None:
         validate_auto_fx(anim["autoFx"])
     if anim.get("lineOfAction") is not None:

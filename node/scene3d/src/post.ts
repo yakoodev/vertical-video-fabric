@@ -2,7 +2,8 @@
  * Постобработка кадра («киношный» вид): мягкое затенение углов (GTAO), свечение ярких мест (bloom),
  * глубина резкости на крупных (bokeh), тональная кривая и sRGB (OutputPass), затем цветокоррекция
  * в пространстве экрана — lift/gamma/gain, раздельное тонирование теней и светов, контраст,
- * насыщенность, виньетка, зерно и лёгкая хроматическая аберрация по краям.
+ * насыщенность, виньетка, зерно и лёгкая хроматическая аберрация по краям; по желанию — «плёнка» ``look``
+ * (vhs | camcorder, post_vhs.ts) последним проходом.
  *
  * Всё детерминировано: зерно — функция координаты и времени кадра t, шум GTAO — от засеянного
  * Math.random (engine.ts), никаких накоплений между кадрами (TAA/afterimage не используются).
@@ -18,6 +19,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { BokehPass } from "three/examples/jsm/postprocessing/BokehPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { LookShader, resolveLook, type LookSpec } from "./post_vhs.ts";
 
 export const FX_LAYER = 1;
 
@@ -48,6 +50,9 @@ export interface PostSpec {
   dof?: boolean;
   /** Разрешение AO относительно кадра (0.5 — вдвое меньше, быстрее). */
   aoScale?: number;
+  /** «Плёнка» последним проходом (post_vhs.ts): "vhs" | "camcorder" | {preset, strength, …поправки}; сила 0..1.5. */
+  look?: LookSpec | false;
+  lookStrength?: number;
 }
 
 const GradeShader = {
@@ -146,6 +151,7 @@ export class PostFX {
   bloom: UnrealBloomPass | null = null;
   depthCam: THREE.PerspectiveCamera;
   lens: ShaderPass;
+  look: ShaderPass | null = null;
 
   /** ``extra`` — проходы после цветокоррекции (в sRGB): toon-«бумага» (toon.ts) и подобные. */
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, W: number, H: number, spec: PostSpec, samples = 4,
@@ -190,6 +196,15 @@ export class PostFX {
     this.lens.uniforms.resolution.value.set(W, H);
     this.lens.enabled = false;
     this.composer.addPass(this.lens);
+    const look = resolveLook(spec.look, spec.lookStrength);
+    if (look) {
+      this.look = new ShaderPass(LookShader);
+      const lu = this.look.uniforms;
+      lu.resolution.value.set(W, H);
+      lu.strength.value = look.strength;
+      for (const [k, v] of Object.entries(look.p)) lu[k].value = v;
+      this.composer.addPass(this.look);
+    }
   }
 
   /** Фишай (0 — выкл., 0.6–1.2 — сильный) и вспышка 0..1 на этот кадр (ключи камеры ``fisheye`` / ``flash``). */
@@ -236,6 +251,7 @@ export class PostFX {
       this.bokeh.enabled = dof > 0;
     }
     this.grade.uniforms.time.value = t;
+    if (this.look) this.look.uniforms.time.value = t;
     this.composer.render();
   }
 }

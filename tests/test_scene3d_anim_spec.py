@@ -96,3 +96,80 @@ def test_cel_fx_demo_scene_is_valid():
         assert any("нарисована" in w for w in res["warnings"]) == debug
     types = {f["type"] for f in D.build_spec()["animation"]["fx"]}
     assert {"swirl", "smoke_ring", "speedlines", "explosion", "sparkle"} <= types
+
+
+# --------------------------------------------------------------------------- огонь, дым, свет эффектов, «плёнка»
+
+
+def test_fire_smoke_column_and_fx_light_pass():
+    h = hero()
+    spec = base({"fx": [
+        {"type": "fire", "t": 0.5, "pos": [0, 0, -3], "scale": 3, "grow": 0.4, "dir": [0.3, 1],
+         "light": {"intensity": 40, "color": "#ff9a3a", "radius": 20, "decay": 1.6, "lift": 0.35, "offset": [0, 0.2, 0],
+                   "flicker": 0.4, "spill": 0.1, "halo": 1.5, "shadow": True}},
+        {"type": "fire", "t": 0.5, "duration": 2, "fade": 0.5, "loop": True, "char": h, "light": False},
+        {"type": "smoke_column", "t": 1, "pos": [0, 2, -4], "scale": 4, "dir": [0.5, 1]},
+        {"type": "explosion", "t": 1, "pos": [0, 0, -3], "light": {"halo": False}},
+        {"type": "dust", "t": 1, "char": h, "light": True},
+    ]})
+    spec["objects"] = (spec.get("objects") or []) + [{"id": "barrel", "primitive": "cylinder", "params": {"size": [0.5, 0.9, 0.5]}, "position": [1, 0, -2]}]
+    spec["animation"]["fx"].append({"type": "fire", "t": 0.2, "obj": "barrel", "offset": [0, 0.9, 0], "scale": 0.8})
+    spec["environment"]["post"] = {**(spec["environment"].get("post") or {}), "look": "vhs", "lookStrength": 0.8}
+    assert validate_spec(spec, check_assets=False)["warnings"] == []
+    spec["environment"]["post"]["look"] = {"preset": "camcorder", "strength": 1.2, "grain": 0.1, "scan": 0.05}
+    assert validate_spec(spec, check_assets=False)["warnings"] == []
+
+
+@pytest.mark.parametrize("patch, msg", [
+    ({"fx": [{"type": "dust", "t": 1, "pos": [0, 0, 0], "duration": 2}]}, "только у зацикленных"),
+    ({"fx": [{"type": "fire", "t": 1, "pos": [0, 0, 0], "duration": 0}]}, "duration"),
+    ({"fx": [{"type": "fire", "t": 1, "pos": [0, 0, 0], "loop": "yes"}]}, "loop"),
+    ({"fx": [{"type": "fire", "t": 1, "obj": "nothing"}]}, "нет объекта"),
+    ({"fx": [{"type": "fire", "t": 1, "pos": [0, 0, 0], "light": "bright"}]}, "light"),
+    ({"fx": [{"type": "fire", "t": 1, "pos": [0, 0, 0], "light": {"color": "orange"}}]}, "#rrggbb"),
+    ({"fx": [{"type": "fire", "t": 1, "pos": [0, 0, 0], "light": {"flicker": 2}}]}, "flicker"),
+    ({"fx": [{"type": "fire", "t": 1, "pos": [0, 0, 0], "light": {"glow": 1}}]}, "light.glow"),
+    ({"fx": [{"type": "fire", "t": 1, "pos": [0, 0, 0], "light": {"shadow": "on"}}]}, "shadow"),
+    ({"fx": [{"type": "speedlines", "t": 1, "light": True}]}, "нет точки"),
+])
+def test_bad_fire_and_light_fields_are_rejected(patch, msg):
+    with pytest.raises(SceneSpecError, match=msg):
+        validate_spec(base(patch), check_assets=False)
+
+
+@pytest.mark.parametrize("look, msg", [
+    ("betamax", "vhs | camcorder"),
+    ({"preset": "film"}, "preset"),
+    ({"preset": "vhs", "strength": 3}, "strength"),
+    ({"preset": "vhs", "scanlines": 0.2}, "look.scanlines"),
+    ({"preset": "vhs", "grain": 5}, "grain"),
+    (12, "имя пресета"),
+])
+def test_bad_post_look_is_rejected(look, msg):
+    spec = base({})
+    spec["environment"]["post"] = {"look": look}
+    with pytest.raises(SceneSpecError, match=msg):
+        validate_spec(spec, check_assets=False)
+    spec["environment"]["post"] = {"look": "vhs", "lookStrength": 2}
+    with pytest.raises(SceneSpecError, match="lookStrength"):
+        validate_spec(spec, check_assets=False)
+
+
+def test_soft_warnings_for_fire_past_the_end_and_many_shadowed_lights():
+    fx = [{"type": "fire", "t": 1, "pos": [i, 0, -3], "duration": 99, "light": {"shadow": True}} for i in range(3)]
+    w = validate_spec(base({"fx": fx}), check_assets=False)["warnings"]
+    assert any("дольше сцены" in x for x in w)
+    assert any("тени у 3" in x for x in w)
+
+
+def test_cel_fire_demo_scene_is_valid():
+    sys.path.insert(0, str(ROOT / "tools"))
+    import cel_fire_demo as D
+
+    spec = D.build_spec()
+    res = validate_spec(spec, check_assets=False)
+    assert res["width"] == 540 and res["height"] == 960 and res["warnings"] == []
+    fx = spec["animation"]["fx"]
+    assert {"explosion", "fire", "smoke_column"} <= {f["type"] for f in fx}
+    assert spec["environment"]["post"]["look"] == "vhs"
+    assert any(f["type"] == "fire" and isinstance(f.get("light"), dict) for f in fx)

@@ -9,11 +9,13 @@
  *
  * Типы: impact (звезда удара), speedlines (radial — фокус-линии на весь кадр, parallel — полосы вдоль движения),
  * dust (пыль от касания земли), swirl (вихрь), sparkle (искры), smoke_ring (кольцо дыма по земле),
- * explosion (вспышка → инверсный кадр → огненные шары с cel-тенью и обводкой → дым).
+ * explosion (вспышка → инверсный кадр → огненные шары с cel-тенью и обводкой → дым); зацикленные (celfx_fire.ts):
+ * fire (горящий огонь), smoke_column (столб дыма). Свет эффекта в 3D-сцене (``light``) — celfx_light.ts.
  */
 import { rng } from "../timeline.ts";
+import { FIRE_ASPECT, FIRE_BASE, SMOKE_ASPECT, SMOKE_BASE, fireDrawing, loopDrawingAt, smokeColumnDrawing } from "./celfx_fire.ts";
 
-export const CEL_FX_TYPES = ["impact", "speedlines", "dust", "swirl", "sparkle", "smoke_ring", "explosion"] as const;
+export const CEL_FX_TYPES = ["impact", "speedlines", "dust", "swirl", "sparkle", "smoke_ring", "explosion", "fire", "smoke_column"] as const;
 export type CelFxType = (typeof CEL_FX_TYPES)[number];
 
 export interface CelColors { fill?: string; light?: string; shade?: string; ink?: string; rim?: string; core?: string }
@@ -52,6 +54,34 @@ export interface CelFxSpec {
   seed?: number;
   /** Откуда эффект: «spec» — из сцены, «auto» — слой сам поставил по событию (приземление, удар, рывок). */
   source?: string;
+  /** Зацикленные (fire, smoke_column): сколько горит (с; без — до конца сцены), разгорание и угасание (с). */
+  duration?: number;
+  loop?: boolean;
+  grow?: number;
+  fade?: number;
+  /** Где: на объекте сцены (id) — точка объекта на текущем t (+ offset). */
+  obj?: string;
+  /** Свет эффекта в 3D-сцене (celfx_light.ts): по умолчанию у explosion и fire; false — выкл. */
+  light?: boolean | FxLightSpec;
+}
+
+export interface FxLightSpec {
+  /** Пиковая сила (по умолчанию от scale: взрыв ярче огня), цвет (иначе — по фазам эффекта), радиус (м), затухание. */
+  intensity?: number;
+  color?: string;
+  radius?: number;
+  decay?: number;
+  /** Подъём точки света над основанием (доля высоты рисунка, по умолчанию 0.35) и сдвиг [x, y, z]. */
+  lift?: number;
+  offset?: number[];
+  /** Мерцание 0..1 (на двойках; по умолчанию 0.3 у огня, 0.2 у взрыва). */
+  flicker?: number;
+  /** Тёплая подсветка всей сцены (ambient) — доля силы, 0 — выкл. */
+  spill?: number;
+  /** Ореол-спрайт (без bloom): true / множитель размера / false. */
+  halo?: boolean | number;
+  /** Тени от света эффекта (point-light, дорого). */
+  shadow?: boolean;
 }
 
 export interface Blob { x: number; y: number; r: number }
@@ -71,7 +101,7 @@ export interface Layer {
 export interface Drawing { layers: Layer[] }
 
 /** Пропорции рисунка (ширина / высота) и точка привязки по y (нормированная): наземные стоят низом на земле. */
-export const FX_FRAME: Record<CelFxType, { aspect: number; anchorY: number; drawings: number; peak: number; hold: number; onTop: boolean; follow: boolean; screen?: boolean }> = {
+export const FX_FRAME: Record<CelFxType, { aspect: number; anchorY: number; drawings: number; peak: number; hold: number; onTop: boolean; follow: boolean; screen?: boolean; loop?: boolean }> = {
   impact: { aspect: 1, anchorY: 0, drawings: 6, peak: 1, hold: 2, onTop: true, follow: true },
   speedlines: { aspect: 1, anchorY: 0, drawings: 8, peak: 0, hold: 0, onTop: true, follow: true, screen: true },
   dust: { aspect: 2, anchorY: -0.42, drawings: 8, peak: 1, hold: 1, onTop: false, follow: false },
@@ -79,6 +109,8 @@ export const FX_FRAME: Record<CelFxType, { aspect: number; anchorY: number; draw
   sparkle: { aspect: 1, anchorY: 0, drawings: 8, peak: 2, hold: 0, onTop: true, follow: true },
   smoke_ring: { aspect: 2.2, anchorY: -0.1, drawings: 9, peak: 2, hold: 0, onTop: false, follow: false },
   explosion: { aspect: 1, anchorY: -0.9, drawings: 16, peak: 2, hold: 2, onTop: false, follow: false },
+  fire: { aspect: FIRE_ASPECT, anchorY: FIRE_BASE, drawings: 8, peak: 0, hold: 2, onTop: false, follow: true, loop: true },
+  smoke_column: { aspect: SMOKE_ASPECT, anchorY: SMOKE_BASE, drawings: 12, peak: 0, hold: 0, onTop: false, follow: true, loop: true },
 };
 
 const DEFAULT_ON = 2;
@@ -90,7 +122,7 @@ export function fxStart(s: CelFxSpec): number {
 /** Длительности рисунков в кадрах: шаг on, ключевой — с холдом; дым взрыва — на шаг медленнее (on + 1). */
 export function fxSchedule(s: CelFxSpec): number[] {
   const f = FX_FRAME[s.type];
-  if (!f) return [];
+  if (!f || f.loop) return [];
   const on = Math.max(1, Math.round(s.on ?? DEFAULT_ON));
   const n = Math.max(2, Math.round(s.drawings ?? f.drawings));
   const hold = Math.max(0, Math.round(s.hold ?? f.hold));
@@ -108,8 +140,12 @@ export function fxFrames(s: CelFxSpec): number {
   return fxSchedule(s).reduce((a, b) => a + b, 0);
 }
 
-/** Какой рисунок на t (или null — эффекта нет): номер, всего, доля жизни u ∈ [0, 1]. */
-export function fxDrawingAt(s: CelFxSpec, t: number, fps = 30): { d: number; n: number; u: number; frame: number } | null {
+/**
+ * Какой рисунок на t (или null — эффекта нет): номер, всего, доля жизни u ∈ [0, 1]. У зацикленных (fire,
+ * smoke_column) ещё ``step`` — сквозной номер шага (смена рисунка) и ``life`` — сила огня 0..1; u = life.
+ */
+export function fxDrawingAt(s: CelFxSpec, t: number, fps = 30): { d: number; n: number; u: number; frame: number; step?: number; life?: number } | null {
+  if (FX_FRAME[s.type]?.loop) return loopDrawingAt(s, fxStart(s), t, fps, FX_FRAME[s.type].drawings);
   const frame = Math.floor((t - fxStart(s)) * fps + 1e-4);
   if (frame < 0) return null;
   const sch = fxSchedule(s);
@@ -471,7 +507,7 @@ function explosion(s: CelFxSpec, d: number, n: number, r: () => number): Drawing
  * Рисунок эффекта номер d (из n). ``aspect`` — ширина/высота кадра, ``center`` — центр фокус-линий в нормированных
  * координатах кадра (только у speedlines radial).
  */
-export function fxDrawing(s: CelFxSpec, d: number, n: number, opts: { aspect?: number; center?: number[] } = {}): Drawing {
+export function fxDrawing(s: CelFxSpec, d: number, n: number, opts: { aspect?: number; center?: number[]; life?: number } = {}): Drawing {
   const r = rng(((s.seed ?? 7) * 97 + d * 7919 + 13) >>> 0);
   switch (s.type) {
     case "impact": return impact(s, d, n, r);
@@ -481,6 +517,8 @@ export function fxDrawing(s: CelFxSpec, d: number, n: number, opts: { aspect?: n
     case "sparkle": return sparkle(s, d, n, r);
     case "smoke_ring": return smokeRing(s, d, n, r);
     case "explosion": return explosion(s, d, n, r);
+    case "fire": return fireDrawing(s, d, n, opts.life ?? 1);
+    case "smoke_column": return smokeColumnDrawing(s, d, n, opts.life ?? 1);
     default: return { layers: [] };
   }
 }

@@ -21,7 +21,8 @@
  * b) упреждение, холды и перелёт — поля ключей позы (``antic``, ``hold``, ``dur``, ``overshoot``; keys.ts). Настройки
  * героя можно положить и в сам герой: ``characters[i].anim`` — то же, что ``animation.characters[id]``.
  * h) типы и поля эффектов — celfx_shapes.ts (impact, speedlines radial|parallel, dust, swirl, sparkle, smoke_ring,
- * explosion); i) линия действия — loa.ts. Журнал кадра: ``render(t)`` → ``anim: {loa: {id: мера}, fx: [видимые]}``.
+ * explosion; зацикленные fire, smoke_column — celfx_fire.ts; свет эффекта ``light`` — celfx_light.ts); i) линия
+ * действия — loa.ts. Журнал кадра: ``render(t)`` → ``anim: {loa: {id: мера}, fx: [видимые], fxLight: {тип#i: {k, color}}}``.
  */
 import * as THREE from "three";
 import type { Key } from "../timeline.ts";
@@ -91,6 +92,7 @@ export class AnimLayer {
   private characters: Record<string, Character> = {};
   private charKeys: Record<string, { move?: Key[]; visible?: Key[] }> = {};
   private hiddenEver = new Set<string>();
+  private scene: THREE.Scene | null = null;
 
   constructor(public spec: AnimationSpec | undefined, characters: any[] = []) {
     const s = spec || {};
@@ -135,6 +137,7 @@ export class AnimLayer {
     if (!this.on) return;
     this.characters = characters;
     this.charKeys = charKeys;
+    this.scene = scene;
     const s = this.spec || {};
     for (const [id, ch] of Object.entries(characters)) {
       const a = this.chars[id] || {};
@@ -212,11 +215,16 @@ export class AnimLayer {
   /** Точка эффекта на at: pos, или кость героя (на текущем t) / его корень (наземные — на начале эффекта). */
   private fxWhere(f: CelFxSpec, at: number, now: number): THREE.Vector3 | null {
     const o = f.offset || [0, 0, 0];
+    if (f.obj) {
+      // На объекте сцены (engine: узел «obj:id») — где он сейчас.
+      const node = this.scene?.getObjectByName(`obj:${f.obj}`);
+      return node ? node.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(o[0], o[1], o[2])) : null;
+    }
     if (f.pos) return new THREE.Vector3(f.pos[0] + o[0], f.pos[1] + o[1], f.pos[2] + o[2]);
     const ch = f.char ? this.characters[f.char] : null;
     if (!ch) return null;
     let p: THREE.Vector3 | null;
-    if (Math.abs(at - now) < 1e-6 && (f.bone || !["dust", "smoke_ring", "explosion"].includes(f.type))) {
+    if (Math.abs(at - now) < 1e-6 && (f.bone || !["dust", "smoke_ring", "explosion", "fire", "smoke_column"].includes(f.type))) {
       const bone = f.bone || (ch.bones.body ? "body" : ch.bones.spine_02 ? "spine_02" : "");
       p = bone ? ch.boneWorld(bone, new THREE.Vector3()) : ch.root.getWorldPosition(new THREE.Vector3());
     } else p = this.rootAt(f.char!, at);
@@ -228,7 +236,11 @@ export class AnimLayer {
     if (!this.on || (!this.loa && !this.celfx)) return null;
     const out: Record<string, any> = {};
     if (this.loa) out.loa = this.loa.last;
-    if (this.celfx) out.fx = this.celfx.active(t, this.fps);
+    if (this.celfx) {
+      out.fx = this.celfx.active(t, this.fps);
+      const lights = this.celfx.lights(t, this.fps);
+      if (Object.keys(lights).length) out.fxLight = lights;
+    }
     return out;
   }
 
