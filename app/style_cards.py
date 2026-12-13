@@ -51,6 +51,19 @@ def brief(card: dict) -> dict:
             "essence": card["card"]["essence"]}
 
 
+def guidance(card: dict) -> dict:
+    """Слоты с лимитами текста и вопросы самопроверки кадра «да/нет» (lint_clip ``slots`` судит по слотам)."""
+    from app.template_slots import slot_line
+
+    body = card.get("card") or {}
+    out: dict = {}
+    if body.get("slots"):
+        out["slots"] = [slot_line(s) for s in body["slots"]]
+    if body.get("self_check"):
+        out["self_check"] = list(body["self_check"])
+    return out
+
+
 def plan_project(store: Any, clip_plan_id: int) -> int | None:
     from app.projects import project_of_plan
 
@@ -209,8 +222,10 @@ def apply_style(store: Any, clip_plan_id: int, style_id: str, *, before_change: 
                  "prefer": {"entrances": spec.get("entrances"), "templates": spec.get("templates"),
                             "theme": spec.get("theme"), "native": card["card"]["native"],
                             "sound": card["card"]["sound"]},
+                 **guidance(card),
                  "next": "новые тексты без in получат вход стиля; шаблоны — из prefer.templates (theme "
-                         f"«{spec.get('theme')}»); проверь кадр: view_frame / contact_sheet"}
+                         f"«{spec.get('theme')}»); тексты — в лимитах slots; проверь кадр (view_frame / contact_sheet) "
+                         "по вопросам self_check; lint_clip(checks: [\"slots\"]) сверит тексты со слотами"}
     if project_default:
         project_id = plan_project(store, clip_plan_id)
         if project_id:

@@ -21,6 +21,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from app.template_slots import check_params, template_guidance
 from app.tool_core import _current_render, _num, _obj, _save_render, Tool, ToolContext, ToolError
 
 CLI_TIMEOUT = 30
@@ -80,6 +81,7 @@ def _brief(t: dict) -> dict:
                    for p in t.get("params") or []],
         **_controls_brief(t),
         **_pitfalls(t),
+        **template_guidance(t),
     }
 
 
@@ -100,6 +102,12 @@ def _pitfalls(t: dict) -> dict:
     return {"pitfalls": items} if items else {}
 
 
+def _slots_only(t: dict) -> dict:
+    """Слоты шаблона (лимиты текста) для короткого списка; самопроверка — в list_motion_templates(q: id)."""
+    slots = template_guidance(t).get("slots")
+    return {"slots": slots} if slots else {}
+
+
 def h_list_motion_templates(_ctx: ToolContext, args: dict) -> dict:
     templates = list_templates()
     category = str(args.get("category") or "").strip().lower()
@@ -110,8 +118,8 @@ def h_list_motion_templates(_ctx: ToolContext, args: dict) -> dict:
     categories = sorted({str(t.get("category")) for t in templates})
     return {
         "templates": [_brief(t) for t in found] if (category or query) else
-        [{**{k: t.get(k) for k in ("id", "name", "category", "description", "duration")}, **_pitfalls(t)}
-         for t in found],
+        [{**{k: t.get(k) for k in ("id", "name", "category", "description", "duration")}, **_pitfalls(t),
+          **_slots_only(t)} for t in found],
         "categories": categories,
         "themes": FLAT_THEMES_HINT,
         "next": "add_motion_template(template, params?, at) — параметры, которых нет, берутся по умолчанию; "
@@ -226,6 +234,11 @@ def h_add_motion_template(ctx: ToolContext, args: dict) -> dict:
         out["controls"] = [c.get("id") for c in template["controls"]]
         out["next_controls"] = f"set_template_controls(inst: {inst!r}, values: {{id: значение}}) — правка без знания слоёв"
     out.update(_pitfalls(template))  # грабли — сразу после вставки, пока есть что поправить
+    # Слоты: текст длиннее лимита вёрстки — предупреждение сразу; самопроверка кадра — что спросить у view_frame.
+    over = check_params(template, params)
+    if over:
+        out["slot_warnings"] = over
+    out.update(template_guidance(template))
     if template.get("place") == "end":
         out["at"] = at
     return out
