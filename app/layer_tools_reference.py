@@ -296,6 +296,9 @@ props по типу:
          spawn {'|'.join(motion.PHYSICS_SPAWNS)}, walls {'|'.join(motion.PHYSICS_WALLS)}, bounds {{x,y,w,h}} доли кадра (пол — низ рамки),
          gravity (1), restitution (0.3), friction (0.3), at (с слоя), spread (rain, с), power (burst, px/с), origin {{x,y}},
          impulse {{at, x, y, force, radius, lift}}, platforms [{{x,y,w,h,angle}}] — невидимые опоры, seed; слой x/y 0.5 (мир — весь кадр)
+  code: код-слой («мотив») — своя страница HTML/SVG/Canvas с render(t): html, manifest [{{name, type, default, min?, max?}}],
+         values, goal (одна цель), w, h; моменты — свойства cue_<имя>_s. Ставь add_code_layer (линтер, образцы —
+         code_layer_examples, договор — docs/motion/code-layer.md); только если готового типа нет
   counter: from, to, decimals, prefix, suffix, thousands + стили text; рост по progress (по умолч. первая половина);
          roll: true — одометр (каждая цифра крутится барабаном, stagger 0.06 с между разрядами, laps 2 лишних оборота)
   РЕКЛАМНЫЙ ПАКЕТ (промо продукта/сервиса; готовое — list_motion_templates(category: "Реклама") → add_motion_template).

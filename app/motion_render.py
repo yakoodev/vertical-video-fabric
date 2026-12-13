@@ -277,8 +277,11 @@ def resolve_layer_assets(store: Any, layers: list[dict]) -> tuple[list[dict], di
     kept: list[dict] = []
     assets: dict[str, str] = {}
     notes: list[str] = []
+    from app.code_layer import expand_code_layers
     from app.world_track import attach_track_data
 
+    # Код-слои — в webm с альфой нашими часами (app/code_layer.py) и дальше как анимированная картинка.
+    layers = expand_code_layers(layers, notes)
     for layer in layers:
         # Слово на поверхности и след броска — с данными своего трека (app/world_track.py); трека нет — пропуск.
         layer = attach_track_data(layer, notes)
@@ -333,6 +336,11 @@ def _resolve_ref(store: Any, ref: int | str, layer_type: str) -> Path | None:
         from app.webpages import image_path
 
         return image_path(store, ref)
+    if isinstance(ref, str) and ref.startswith("codelayer:"):
+        # Отрендеренный код-слой (app/code_layer.py): webm с альфой в кэше.
+        from app.code_layer import ref_path
+
+        return ref_path(ref)
     if not isinstance(ref, int):
         return resolve_pack_ref(ref)
     try:

@@ -1,0 +1,16 @@
+{
+  "title": "Маршрут по карте",
+  "goal": "линия маршрута прорисовывается от точки А к точке Б",
+  "w": 960,
+  "h": 960,
+  "duration": 4,
+  "manifest": [
+    {"name": "from_label", "type": "string", "default": "Дом", "max_length": 20, "label": "Откуда"},
+    {"name": "to_label", "type": "string", "default": "Офис", "max_length": 20, "label": "Куда"},
+    {"name": "km", "type": "number", "default": 7.4, "min": 0, "max": 10000, "step": 0.1, "label": "Километры"},
+    {"name": "accent", "type": "color", "default": "#ff3b6b", "label": "Цвет маршрута"},
+    {"name": "seed", "type": "number", "default": 7, "min": 0, "max": 9999, "step": 1, "label": "Карта (зерно)"},
+    {"name": "cue_draw_s", "type": "number", "default": 0.5, "min": 0, "max": 20, "step": 0.05, "label": "Линия пошла, с"},
+    {"name": "draw_s", "type": "number", "default": 2.2, "min": 0.3, "max": 10, "step": 0.05, "label": "Линия рисуется, с"}
+  ]
+}

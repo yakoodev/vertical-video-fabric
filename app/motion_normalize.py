@@ -372,6 +372,10 @@ def _normalize_layer(raw: Any, index: int, taken: set[str], rep: _Report) -> dic
         from app.motion_schema_figure import figure_rules
 
         figure_rules(layer, props_raw, rep, where)
+    if ltype == "code":
+        from app.code_layer import code_rules
+
+        code_rules(layer, rep, where)
     _check_required(layer, rep, where)
     _clamp_effect_volume(layer, rep, where)
     return layer
@@ -619,6 +623,8 @@ def _check_required(layer: dict, rep: _Report, where: str) -> None:
         rep(f"{where}.props.scene.nodes", "пустая сцена — слой ничего не покажет (get_scene_reference)")
     elif ltype == "social" and not props["text"].strip() and not props["name"].strip():
         rep(f"{where}.props.text", "у карточки нет ни текста, ни имени — пустая карточка")
+    elif ltype == "code" and not props["html"].strip():
+        rep(f"{where}.props.html", "у код-слоя нет html — страница с render(t) (add_code_layer, docs/motion/code-layer.md)")
     elif ltype == "page" and not props["page_id"]:
         rep(f"{where}.props.page_id", "у слоя страницы нет page_id — сначала page_snapshot (list_pages)")
     elif ltype in ("bubbles", "carousel", "flow_diagram"):

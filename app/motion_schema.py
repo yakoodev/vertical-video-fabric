@@ -22,6 +22,7 @@ from app.motion_limits import (
     TEXT_ANIMATOR_PRESETS, DEFAULT_TEXT_ANIMATOR, TEXT_ANIM_UNITS, TEXT_ANIM_SHAPES, TEXT_ANIM_ORDERS, MAX_TEXT_ANIM_PARTS
 )
 from app.logo_vectorize import LogoVectorSpec
+from app.code_layer import CodeManifest, CodeValues
 from app.motion_fields import (
     Num, Text, Flag, Choice, Color, Colors, Paint, Obj, ListOf, AssetRef, Opt, StatusBar, OnOff, VoiceTrack,
     DbOrAuto, FxChain, PluginSpec
@@ -311,6 +312,16 @@ PROPS: dict[str, dict] = {
         "tapColor": Opt(Color("#ffffff")),
         **{k: v for k, v in PICTURE.items() if k not in ("crop", "flipX", "content")},
         "w": Num(560, 10, 4000, 1),
+    },
+    # Код-слой («мотив», app/code_layer.py): страница с render(t), манифест свойств и их значения; w×h — размер
+    # страницы в опорных px (CSS px страницы = px кадра 1080×1920). Длина слоя ≤ 60 с, html ≤ 64 КБ (линтер).
+    "code": {
+        "html": Text("", 70000),
+        "manifest": CodeManifest(),
+        "values": CodeValues(),
+        "goal": Text("", 160),
+        "w": Num(1080, 16, 2160, 1),
+        "h": Num(600, 16, 2160, 1),
     },
     # Плашка канала: пилюля со значком площадки и ником. accent null — цвет площадки;
     # boxWidth — рамка слоя, пилюля в ней по align (бренд ставит её от края кадра).

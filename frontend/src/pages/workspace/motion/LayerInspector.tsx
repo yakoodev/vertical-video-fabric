@@ -16,6 +16,7 @@ import { CalloutSection, ChartSection, NameplateSection, SocialSection } from ".
 import { FigureSection } from "./inspector/FigureSection";
 import { FxSection, ParticlesSection } from "./inspector/EffectSections";
 import { PhysicsSection } from "./inspector/PhysicsSection";
+import { CodeSection } from "./inspector/CodeSection";
 import { PluginsSection } from "./inspector/PluginsSection";
 import { Section } from "./inspector/fields";
 import { MediaSection, PageSection, ProgressSection, ShapeSection } from "./inspector/MediaSections";
@@ -156,6 +157,8 @@ export function LayerInspector({ layer, words = [], fonts, now, clipDuration, on
       {layer.type === "nameplate" ? <NameplateSection layer={layer} patchProps={patchProps} /> : null}
 
       {layer.type === "page" ? <PageSection layer={layer} patchProps={patchProps} /> : null}
+
+      {layer.type === "code" ? <CodeSection layer={layer} patchProps={patchProps} /> : null}
 
       {layer.type === "social" ? <SocialSection layer={layer} refWidth={refWidth} patchProps={patchProps} /> : null}
 

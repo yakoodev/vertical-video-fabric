@@ -1,0 +1,127 @@
+<!-- Код-слой «маршрут»: линия пути прорисовывается по карте от точки А к точке Б. docs/motion/code-layer.md -->
+<style>
+  canvas { position: absolute; inset: 0; }
+</style>
+<canvas id="map"></canvas>
+<script>
+  let ctx;
+  let streets = [];
+  let blocks = [];
+  let route = [];
+  let lengths = [];
+  let total = 0;
+
+  function setup(props, vvf) {
+    const cv = document.getElementById("map");
+    cv.width = vvf.width;
+    cv.height = vvf.height;
+    ctx = cv.getContext("2d");
+    const rnd = vvf.random("map-" + props.seed);
+    const W = vvf.width, H = vvf.height;
+    // Кварталы и улицы — из зерна: тот же seed — та же карта на каждом кадре и в превью.
+    streets = [];
+    blocks = [];
+    for (let i = 0; i < 9; i++) streets.push({ x: (i + 0.5) * W / 9 + (rnd() - 0.5) * 40, v: true });
+    for (let i = 0; i < 9; i++) streets.push({ y: (i + 0.5) * H / 9 + (rnd() - 0.5) * 40, v: false });
+    for (let i = 0; i < 14; i++) {
+      blocks.push({ x: rnd() * W, y: rnd() * H, w: 60 + rnd() * 140, h: 60 + rnd() * 140, park: rnd() < 0.3 });
+    }
+    // Маршрут: ломаная по улицам от левого низа к правому верху.
+    route = [[W * 0.14, H * 0.84], [W * 0.14, H * 0.62], [W * 0.42, H * 0.62], [W * 0.42, H * 0.38], [W * 0.7, H * 0.38], [W * 0.7, H * 0.18], [W * 0.86, H * 0.18]];
+    lengths = [0];
+    total = 0;
+    for (let i = 1; i < route.length; i++) {
+      total += Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]);
+      lengths.push(total);
+    }
+  }
+
+  function pointAt(d) {
+    for (let i = 1; i < route.length; i++) {
+      if (d <= lengths[i]) {
+        const k = (d - lengths[i - 1]) / (lengths[i] - lengths[i - 1] || 1);
+        return [route[i - 1][0] + (route[i][0] - route[i - 1][0]) * k, route[i - 1][1] + (route[i][1] - route[i - 1][1]) * k, i];
+      }
+    }
+    const last = route[route.length - 1];
+    return [last[0], last[1], route.length];
+  }
+
+  function pin(x, y, color, label, k) {
+    if (k <= 0) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(k, k);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, -46, 30, Math.PI, 0);
+    ctx.lineTo(0, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, -46, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = "800 40px 'Golos Text', 'Inter', sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "rgba(10,12,20,0.9)";
+    ctx.strokeText(label, 0, -96);
+    ctx.fillText(label, 0, -96);
+    ctx.restore();
+  }
+
+  function render(t, props, vvf) {
+    const W = vvf.width, H = vvf.height;
+    ctx.clearRect(0, 0, W, H);
+    const show = vvf.ease.out(vvf.progress(t, 0, 0.4));
+    ctx.globalAlpha = show;
+    ctx.fillStyle = "#1b2130";
+    ctx.beginPath();
+    ctx.roundRect(0, 0, W, H, 48);
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    for (const b of blocks) {
+      ctx.fillStyle = b.park ? "#24452f" : "#252c3d";
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+    }
+    ctx.strokeStyle = "#323b52";
+    ctx.lineWidth = 14;
+    for (const s of streets) {
+      ctx.beginPath();
+      if (s.v) { ctx.moveTo(s.x, 0); ctx.lineTo(s.x, H); } else { ctx.moveTo(0, s.y); ctx.lineTo(W, s.y); }
+      ctx.stroke();
+    }
+    ctx.restore();
+    const k = vvf.ease.inOut(vvf.progress(t, props.cue_draw_s, props.cue_draw_s + props.draw_s));
+    const d = total * k;
+    const [hx, hy, seg] = pointAt(d);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = props.accent;
+    ctx.lineWidth = 16;
+    ctx.setLineDash([]);
+    if (k > 0) {
+      ctx.beginPath();
+      ctx.moveTo(route[0][0], route[0][1]);
+      for (let i = 1; i < seg; i++) ctx.lineTo(route[i][0], route[i][1]);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(hx, hy, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    pin(route[0][0], route[0][1], "#3b82f6", props.from_label, vvf.ease.outBack(vvf.progress(t, 0.1, 0.5)));
+    const endK = vvf.ease.outBack(vvf.progress(t, props.cue_draw_s + props.draw_s - 0.1, props.cue_draw_s + props.draw_s + 0.35));
+    const last = route[route.length - 1];
+    pin(last[0], last[1], props.accent, props.to_label, endK);
+    const km = (props.km * k).toFixed(1).replace(".", ",");
+    ctx.font = "800 56px 'Golos Text', 'Inter', sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(km + " км", W - 50, H - 56);
+    ctx.globalAlpha = 1;
+  }
+</script>

@@ -194,7 +194,9 @@ def _layer_box(layer: dict, ref_h: float = 1920.0) -> tuple[float, float]:
     elif kind == "pngtuber":
         height = _num(props.get("w"), 300.0) or 300.0  # аватар обычно квадратный
     elif kind == "scene":
-        height = _num(props.get("h"), ref_h) or ref_h  # вьюпорт сцены; нет — весь кадр
+        height = _num(props.get("h"), ref_h) or ref_h
+    elif kind == "code":
+        height = _num(props.get("h"), 600.0) or 600.0  # вьюпорт сцены; нет — весь кадр
     return height * scale / ref_h / 2, 0.0
 
 
@@ -441,6 +443,13 @@ def lint_layers(layers: list[dict], duration: float | None = None, only_ids: set
                             "выровнены ниже речи, обычно 0.3–0.6")
         if textual and end - start < 0.6:
             warnings.append(f"{lid}: титр виден {end - start:.2f} с — не успеют прочитать")
+        if layer.get("type") == "code":
+            # Код-слой (app/code_layer.py): ✗ — рендер его пропустит, ! — ремесло (одна цель, лесенка слоями).
+            from app.code_layer import lint_code
+
+            report = lint_code(props, end - start)
+            warnings.extend(f"{lid}: ✗ код-слой: {w}" for w in report["errors"])
+            warnings.extend(f"{lid}: код-слой: {w}" for w in report["warnings"])
         if layer.get("type") == "captions":
             warnings.extend(f"{lid}: {w}" for w in caption_highlight_warnings(props))
             if sides:

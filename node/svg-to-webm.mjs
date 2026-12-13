@@ -297,7 +297,7 @@ export function findChrome(explicit) {
   return hit;
 }
 
-class Cdp {
+export class Cdp {
   constructor(proc) {
     this.proc = proc;
     this.seq = 0;
@@ -358,7 +358,7 @@ class Cdp {
   }
 }
 
-function launchChrome(path, profile) {
+export function launchChrome(path, profile) {
   const args = [
     "--headless=new", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--no-first-run",
     "--no-default-browser-check", "--disable-extensions", "--disable-background-networking", "--disable-sync",
@@ -381,7 +381,7 @@ export function encoderArgs(fps, crf, output) {
   ];
 }
 
-function write(stream, buf) {
+export function write(stream, buf) {
   return new Promise((resolve, reject) => {
     if (stream.write(buf)) resolve();
     else {

@@ -1,0 +1,70 @@
+<!-- Код-слой «столбики»: одна диаграмма растёт из нуля к значениям. docs/motion/code-layer.md -->
+<style>
+  #card { position: absolute; inset: 0; border-radius: 44px; background: rgba(14, 16, 24, 0.86); }
+  svg { position: absolute; inset: 0; }
+  text { font-family: "Golos Text", "Inter", sans-serif; }
+</style>
+<div id="card"></div>
+<svg id="chart" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+  // interaction: столбики — одна диаграмма, их сравнивают между собой, поэтому растут в одном слое
+  // с небольшим сдвигом (gap_s); отдельные подписи и стрелки — уже другими слоями со своим start.
+  const NS = "http://www.w3.org/2000/svg";
+  let bars = [];
+  let numbers = [];
+  let max = 1;
+  let title;
+
+  function el(name, attrs, parent) {
+    const node = document.createElementNS(NS, name);
+    for (const k in attrs) node.setAttribute(k, attrs[k]);
+    parent.appendChild(node);
+    return node;
+  }
+
+  function setup(props, vvf) {
+    const svg = document.getElementById("chart");
+    svg.innerHTML = "";
+    svg.setAttribute("viewBox", `0 0 ${vvf.width} ${vvf.height}`);
+    svg.setAttribute("width", vvf.width);
+    svg.setAttribute("height", vvf.height);
+    const labels = String(props.labels).split(",").map((s) => s.trim()).filter(Boolean);
+    const values = String(props.values).split(",").map((s) => Number(s.trim()) || 0);
+    const n = Math.min(labels.length, values.length);
+    max = Math.max(1, ...values.slice(0, n));
+    const padX = 70, top = 230, bottom = vvf.height - 120;
+    const slot = (vvf.width - padX * 2) / Math.max(1, n);
+    const barW = slot * 0.62;
+    title = el("text", { x: padX, y: 130, fill: props.ink, "font-size": 64, "font-weight": 800 }, svg);
+    title.textContent = props.title;
+    el("line", { x1: padX, x2: vvf.width - padX, y1: bottom, y2: bottom, stroke: props.ink, "stroke-opacity": 0.25, "stroke-width": 4 }, svg);
+    bars = [];
+    numbers = [];
+    for (let i = 0; i < n; i++) {
+      const x = padX + slot * i + (slot - barW) / 2;
+      const rect = el("rect", { x, y: bottom, width: barW, height: 0, rx: 18, fill: props.accent }, svg);
+      const num = el("text", { x: x + barW / 2, y: bottom - 20, fill: props.ink, "font-size": 48, "font-weight": 800, "text-anchor": "middle" }, svg);
+      const lab = el("text", { x: x + barW / 2, y: bottom + 66, fill: props.ink, "fill-opacity": 0.7, "font-size": 40, "font-weight": 600, "text-anchor": "middle" }, svg);
+      lab.textContent = labels[i];
+      bars.push({ rect, value: values[i], bottom, top });
+      numbers.push(num);
+    }
+  }
+
+  function render(t, props, vvf) {
+    const card = document.getElementById("card");
+    const appear = vvf.ease.out(vvf.progress(t, props.cue_grow_s - 0.35, props.cue_grow_s));
+    card.style.opacity = appear;
+    title.style.opacity = appear;
+    bars.forEach((b, i) => {
+      const from = props.cue_grow_s + i * props.gap_s;
+      const k = vvf.ease.outBack(vvf.progress(t, from, from + props.grow_s));
+      const h = Math.max(0, (b.bottom - b.top) * (b.value / max) * k);
+      b.rect.setAttribute("y", b.bottom - h);
+      b.rect.setAttribute("height", h);
+      const shown = Math.round(b.value * Math.min(1, k));
+      numbers[i].textContent = k > 0.01 ? shown + props.unit : "";
+      numbers[i].setAttribute("y", b.bottom - h - 22);
+    });
+  }
+</script>

@@ -1,0 +1,73 @@
+<!-- Код-слой «терминал»: команды печатаются по буквам, вывод появляется после Enter. docs/motion/code-layer.md -->
+<style>
+  #win {
+    position: absolute; inset: 0; border-radius: 34px; overflow: hidden;
+    background: rgba(13, 15, 20, 0.94); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.08);
+    font-family: "DejaVu Sans Mono", "Consolas", "Menlo", monospace; color: #e6e6e6;
+  }
+  #bar { height: 76px; display: flex; align-items: center; gap: 16px; padding: 0 30px; background: rgba(255, 255, 255, 0.06); }
+  .dot { width: 24px; height: 24px; border-radius: 50%; }
+  #title { margin-left: 18px; font-size: 30px; opacity: 0.6; }
+  #body { padding: 30px 38px; font-size: 40px; line-height: 1.45; white-space: pre-wrap; word-break: break-all; }
+  .cmd { color: #ffffff; }
+  .prompt { color: var(--accent); font-weight: 700; }
+  .out { color: #9aa4b2; }
+  .cursor { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: -0.18em; background: var(--accent); }
+</style>
+<div id="win">
+  <div id="bar">
+    <span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span>
+    <span id="title"></span>
+  </div>
+  <div id="body"></div>
+</div>
+<script>
+  let plan = [];
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function setup(props) {
+    document.getElementById("win").style.setProperty("--accent", props.accent);
+    document.getElementById("title").textContent = props.title;
+    // План печати: у каждой строки своё время начала — всё из cue_type_s и cps, без таймеров.
+    plan = [];
+    let at = props.cue_type_s;
+    for (const raw of String(props.lines).split("\n")) {
+      const isCmd = raw.startsWith("$ ");
+      const text = isCmd ? raw.slice(2) : raw;
+      const dur = isCmd ? text.length / props.cps : 0;
+      plan.push({ isCmd, text, at, dur });
+      at += dur + (isCmd ? props.enter_pause_s : 0.08);
+    }
+  }
+
+  function render(t, props, vvf) {
+    let html = "";
+    let cursorShown = false;
+    for (const line of plan) {
+      if (t < line.at) break;
+      if (line.isCmd) {
+        const n = Math.min(line.text.length, Math.floor((t - line.at) * props.cps));
+        const typing = t < line.at + line.dur + props.enter_pause_s;
+        html += '<span class="prompt">$ </span><span class="cmd">' + escapeHtml(line.text.slice(0, n)) + "</span>";
+        if (typing) {
+          html += '<span class="cursor"></span>';
+          cursorShown = true;
+          break;
+        }
+        html += "\n";
+      } else {
+        html += '<span class="out">' + escapeHtml(line.text) + "</span>\n";
+      }
+    }
+    if (!cursorShown) {
+      // Курсор мигает два раза в секунду — по t, не по часам.
+      const on = Math.floor(t * 2) % 2 === 0;
+      html += '<span class="prompt">$ </span><span class="cursor" style="opacity:' + (on ? 1 : 0) + '"></span>';
+    }
+    document.getElementById("body").innerHTML = html;
+    document.getElementById("win").style.opacity = vvf.ease.out(vvf.progress(t, 0, 0.3));
+  }
+</script>
