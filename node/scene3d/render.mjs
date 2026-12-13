@@ -14,6 +14,10 @@
  *   [--fps 30] [--duration 9] [--frames A:B] [--preview 0,2.5,5 --preview-dir DIR] [--inspect T] [--inspect-list T1,T2,…]
  *   [--gl swiftshader|gpu] [--format jpeg|png] [--quality 92] [--crf 18] [--chrome PATH] [--ffmpeg ffmpeg]
  *   [--anim-log FILE.jsonl — журнал кадров слоя анимации: линия действия героев и видимые 2D-эффекты, строка на кадр]
+ *   [--shot auto|cdp|canvas — снимок кадра: auto — с холстов страницы (toDataURL, в ~100 раз быстрее снимка экрана), если
+ *    страница из одних холстов, иначе Page.captureScreenshot; cdp — всегда снимок экрана]
+ *   [--timing-log FILE.jsonl — время кадра (мс): render (страница: update / draw / probe), shot (снимок), строка на кадр;
+ *    сводка — в ответе (timing: среднее и 95-й перцентиль по частям)]
  *   [--canvas2d cpu|gpu — 2D-холст кадра; по умолчанию cpu при SwiftShader: GPU-2D через программный GL в 3–4 раза
  *    медленнее (13.11, 3D-серия 4: 5 с на кадр против 1,4 с), картинка та же]
  *   [--timeout 1800] [--site DIR — скриншоты сайта для телефона «site», отдаются как /site/…]
@@ -79,6 +83,10 @@ export function parseArgs(argv) {
   if (!["full", "lite", "off"].includes(post)) throw new UsageError("--post full|lite|off");
   const canvas2d = out.canvas2d || process.env.SCENE3D_CANVAS2D || (gl === "gpu" ? "gpu" : "cpu");
   if (!["cpu", "gpu"].includes(canvas2d)) throw new UsageError("--canvas2d cpu|gpu");
+  // Снимок кадра: auto — с холстов страницы, если она из одних холстов (быстро), иначе снимок экрана; cdp — всегда
+  // снимок экрана (Page.captureScreenshot); canvas — только с холстов (ошибка, если нельзя).
+  const shot = out.shot || process.env.SCENE3D_SHOT || "auto";
+  if (!["auto", "cdp", "canvas"].includes(shot)) throw new UsageError("--shot auto|cdp|canvas");
   return {
     spec: resolve(out.spec),
     output: out.out ? resolve(out.out) : null,
@@ -106,6 +114,8 @@ export function parseArgs(argv) {
     chrome: out.chrome || process.env.SCENE3D_CHROMIUM || process.env.SVG_CHROMIUM || process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || "",
     ffmpeg: out.ffmpeg || "ffmpeg",
     animLog: out.animLog ? resolve(out.animLog) : null,
+    timingLog: out.timingLog ? resolve(out.timingLog) : null,
+    shot,
     timeout: num("timeout", 1800, 10, 24 * 3600),
   };
 }
@@ -437,6 +447,15 @@ export async function openScene(opts, spec, log = () => {}) {
       warnings: () => evaluate("window.__scene3d.warnings()"),
       evaluate,
       shot: async (format = "jpeg", quality = 92) => {
+        // Быстрый путь: кадр из самих холстов страницы (toDataURL) — те же пиксели, что у снимка экрана
+        // (проверено попиксельно), но ~10 мс вместо ~1.3 с у Page.captureScreenshot в headless Chrome на Windows.
+        // Страница не из одних холстов (DOM-слои, прозрачность, трансформации) или холст без preserveDrawingBuffer —
+        // обычный снимок экрана.
+        if (opts.shot !== "cdp") {
+          const url = await evaluate(`(${pageFrame.toString()})(${JSON.stringify(format)}, ${quality / 100}, ${width}, ${height})`).catch(() => null);
+          if (typeof url === "string" && url.startsWith("data:image/")) return Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
+          if (opts.shot === "canvas") throw new Error("кадр с холста недоступен (страница не из одних холстов)");
+        }
         const r = await s("Page.captureScreenshot", {
           format, ...(format === "jpeg" ? { quality } : {}), fromSurface: true, captureBeyondViewport: false,
           clip: { x: 0, y: 0, width, height, scale: 1 },
@@ -453,6 +472,42 @@ export async function openScene(opts, spec, log = () => {}) {
     const cons = consoleLines.filter((l) => !err.message.includes(l.replace(/^exception: /, ""))).slice(-3);
     throw new Error(`${err.message}${cons.length ? ` [консоль: ${cons.join(" | ").slice(0, 400)}]` : ""}${tail}`);
   }
+}
+
+/**
+ * Кадр страницы из её холстов (выполняется В СТРАНИЦЕ, поэтому без замыканий): видимые элементы body — только холсты
+ * без прозрачности, фильтров и трансформаций; у WebGL — preserveDrawingBuffer. Один холст на весь кадр — его
+ * toDataURL, несколько — сводятся по порядку в DOM на служебном 2D-холсте по их прямоугольникам. Иначе null.
+ */
+export function pageFrame(format, quality, width, height) {
+  const els = Array.from(document.body.querySelectorAll("*")).filter((e) => !["SCRIPT", "STYLE", "LINK", "META"].includes(e.tagName));
+  const shown = els.filter((e) => getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden");
+  if (!shown.length || shown.some((e) => e.tagName !== "CANVAS")) return null;
+  for (const c of shown) {
+    const st = getComputedStyle(c);
+    if (Number(st.opacity) < 1 || st.filter !== "none" || st.transform !== "none" || st.mixBlendMode !== "normal") return null;
+    const gl = c.getContext("webgl2") || c.getContext("webgl");
+    if (gl && !gl.getContextAttributes()?.preserveDrawingBuffer) return null;
+  }
+  const mime = format === "png" ? "image/png" : "image/jpeg";
+  const rect = (c) => c.getBoundingClientRect();
+  const full = (c) => {
+    const r = rect(c);
+    return Math.abs(r.left) < 0.5 && Math.abs(r.top) < 0.5 && Math.abs(r.width - width) < 0.5 && Math.abs(r.height - height) < 0.5 && c.width === width && c.height === height;
+  };
+  if (shown.length === 1 && full(shown[0])) return shown[0].toDataURL(mime, quality);
+  const w = window;
+  const f = (w.__vvfFrame = w.__vvfFrame || document.createElement("canvas"));
+  f.width = width;
+  f.height = height;
+  const g = f.getContext("2d");
+  g.fillStyle = getComputedStyle(document.body).backgroundColor || "#000";
+  g.fillRect(0, 0, width, height);
+  for (const c of shown) {
+    const r = rect(c);
+    if (r.width > 0 && r.height > 0) g.drawImage(c, r.left, r.top, r.width, r.height);
+  }
+  return f.toDataURL(mime, quality);
 }
 
 /* ---------- ffmpeg ---------- */
@@ -552,16 +607,22 @@ export async function renderChunk(opts, spec, fps, [a, b], segPath, log = () => 
   const luma = [];
   const presence = [];
   const anim = [];
+  const timing = [];
   let code;
   try {
     for (let i = a; i < b; i++) {
+      const t0 = performance.now();
       const st = await scene.render(i / fps);
+      const t1 = performance.now();
       const problem = frameProblem(st);
       if (problem) throw new FrameError(`кадр ${i} (t=${(i / fps).toFixed(3)}): ${problem}`);
       luma.push(st.luma);
       if (st?.anim) anim.push({ frame: i, t: Math.round((i / fps) * 1000) / 1000, ...st.anim });
       if (st?.presence) presence.push({ frame: i, ...st.presence, problem: null });
-      await write(ff.stdin, await scene.shot(opts.format, opts.quality));
+      const img = await scene.shot(opts.format, opts.quality);
+      const t2 = performance.now();
+      await write(ff.stdin, img);
+      timing.push({ frame: i, render: Math.round(t1 - t0), shot: Math.round(t2 - t1), write: Math.round(performance.now() - t2), ...(st?.ms || {}) });
       if ((i - a + 1) % 30 === 0 || i + 1 === b) log(`кусок ${a}-${b}: ${i - a + 1}/${b - a}`);
     }
   } finally {
@@ -571,7 +632,7 @@ export async function renderChunk(opts, spec, fps, [a, b], segPath, log = () => 
     code = await ffDone;
   }
   if (code !== 0) throw new Error(`ffmpeg: ${ffErr.trim() || `код ${code}`}`);
-  return { luma, presence, anim, warnings: scene.info?.warnings || [] };
+  return { luma, presence, anim, timing, warnings: scene.info?.warnings || [] };
 }
 
 /** Сводка журнала слоя анимации: кадров с линией действия, «деревянных» (stiff), средняя жёсткость, усиленных. */
@@ -586,6 +647,19 @@ export function animSummary(frames) {
     loa_mean_stiffness: mean === null ? null : Math.round(mean * 1000) / 1000,
     fx_frames: frames.filter((f) => f.fx?.length).length,
   };
+}
+
+/** Сводка времени кадра: по каждой части (render, shot, update, draw…) — среднее и 95-й перцентиль (мс). */
+export function timingSummary(frames) {
+  if (!frames.length) return null;
+  const keys = [...new Set(frames.flatMap((f) => Object.keys(f)))].filter((k) => k !== "frame");
+  const out = {};
+  for (const k of keys) {
+    const v = frames.map((f) => f[k]).filter((x) => Number.isFinite(x)).sort((p, q) => p - q);
+    if (!v.length) continue;
+    out[k] = { mean: Math.round((v.reduce((s, x) => s + x, 0) / v.length) * 10) / 10, p95: v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] };
+  }
+  return out;
 }
 
 /** Кусок с одной пересъёмкой после FrameError (сбой GPU под нагрузкой); вторая подряд — ошибка рендера. */
@@ -649,6 +723,9 @@ export async function renderVideo(opts, spec, log = () => {}) {
     const animFrames = results.flatMap((r) => r.anim || []);
     if (opts.animLog && animFrames.length) writeFileSync(opts.animLog, animFrames.map((f) => JSON.stringify(f)).join("\n") + "\n");
     const anim = animSummary(animFrames);
+    const timingFrames = results.flatMap((r) => r.timing || []);
+    if (opts.timingLog && timingFrames.length) writeFileSync(opts.timingLog, timingFrames.map((f) => JSON.stringify(f)).join("\n") + "\n");
+    const timing = timingSummary(timingFrames);
     return {
       ok: black.length === 0 && !(presence?.missing > 0),
       frames: to - from,
@@ -664,6 +741,7 @@ export async function renderVideo(opts, spec, log = () => {}) {
       warnings: [...new Set(results.flatMap((r) => r.warnings))],
       ...(presence ? { presence } : {}),
       ...(anim ? { anim } : {}),
+      ...(timing ? { timing } : {}),
       retried: results.map((r) => r.retried).filter(Boolean),
     };
   } finally {

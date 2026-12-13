@@ -8,6 +8,7 @@
  */
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { buildToyFace, type ToyFace } from "./toy_face.ts";
 
 export interface ToySpec {
   skin?: string;
@@ -29,6 +30,8 @@ export interface ToySpec {
   /** Пропорции: голова крупнее (1.0–1.4), корпус шире (0.8–1.3). */
   head?: number;
   build?: number;
+  /** Рисованное лицо для поз лица (toy_face.ts) вместо глаз-точек; слой анимации включает его сам, если у героя есть face. */
+  faceRig?: boolean;
 }
 
 function mat(color: string, rough = 0.82): THREE.MeshStandardMaterial {
@@ -74,7 +77,7 @@ function shadowed<T extends THREE.Object3D>(o: T): T {
  * Собрать игрушку на костях (скелет уже в масштабе роста, поза привязки). ``hide`` — что спрятать
  * (тело, глаза, брови модели). Возвращает группу деталей (для отладки).
  */
-export function buildToy(bones: Record<string, THREE.Bone>, hide: THREE.Object3D[], height: number, spec: ToySpec): THREE.Object3D[] {
+export function buildToy(bones: Record<string, THREE.Bone>, hide: THREE.Object3D[], height: number, spec: ToySpec, out?: { face?: ToyFace }): THREE.Object3D[] {
   for (const o of hide) o.visible = false;
   const W = (n: string) => (bones[n] ? bones[n].getWorldPosition(new THREE.Vector3()) : null);
   const need = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head", "upperarm_l", "upperarm_r", "lowerarm_l",
@@ -145,9 +148,15 @@ export function buildToy(bones: Record<string, THREE.Bone>, hide: THREE.Object3D
   const headGeo = new THREE.SphereGeometry(headR, 18, 14);
   headGeo.scale(0.94, 1, 0.96);
   put("Head", headGeo, skin, new THREE.Matrix4().makeTranslation(headC.x, headC.y, headC.z));
-  // Глаза-точки и нос.
+  // Глаза-точки и нос; с рисованным лицом (faceRig) глаза — его (в покое — те же точки).
   const eyeM = new THREE.MeshStandardMaterial({ color: spec.eyes || "#17181c", roughness: 0.35 });
-  for (const sx of [-1, 1]) {
+  if (spec.faceRig) {
+    const face = buildToyFace(headR, [0.94, 1, 0.96], { skin: spec.skin || "#e9b48f", ink: spec.eyes || "#17181c" });
+    attachWorld(bones.Head, face.group, new THREE.Matrix4().makeTranslation(headC.x, headC.y, headC.z));
+    parts.push(face.group);
+    if (out) out.face = face;
+  }
+  for (const sx of spec.faceRig ? [] : [-1, 1]) {
     const e = new THREE.SphereGeometry(headR * 0.085, 10, 8);
     const p = headC.clone().add(new THREE.Vector3(sx * headR * 0.34, headR * 0.06, headR * 0.89));
     put("Head", e, eyeM, new THREE.Matrix4().makeTranslation(p.x, p.y, p.z));

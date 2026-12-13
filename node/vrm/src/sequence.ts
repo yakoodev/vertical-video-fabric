@@ -16,6 +16,7 @@ import { blendActions, type Action, type LibClip } from "./blend.ts";
 import { lifeAt, type LifeSpec } from "./life.ts";
 import { openness, visemeAt, type Visemes } from "./lipsync.ts";
 import { arkitAt, browsAt, composeFace, talkAt, type ArkitTrack, type BrowKey, type FaceSpec } from "./facemix.ts";
+import { comicAt, type FaceKey } from "./comicface.ts";
 
 /**
  * Ключи faces / look / arms / hands могут быть «на время» (hold, out — perf.ts): после hold возвращается прежнее.
@@ -33,6 +34,9 @@ export interface Timeline extends PerfLayers {
   /** Пальцы рук, которые ведёт мокап. */
   hands?: { t: number; dur?: number; left?: string; right?: string }[];
   faces?: { t: number; dur?: number; expr: Record<string, number> }[];
+  /** Комичные позы лица крупных планов (comicface.ts): [{at, pose: shock|skeptic|grin|rage|deadpan|neutral, hold?}], на двойках;
+   * пока поза держится, она заменяет эмоцию ключей faces и задаёт размер радужек (кости глаз). */
+  comic?: FaceKey[];
   /** Взгляд: цель (точка модели), head — доля поворота головой (остальное — глаза). */
   look?: { t: number; target: V3; head?: number }[];
   speech?: number[][];
@@ -324,10 +328,13 @@ export function sequencePose(tl0: Timeline, clips: Record<string, Clip>, t: numb
   };
   // Выражения: наплыв от прошлого к текущему; моргание по таймеру и на смену взгляда.
   const fk = keyAt(tl.faces, t, 0.25);
-  const expr: Record<string, number> = {};
+  let expr: Record<string, number> = {};
   for (const n of new Set([...Object.keys(fk.a?.expr || {}), ...Object.keys(fk.b?.expr || {})])) {
     expr[n] = lerp(fk.a?.expr[n] ?? 0, fk.b?.expr[n] ?? 0, fk.a ? fk.w : 1);
   }
+  // Комичная поза (на двойках, без наплыва) — вместо эмоции ключей faces.
+  const comic = comicAt(tl.comic, t);
+  if (comic) expr = { ...comic.expr };
   // Рот: гласные по голосу (visemes), иначе — по громкости в окнах речи.
   const vis = visemeAt(tl.visemes, t);
   const mouth = vis || speechMouth(tl.speech, t, tl.mouthEnv);
@@ -368,5 +375,6 @@ export function sequencePose(tl0: Timeline, clips: Record<string, Clip>, t: numb
     hands: { left: handFingers(left, fing("left")), right: handFingers(right, fing("right")) },
     surfaces: tl.clamp === false ? undefined : tl.surfaces,
     chair: tl.chair,
+    ...(comic ? { eyeScale: comic.eyeScale } : {}),
   };
 }

@@ -15,6 +15,9 @@
 объекта сцены). Свет эффекта ``light`` (celfx_light.ts): по умолчанию у explosion и fire, ``false`` — выкл., объект —
 ``{intensity, color, radius, decay, lift, offset, flicker, spill, halo, shadow}``.
 
+Позы лица крупных планов (anim/face.ts, toy_face.ts): ``animation.characters[id].face`` или ``characters[i].anim.face`` —
+``[{at, pose: shock|skeptic|grin|rage|deadpan|neutral, hold?}]`` (``validate_face_keys``); огонь кустами — ``clumps`` 1..6.
+
 «Плёнка» постобработки (``environment.post.look``, post_vhs.ts) — ``validate_post_look``: ``"vhs" | "camcorder"`` или
 ``{preset, strength, …поправки}``, сила ``lookStrength`` 0..1.5.
 
@@ -35,6 +38,7 @@ LOOK_PRESETS = ("vhs", "camcorder")
 LOOK_PARAMS = {"blur": (0, 20), "bleed": (0, 30), "chroma": (-20, 20), "scan": (0, 1), "jitter": (0, 20), "band": (0, 1),
                "grain": (0, 1), "vignette": (0, 1), "lift": (0, 0.3), "saturation": (0, 2), "warm": (-1, 1), "rolloff": (0, 1)}
 LIGHT_FIELDS = {"intensity", "color", "radius", "decay", "lift", "offset", "flicker", "spill", "halo", "shadow"}
+FACE_POSES = ("neutral", "shock", "skeptic", "grin", "rage", "deadpan")
 LOA_LEAD = {"head", "hand_l", "hand_r"}
 LOA_BASE = {"foot_l", "foot_r"}
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -165,6 +169,11 @@ def validate_fx(fx: Any, *, duration: float, chars: set[str], warnings: list[str
         _opt(f, "drawings", name, 2, 40)
         _opt(f, "hold", name, 0, 30)
         _opt(f, "density", name, 0.1, 4)
+        if f.get("clumps") is not None:
+            if f["type"] != "fire":
+                raise _err(f"{name}.clumps: только у fire (кусты пламени)")
+            if isinstance(f["clumps"], bool) or not isinstance(f["clumps"], int) or not 1 <= f["clumps"] <= 6:
+                raise _err(f"{name}.clumps: целое 1..6")
         _opt(f, "shake", name, 0, 0.5)
         _opt(f, "flash", name, 0, 1)
         _opt(f, "seed", name, -1e9, 1e9)
@@ -179,8 +188,8 @@ def validate_fx(fx: Any, *, duration: float, chars: set[str], warnings: list[str
             warnings.append(f"{name}: {f['type']} стоит на земле — кость {f['bone']} берётся только для следящих эффектов")
         if f.get("on") is not None and float(f["on"]) == 1:
             warnings.append(f"{name}: on 1 — рисунок меняется каждый кадр, «на двойках» (2) читается рисованнее")
-    if shadows > 2:
-        warnings.append(f"animation.fx: тени у {shadows} светов эффектов — каждый point-свет с тенью рендерит сцену 6 раз, кадр медленнее")
+    if shadows > 1:
+        warnings.append(f"animation.fx: тени у {shadows} светов эффектов — тень даёт только первый (point-тень — 6 проходов сцены)")
 
 
 def validate_post_look(post: Any) -> None:
@@ -267,6 +276,32 @@ def validate_line_of_action(v: Any, *, duration: float, chars: set[str], warning
         warnings.append(f"{name}.debug: линия действия будет нарисована на кадрах (только для проверки)")
 
 
+def validate_face_keys(keys: Any, name: str, *, duration: float, warnings: list[str]) -> None:
+    """Ключи поз лица ``[{at, pose, hold?}]``: время в сцене, поза из FACE_POSES, hold > 0; по возрастанию at."""
+    if not isinstance(keys, list):
+        raise _err(f"{name}: список ключей {{at, pose, hold?}}")
+    prev = -math.inf
+    for i, k in enumerate(keys):
+        kn = f"{name}[{i}]"
+        if not isinstance(k, dict):
+            raise _err(f"{kn}: объект {{at, pose, hold?}}")
+        extra = set(k) - {"at", "pose", "hold"}
+        if extra:
+            raise _err(f"{kn}: лишние поля {sorted(extra)} (есть at, pose, hold)")
+        at = _num(k.get("at"), f"{kn}.at", 0, 1e6)
+        if k.get("pose") not in FACE_POSES:
+            raise _err(f"{kn}.pose: одно из {', '.join(FACE_POSES)}")
+        if k.get("hold") is not None:
+            _num(k["hold"], f"{kn}.hold", 0.1, 600)
+        if at < prev:
+            raise _err(f"{kn}.at: ключи лица — по возрастанию времени")
+        if at > duration:
+            warnings.append(f"{kn}: поза лица после конца сцены ({at:g} > {duration:g} с) — не видна")
+        if at - prev < 0.2:
+            warnings.append(f"{kn}: позы лица чаще 0.2 с — смена на двойках не успеет дойти до позы (3 рисунка по 2 кадра)")
+        prev = at
+
+
 def validate_animation(anim: Any, *, duration: float, chars: set[str], warnings: list[str], objects: set[str] | None = None) -> None:
     """Блок ``animation``: общие поля + fx / autoFx / lineOfAction (остальное проверяет движок)."""
     if anim is None:
@@ -281,3 +316,12 @@ def validate_animation(anim: Any, *, duration: float, chars: set[str], warnings:
         validate_auto_fx(anim["autoFx"])
     if anim.get("lineOfAction") is not None:
         validate_line_of_action(anim["lineOfAction"], duration=duration, chars=chars, warnings=warnings)
+    per = anim.get("characters")
+    if per is not None:
+        if not isinstance(per, dict):
+            raise _err("animation.characters: объект {id героя: настройки}")
+        for cid, a in per.items():
+            if cid not in chars:
+                warnings.append(f"animation.characters.{cid}: нет такого героя — настройки не применятся")
+            if isinstance(a, dict) and a.get("face") is not None:
+                validate_face_keys(a["face"], f"animation.characters.{cid}.face", duration=duration, warnings=warnings)

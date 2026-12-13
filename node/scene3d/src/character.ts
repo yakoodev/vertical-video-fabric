@@ -12,6 +12,7 @@ import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { actionStates, facingYaw, samplePath, sampleVec, windowWeight, type Action, type Key } from "./timeline.ts";
 import { buildToy, type ToySpec } from "./toy.ts";
+import type { ToyFace } from "./toy_face.ts";
 import { fitSkeleton, glossFromColor, meshToChar, skinMeshes, tintColor, type MeshRigSpec } from "./meshrig.ts";
 import { updateMixerFresh } from "./mixer_fresh.ts";
 
@@ -82,6 +83,8 @@ export interface Character {
   head: { up: number; r: number };
   /** Узлы для креплений слоя анимации (anim/: пряди захлёста): body, head… */
   anchors?: Record<string, THREE.Object3D>;
+  /** Рисованное лицо (позы лица слоя анимации, anim/face.ts): у игрушки с toy.faceRig. */
+  face?: ToyFace;
 }
 
 type Loaded = { scene: THREE.Group; animations: THREE.AnimationClip[] };
@@ -369,12 +372,13 @@ export async function createCharacter(spec: CharacterSpec, load: (ref: string) =
   scene.position.y = -box.min.y * k;
   scene.updateMatrixWorld(true);
 
+  const toyOut: { face?: ToyFace } = {};
   if (toy) {
     const hide: THREE.Object3D[] = [];
     scene.traverse((o: any) => {
       if (o.isMesh) hide.push(o);
     });
-    buildToy(bones, hide, height, spec.toy || {});
+    buildToy(bones, hide, height, spec.toy || {}, toyOut);
   }
 
   let headInfo = { up: height * 0.05, r: height * 0.11 };
@@ -644,6 +648,7 @@ export async function createCharacter(spec: CharacterSpec, load: (ref: string) =
     update,
     yawAt,
     head: headInfo,
+    face: toyOut.face,
     boneWorld: (name, out = new THREE.Vector3()) => {
       const b = bones[name];
       return b ? b.getWorldPosition(out) : root.getWorldPosition(out);

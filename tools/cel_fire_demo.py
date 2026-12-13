@@ -140,15 +140,19 @@ def animation() -> dict:
     fx = [
         {"type": "explosion", "at": T_BOOM, "pos": [0.0, 0, HOUSE_Z + 1.5], "scale": 5.2, "shake": 0.045, "flash": 0.35, "seed": 3,
          "light": {"intensity": 60, "radius": 22}},
-        # Дом горит до конца: большой огонь со светом и тенями, два поменьше по краям (без своего света).
-        {"type": "fire", "at": T_FIRE, "pos": [0.0, 0, HOUSE_Z + 1.85], "scale": 4.3, "grow": 0.5, "seed": 11,
+        # Дом горит до конца: большой огонь кустами (5 кустов с завитками, фон между ними) со светом и тенью (одна
+        # дешёвая тень на сцену), два очага поменьше по краям (без своего света).
+        {"type": "fire", "at": T_FIRE, "pos": [0.0, 0, HOUSE_Z + 1.85], "scale": 5.0, "grow": 0.5, "seed": 5, "clumps": 5,
          "light": {"intensity": 40, "radius": 24, "shadow": True, "spill": 0.1, "flicker": 0.4}},
-        # Отдельные очаги с промежутками (как в рефе): слева и справа поменьше.
-        {"type": "fire", "at": T_FIRE + 0.25, "pos": [-2.35, 0, HOUSE_Z + 1.6], "scale": 2.2, "seed": 5, "density": 0.7, "light": False},
-        {"type": "fire", "at": T_FIRE + 0.4, "pos": [2.6, 0, HOUSE_Z + 1.6], "scale": 2.0, "seed": 8, "density": 0.6, "light": False},
+        {"type": "fire", "at": T_FIRE + 0.25, "pos": [-3.3, 0, HOUSE_Z + 1.6], "scale": 2.4, "seed": 9, "clumps": 2, "light": False},
+        {"type": "fire", "at": T_FIRE + 0.4, "pos": [3.5, 0, HOUSE_Z + 1.6], "scale": 2.2, "seed": 8, "clumps": 2, "light": False},
         {"type": "smoke_column", "at": T_FIRE + 0.3, "pos": [0.3, 1.9, HOUSE_Z - 0.4], "scale": 3.6, "dir": [0.45, 1], "seed": 2},
     ]
-    return {"fps": FPS, "on": 2, "fx": fx}
+    # Позы лица на крупных планах (anim/face.ts): он — шок, потом каменное лицо; она — скепсис, потом ярость.
+    t_her = _r((T_CLOSE + T_WIDE) / 2)
+    chars = {"him": {"face": [{"at": T_CLOSE + 0.1, "pose": "shock"}, {"at": _r(T_CLOSE + 0.6), "pose": "deadpan"}]},
+             "her": {"face": [{"at": _r(t_her + 0.08), "pose": "skeptic"}, {"at": _r(t_her + 0.55), "pose": "rage"}]}}
+    return {"fps": FPS, "on": 2, "fx": fx, "characters": chars}
 
 
 # Лица героев (после разворота к дому) — крупные планы с 3/4 со стороны огня.
@@ -201,9 +205,9 @@ def build_spec(strength: float = 0.9) -> dict:
 # --------------------------------------------------------------------------- лист кадров
 
 SHEET_TIMES = [
-    (0.6, "ночь: болтают"), (T_BOOM + 0.0, "взрыв: вспышка"), (T_BOOM + 0.12, "огненные шары"), (T_FIRE + 0.45, "дом горит"),
-    (T_CLOSE + 0.3, "крупно: свет огня"), (T_CLOSE + 0.37, "мерцание (+2 к.)"), (T_CLOSE + 1.4, "она"), (T_WIDE + 0.4, "силуэты"),
-    (T_WIDE + 1.2, "огонь по кругу"), (DUR - 0.3, "конец"),
+    (0.6, "ночь: болтают"), (T_BOOM + 0.0, "взрыв: вспышка"), (T_BOOM + 0.12, "огненные шары"), (T_FIRE + 0.45, "дом горит"), (T_FIRE + 0.8, "кусты огня"),
+    (T_CLOSE + 0.3, "крупно: шок"), (T_CLOSE + 0.8, "каменное лицо"), (T_CLOSE + 1.3, "она: скепсис"), (T_CLOSE + 1.85, "ярость"),
+    (T_WIDE + 0.4, "силуэты"), (T_WIDE + 1.2, "огонь по кругу"), (DUR - 0.3, "конец"),
 ]
 REF_TIMES = [(9.6, "реф: свет на лицах"), (10.8, "реф: огонь"), (11.6, "реф: огонь"), (22.2, "реф: крупно")]
 
@@ -212,7 +216,7 @@ def sheet(video: Path, out: Path, tw: int = 216) -> None:
     from PIL import Image, ImageDraw, ImageFont
 
     th = int(tw * H / W)
-    cols, cap = 5, 26
+    cols, cap = 6, 26
     rows = (len(SHEET_TIMES) + cols - 1) // cols
     ref_rows = 1 if REF.exists() else 0
     im = Image.new("RGB", (cols * tw, (rows + ref_rows) * (th + cap)), (14, 14, 18))
@@ -240,6 +244,8 @@ def main() -> int:
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--gl", default="gpu")
     ap.add_argument("--strength", type=float, default=0.9, help="сила VHS")
+    ap.add_argument("--frames", help="только кадры A:B (замер скорости)")
+    ap.add_argument("--tag", default="", help="суффикс файлов (cel_fire_demo<tag>.mp4)")
     a = ap.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -255,13 +261,19 @@ def main() -> int:
         return 0
     sp = work / "scene.json"
     sp.write_text(json.dumps(spec, ensure_ascii=False), "utf-8")
-    video = out / "cel_fire_demo.mp4"
-    log = out / "cel_fire_anim.jsonl"
-    res = FX.run([*FX.render_cmd(sp, a.gl), "--out", str(video), "--crf", "18", "--anim-log", str(log)], "рендер")
+    video = out / f"cel_fire_demo{a.tag}.mp4"
+    log = out / f"cel_fire_anim{a.tag}.jsonl"
+    timing = out / f"cel_fire_timing{a.tag}.jsonl"
+    cmd = [*FX.render_cmd(sp, a.gl), "--out", str(video), "--crf", "18", "--anim-log", str(log), "--timing-log", str(timing)]
+    if a.frames:
+        cmd += ["--frames", a.frames]
+    res = FX.run(cmd, "рендер")
     summary = json.loads(res.strip().splitlines()[-1])
-    sheet(video, out / "cel_fire_sheet.jpg")
-    print(json.dumps({"video": str(video), "sheet": str(out / "cel_fire_sheet.jpg"), "log": str(log),
-                      "render": {k: summary.get(k) for k in ("ok", "frames", "seconds", "warnings")}}, ensure_ascii=False))
+    sheet_path = out / f"cel_fire_sheet{a.tag}.jpg"
+    if not a.frames:
+        sheet(video, sheet_path)
+    print(json.dumps({"video": str(video), "sheet": str(sheet_path), "log": str(log), "timing_log": str(timing),
+                      "render": {k: summary.get(k) for k in ("ok", "frames", "seconds", "warnings", "timing")}}, ensure_ascii=False))
     return 0
 
 

@@ -38,6 +38,7 @@ import { withCameraEvents, type CamEventSpec } from "./camera.ts";
 import { CelFx } from "./celfx.ts";
 import { autoFx, landingsFromMove, type AutoFxOpts, type CelFxSpec } from "./celfx_shapes.ts";
 import { exaggeratePoseKeys, LineOfAction, type LoaSpec } from "./loa.ts";
+import { faceAt, type FaceKey } from "./face.ts";
 
 export type { DangleSpec, JumpSpec, SmearSpec, ImpactSpec, CamEventSpec, StepShot, CelFxSpec, LoaSpec };
 
@@ -50,6 +51,8 @@ export interface AnimCharSpec {
   overlapDefaults?: Partial<DangleSpec>;
   /** Цвета смазов героя (диск-вертушка). */
   colors?: string[];
+  /** Позы лица для крупных планов (anim/face.ts): [{at, pose: shock|skeptic|grin|rage|deadpan|neutral, hold?}], смена на двойках. */
+  face?: FaceKey[];
 }
 
 export interface AnimationSpec {
@@ -124,6 +127,8 @@ export class AnimLayer {
     const pc = (this.time.perChar = this.time.perChar || {});
     if (Number(c.stepFps) > 0 && pc[c.id] === undefined && this.time.on === undefined) pc[c.id] = Math.max(1, Math.round(this.fps / Number(c.stepFps)));
     out.stepFps = 0;
+    // Позы лица: у игрушки — рисованное лицо вместо глаз-точек (в neutral выглядит так же).
+    if (a.face?.length && c.style === "toy") out.toy = { ...(c.toy || {}), faceRig: true };
     this.specs[c.id] = out;
     return out as T;
   }
@@ -233,8 +238,10 @@ export class AnimLayer {
 
   /** Журнал кадра: линия действия по героям и видимые эффекты (после update(t)). */
   frameLog(t: number): Record<string, any> | null {
-    if (!this.on || (!this.loa && !this.celfx)) return null;
+    const faces = Object.keys(this.faceKey).length ? Object.fromEntries(Object.entries(this.faceKey).map(([id, k]) => [id, k.split(":")[1] || "neutral"])) : null;
+    if (!this.on || (!this.loa && !this.celfx && !faces)) return null;
     const out: Record<string, any> = {};
+    if (faces) out.face = faces;
     if (this.loa) out.loa = this.loa.last;
     if (this.celfx) {
       out.fx = this.celfx.active(t, this.fps);
@@ -271,9 +278,21 @@ export class AnimLayer {
     return r0 && r1 ? body.sub(r0).add(r1) : body;
   }
 
+  /** Подпись текущего рисунка лица по героям (anim/face.ts) — лицо перестраивается, только когда она сменилась. */
+  private faceKey: Record<string, string> = {};
+
   /** После героев и камеры: пряди, смазы (и прятки героев), ударные спрайты. */
   update(t: number, camera: THREE.Camera) {
     if (!this.on) return;
+    for (const [id, a] of Object.entries(this.chars)) {
+      const face = this.characters[id]?.face;
+      if (!a.face?.length || !face) continue;
+      const st = faceAt(a.face, t, this.fps);
+      if (this.faceKey[id] !== st.key) {
+        face.set(st.params);
+        this.faceKey[id] = st.key;
+      }
+    }
     // Линия действия — первой: поворот позвоночника до прядей (они на костях) и до эффектов на костях.
     if (this.loa) this.loa.update(this.characters as any, camera as THREE.PerspectiveCamera, (id) => this.charTime(id, t), (id) => this.specs[id]?.poses);
     for (const r of this.rigs) r.update(t);

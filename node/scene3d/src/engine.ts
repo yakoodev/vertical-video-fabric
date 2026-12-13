@@ -217,6 +217,8 @@ class Engine {
   toon: Toon | null = null;
   /** Слой принципов анимации (spec.animation; без него — пустой, время героев как есть). */
   anim: AnimLayer = new AnimLayer(undefined);
+  /** Время слоя анимации на последнем кадре (мс) — в ms кадра. */
+  msAnim = 0;
   /** CC0-ассеты (манифесты, текстуры, материалы, HDRI) — кэш на сцену. */
   cc0 = new Cc0Assets();
 
@@ -699,7 +701,9 @@ class Engine {
     const ordered = this.objects.slice().sort((a, b) => depth(a.spec, this.objects) - depth(b.spec, this.objects));
     for (const o of ordered) this.placeObject(o, t);
     this.placeCamera(tc);
+    const ta = performance.now();
     this.anim.update(t, this.camera);
+    this.msAnim = performance.now() - ta;
     (this as any).presetRt?.update(t0);
   }
 
@@ -981,7 +985,9 @@ class Engine {
   }
 
   render(t: number) {
+    const t0 = performance.now();
     this.update(t);
+    const t1 = performance.now();
     if (this.cube) {
       // Отражения: сцена без персонажей и эффектов (слой 0) из точки кабины; среда на время съёмки снята.
       // Переснимаем, только когда изменился свет (подпись — округлённые силы ламп и свечение объектов — функция t,
@@ -1005,15 +1011,19 @@ class Engine {
     if (this.post) this.post.render(this.camera, t, this.dof, this.focus);
     else this.renderer.render(this.scene, this.camera);
     if (this.overlays) this.overlays.draw(t);
-    // Средняя яркость кадра по уменьшенной копии — проверка «чёрных» кадров.
+    const t2 = performance.now();
+    // Средняя яркость кадра по уменьшенной копии — проверка «чёрных» кадров (ждёт GPU: probe ≈ время отрисовки на видеокарте).
     const g = this.probe;
     g.drawImage(this.renderer.domElement, 0, 0, 27, 48);
     const px = g.getImageData(0, 0, 27, 48).data;
     let sum = 0;
     for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+    // Время частей кадра (мс) — для --timing-log: update (позы, слой анимации), fx (из них 2D-эффекты), draw (отправка
+    // кадра), probe (ожидание GPU и снимок яркости).
+    const ms = { update: Math.round(t1 - t0), fx: Math.round(this.msAnim), draw: Math.round(t2 - t1), probe: Math.round(performance.now() - t2) };
     // Журнал кадра слоя анимации (линия действия, видимые 2D-эффекты) — только если слой их ведёт.
     const anim = this.anim.frameLog(t);
-    return anim ? { t, luma: sum / (px.length / 4), anim } : { t, luma: sum / (px.length / 4) };
+    return anim ? { t, luma: sum / (px.length / 4), anim, ms } : { t, luma: sum / (px.length / 4), ms };
   }
 
   /** Сведения для проверки сцены: где кто, габариты объектов на t. */

@@ -54,6 +54,8 @@ export interface CelFxSpec {
   seed?: number;
   /** Откуда эффект: «spec» — из сцены, «auto» — слой сам поставил по событию (приземление, удар, рывок). */
   source?: string;
+  /** fire: сколько кустов пламени (1..6, по умолчанию 4 × density). */
+  clumps?: number;
   /** Зацикленные (fire, smoke_column): сколько горит (с; без — до конца сцены), разгорание и угасание (с). */
   duration?: number;
   loop?: boolean;
@@ -80,7 +82,7 @@ export interface FxLightSpec {
   spill?: number;
   /** Ореол-спрайт (без bloom): true / множитель размера / false. */
   halo?: boolean | number;
-  /** Тени от света эффекта (point-light, дорого). */
+  /** Тени от света эффекта: по умолчанию нет; тень даёт только первый свет с shadow, карта 256² (celfx.ts FX_SHADOW_MAP). */
   shadow?: boolean;
 }
 

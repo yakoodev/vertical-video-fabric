@@ -159,7 +159,7 @@ def test_soft_warnings_for_fire_past_the_end_and_many_shadowed_lights():
     fx = [{"type": "fire", "t": 1, "pos": [i, 0, -3], "duration": 99, "light": {"shadow": True}} for i in range(3)]
     w = validate_spec(base({"fx": fx}), check_assets=False)["warnings"]
     assert any("дольше сцены" in x for x in w)
-    assert any("тени у 3" in x for x in w)
+    assert any("тени у 3" in x and "только первый" in x for x in w)
 
 
 def test_cel_fire_demo_scene_is_valid():
@@ -173,3 +173,46 @@ def test_cel_fire_demo_scene_is_valid():
     assert {"explosion", "fire", "smoke_column"} <= {f["type"] for f in fx}
     assert spec["environment"]["post"]["look"] == "vhs"
     assert any(f["type"] == "fire" and isinstance(f.get("light"), dict) for f in fx)
+    # Огонь кустами (как в рефе) и позы лица на крупных планах.
+    assert any(f["type"] == "fire" and f.get("clumps", 0) >= 3 for f in fx)
+    faces = {cid: [k["pose"] for k in a["face"]] for cid, a in spec["animation"]["characters"].items()}
+    assert faces == {"him": ["shock", "deadpan"], "her": ["skeptic", "rage"]}
+
+
+def test_face_keys_and_fire_clumps():
+    """Позы лица (animation.characters[id].face и characters[i].anim.face) и кусты огня (clumps 1..6)."""
+    h = hero()
+    keys = [{"at": 0.5, "pose": "shock", "hold": 1.0}, {"at": 2.0, "pose": "skeptic"}]
+    anim = {"characters": {h: {"face": keys}}, "fx": [{"type": "fire", "t": 0.2, "pos": [0, 0, -3], "clumps": 5}]}
+    assert validate_spec(base(anim), check_assets=False)["warnings"] == []
+    spec = base({})
+    spec["characters"][0]["anim"] = {"face": keys}
+    assert validate_spec(spec, check_assets=False)["warnings"] == []
+    for bad, msg in [([{"at": 1, "pose": "smile"}], "pose"), ([{"at": -1, "pose": "grin"}], "at"),
+                     ([{"at": 1, "pose": "grin", "hold": 0}], "hold"),
+                     ([{"at": 2, "pose": "grin"}, {"at": 1, "pose": "rage"}], "возрастанию"),
+                     ([{"at": 1, "pose": "grin", "dur": 1}], "лишние"), ("shock", "список")]:
+        with pytest.raises(SceneSpecError, match=msg):
+            validate_spec(base({"characters": {h: {"face": bad}}}), check_assets=False)
+    w = validate_spec(base({"characters": {h: {"face": [{"at": 1, "pose": "grin"}, {"at": 1.1, "pose": "rage"}]}}}),
+                      check_assets=False)["warnings"]
+    assert any("чаще 0.2" in x for x in w)
+    w = validate_spec(base({"characters": {"ghost": {"face": [{"at": 1, "pose": "grin"}]}}}), check_assets=False)["warnings"]
+    assert any("ghost" in x for x in w)
+    for bad in (0, 7, 2.5, True):
+        with pytest.raises(SceneSpecError, match="clumps"):
+            validate_spec(base({"fx": [{"type": "fire", "t": 0.2, "pos": [0, 0, -3], "clumps": bad}]}), check_assets=False)
+    with pytest.raises(SceneSpecError, match="только у fire"):
+        validate_spec(base({"fx": [{"type": "smoke_column", "t": 0.2, "pos": [0, 0, -3], "clumps": 3}]}), check_assets=False)
+
+
+def test_face_poses_sheet_scenes_are_valid():
+    sys.path.insert(0, str(ROOT / "tools"))
+    import face_poses_sheet as F
+
+    for who in (F.HIM, F.HER):
+        for fire in (False, True):
+            spec = F.spec_for(who, fire)
+            assert validate_spec(spec, check_assets=False)["warnings"] == []
+            assert [k["pose"] for k in spec["animation"]["characters"][who[0]]["face"]] == F.POSES
+    assert [k["pose"] for k in F.vrm_spec()["timeline"]["comic"]] == F.POSES

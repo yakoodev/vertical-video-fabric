@@ -42,6 +42,10 @@ export const HANDLES: Record<string, Alt[]> = {
   mouthSurprised: [[["Fcl_MTH_Surprised", 1]], [["jawOpen", 0.35], ["mouthFunnel", 0.3]]],
   // Ухмылка: уголок одной стороны (только у ARKit-моделей).
   smirkLeft: [[["mouthSmileLeft", 0.8], ["mouthDimpleLeft", 0.3]]],
+  smirkRight: [[["mouthSmileRight", 0.8], ["mouthDimpleRight", 0.3]]],
+  // Одна бровь вверх (комичные позы, comicface.ts) — только у ARKit-моделей.
+  browUpLeft: [[["browOuterUpLeft", 1], ["browInnerUp", 0.25]]],
+  browUpRight: [[["browOuterUpRight", 1], ["browInnerUp", 0.25]]],
 };
 
 /** Имя морфа без префикса сетки: «Face.M_F00_000_00_Fcl_MTH_Fun» и «Fcl_MTH_Fun» — одно и то же. */

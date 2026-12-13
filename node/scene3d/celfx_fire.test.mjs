@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { FX_FRAME, drawingBounds, fxDrawing, fxDrawingAt, fxFrames, fxSchedule } from "./src/anim/celfx_shapes.ts";
-import { loopStep } from "./src/anim/celfx_fire.ts";
+import { clumpPlan, curlTongue, loopStep } from "./src/anim/celfx_fire.ts";
 import { fxLightAt, fxLightOpts } from "./src/anim/celfx_light.ts";
 import { LOOK_PRESETS, resolveLook } from "./src/post_vhs.ts";
 
@@ -85,6 +85,59 @@ test("огонь: плоские слои (кайма, тело, подбой, �
   assert.ok(embers(1) > embers(0.3), "угольков больше у разгоревшегося");
   // Цвета — из colors эффекта.
   assert.equal(fxDrawing({ ...s, colors: { fill: "#3fa0ff" } }, 0, n).layers[1].fill, "#3fa0ff");
+});
+
+test("огонь кустами: 1..6 кустов, нижние — с промежутками фона, верхние — выше и мельче; план один во всех рисунках", () => {
+  for (let k = 1; k <= 6; k++) {
+    const plan = clumpPlan({ type: "fire", seed: 3, clumps: k });
+    assert.equal(plan.length, k);
+    const ground = plan.filter((c) => c.tier === 0).sort((a, b) => a.x - b.x);
+    for (let i = 1; i < ground.length; i++) {
+      const gap = ground[i].x - ground[i].s - (ground[i - 1].x + ground[i - 1].s);
+      assert.ok(gap > 0.05, `${k} кустов: промежуток ${gap.toFixed(3)}`);
+    }
+    for (const c of plan.filter((q) => q.tier === 1)) {
+      assert.ok(c.y > ground[0].y + 0.8 && c.s < Math.max(...ground.map((g) => g.s)), "верхний ярус выше и мельче");
+    }
+    assert.ok(plan.every((c) => Math.abs(c.x) + c.s < 1), "кусты в спрайте");
+  }
+  assert.equal(clumpPlan({ type: "fire" }).length, 4, "по умолчанию 4");
+  assert.equal(clumpPlan({ type: "fire", density: 0.5 }).length, 2);
+  assert.equal(clumpPlan({ type: "fire", clumps: 99 }).length, 6);
+  // Кусты на месте от рисунка к рисунку: рисунки разные, а план тот же (план не зависит от номера рисунка).
+  assert.deepEqual(clumpPlan({ type: "fire", seed: 3 }), clumpPlan({ type: "fire", seed: 3 }));
+  const s = { type: "fire", seed: 3, clumps: 5 };
+  const n = FX_FRAME.fire.drawings;
+  const dr = fxDrawing(s, 2, n, { life: 1 });
+  assert.ok(dr.layers[0].inkW > 0 && dr.layers[0].inkW < 0.02, "обводка тонкая");
+  const fills = dr.layers.slice(0, 4).map((l) => l.fill);
+  const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const [rim, body, red, core] = fills.map(rgb);
+  assert.ok(core[2] > body[2] && body[1] > rim[1] && rim[1] > red[1], "ядро светлее тела, тело желтее каймы, подбой красный");
+});
+
+test("язык с завитком: конец закручен спиралью (поворот больше π), внутри витка — фон", () => {
+  const turn = 1.9 * Math.PI;
+  const p = curlTongue(0, 0, 1, 0.2, 0, -1, turn, 0);
+  const m = p.length / 2;
+  const mid = p.slice(0, m).map((q, i) => [(q[0] + p[p.length - 1 - i][0]) / 2, (q[1] + p[p.length - 1 - i][1]) / 2]);
+  // Поворот средней линии на завитке (последние 60 %) — больше полутора π: спираль, а не крючок.
+  let wind = 0;
+  for (let i = Math.round(m * 0.4) + 1; i < m - 1; i++) {
+    const a0 = Math.atan2(mid[i][1] - mid[i - 1][1], mid[i][0] - mid[i - 1][0]), a1 = Math.atan2(mid[i + 1][1] - mid[i][1], mid[i + 1][0] - mid[i][0]);
+    wind += Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+  }
+  assert.ok(wind < -1.4 * Math.PI, `поворот ${(wind / Math.PI).toFixed(2)}π (по часовой)`);
+  const top = Math.max(...p.map((q) => q[1]));
+  assert.ok(top > 0.7 && top < 1.2, `высота ${top.toFixed(2)}`);
+  // Центр витка (среднее точек завитка средней линии) не внутри многоугольника: «дырка» спирали.
+  const curl = mid.slice(Math.round(m * 0.6));
+  const c = [curl.reduce((s, q) => s + q[0], 0) / curl.length, curl.reduce((s, q) => s + q[1], 0) / curl.length];
+  let inside = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    if ((p[i][1] > c[1]) !== (p[j][1] > c[1]) && c[0] < ((p[j][0] - p[i][0]) * (c[1] - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) inside = !inside;
+  }
+  assert.equal(inside, false, "внутри витка фон");
 });
 
 test("столб дыма: клубы растут кверху, сносятся ветром, нижние тёплые (свет снизу), рисунок детерминирован", () => {

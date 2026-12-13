@@ -1,8 +1,8 @@
 /**
  * Зацикленные рисованные эффекты (``fire`` — горящий огонь, ``smoke_column`` — столб дыма) — чистая часть без three.js
- * (покрыто node/scene3d/celfx.test.mjs). Как у рисованного огня в аниме: плоские слои цвета (кайма, тело, бледное
- * ядро, красный подбой под ядром) с тёмной обводкой, языки с закрученными «крючками» на концах, отрывающиеся
- * капли пламени, искры-угольки. Смена рисунка — на двойках и тройках вперемешку, изредка холд (огонь «замирает»);
+ * (покрыто node/scene3d/celfx_fire.test.mjs). Как у рисованного огня в рефе: огонь — отдельные кусты (``clumps``
+ * 3–6) с фоном между ними, у куста языки с тугими завитками-спиралями на концах; плоские слои цвета (оранжевая кайма
+ * с тонкой тёмной обводкой, золотое тело, красный подбой, бледно-жёлтое ядро), отрывающиеся капли, искры-угольки. Смена рисунка — на двойках и тройках вперемешку, изредка холд (огонь «замирает»);
  * рисунки идут по кругу (``drawings`` штук), как цикл в мультфильме, — сколько бы огонь ни горел.
  *
  * Жизнь огня ``life`` 0..1: разгорается за ``grow`` с, к концу ``duration`` гаснет за ``fade`` с; без ``duration``
@@ -75,44 +75,66 @@ function cols(s: CelFxSpec, def: Required<CelColors>): Required<CelColors> {
 }
 
 /**
- * Язык пламени: средняя линия шагами вверх; к концу направление закручивается (крючок), ширина — от основания к
- * острию. Многоугольник: левый край + правый в обратном порядке.
+ * Язык с тугим завитком на конце (как у огня в рефе): стебель поднимается с лёгким изгибом, потом средняя линия
+ * сворачивается спиралью — поворот растёт, шаг укорачивается (спираль сжимается к острию), ширина сходит на нет.
+ * ``dir`` — куда закручивается (+1 — против часовой, −1 — по часовой), ``turn`` — полный поворот завитка (рад),
+ * внутри витка остаётся «дырка» фона. Многоугольник: левый край + правый в обратном порядке.
  */
-export function tongue(bx: number, by: number, h: number, w: number, lean: number, curl: number, sway: number, ph: number, m = 20): number[][] {
-  // Шаг короче к острию: крючок на конце туже, чем изгиб тела.
-  const steps: number[] = [];
-  for (let i = 1; i <= m; i++) steps.push(1 - 0.5 * (i / m));
-  const norm = h / steps.reduce((a, b) => a + b, 0);
-  let x = bx, y = by;
-  const mid: number[][] = [[x, y]];
+export function curlTongue(bx: number, by: number, h: number, w: number, lean: number, dir: number, turn: number, sway: number, m = 34): number[][] {
+  const ms = Math.round(m * 0.38), mc = m - ms;
+  const stemL = h * 0.7, curlL = h * 0.8;
+  const mid: number[][] = [[bx, by]];
   const dirs: number[] = [];
-  for (let i = 1; i <= m; i++) {
-    const u = i / m;
-    const a = Math.PI / 2 + lean * 0.35 + sway * 0.3 * Math.sin(Math.PI * 1.3 * u + ph) + curl * 2.3 * smooth(0.45, 1, u) ** 1.2;
-    dirs.push(a);
-    x += Math.cos(a) * steps[i - 1] * norm;
-    y += Math.sin(a) * steps[i - 1] * norm;
+  const wid: number[] = [w];
+  let x = bx, y = by, a = Math.PI / 2 + lean * 0.4;
+  for (let i = 1; i <= ms; i++) {
+    const u = i / ms;
+    // Стебель: лёгкая S-волна (sway) и начало поворота в сторону завитка.
+    a = Math.PI / 2 + lean * 0.4 + sway * 0.22 * Math.sin(Math.PI * u) + dir * 0.35 * u * u;
+    x += Math.cos(a) * (stemL / ms);
+    y += Math.sin(a) * (stemL / ms);
     mid.push([x, y]);
+    dirs.push(a);
+    wid.push(w * (1 - 0.5 * u ** 1.5));
+  }
+  // Завиток: доли поворота растут к острию (спираль туже), шаги короче.
+  let sumT = 0, sumL = 0;
+  const tw: number[] = [], lw: number[] = [];
+  for (let j = 1; j <= mc; j++) {
+    const v = j / mc;
+    tw.push(0.35 + 1.4 * v);
+    lw.push(1 - 0.8 * v);
+    sumT += tw[j - 1];
+    sumL += lw[j - 1];
+  }
+  for (let j = 1; j <= mc; j++) {
+    const v = j / mc;
+    a += dir * turn * (tw[j - 1] / sumT);
+    x += Math.cos(a) * curlL * (lw[j - 1] / sumL);
+    y += Math.sin(a) * curlL * (lw[j - 1] / sumL);
+    mid.push([x, y]);
+    dirs.push(a);
+    wid.push(w * 0.46 * (1 - v) ** 1.1);
   }
   dirs.unshift(dirs[0]);
   const left: number[][] = [], right: number[][] = [];
-  for (let i = 0; i <= m; i++) {
-    const u = i / m;
-    const ww = w * (1 - u) ** 1.1 * (1 + 0.9 * u);
-    const nx = -Math.sin(dirs[i]), ny = Math.cos(dirs[i]);
-    left.push([mid[i][0] + nx * ww, mid[i][1] + ny * ww]);
-    right.push([mid[i][0] - nx * ww, mid[i][1] - ny * ww]);
+  for (let i = 0; i < mid.length; i++) {
+    // Нормаль — по среднему направлению соседних шагов (на витке края не перехлёстываются).
+    const da = i < dirs.length - 1 ? (dirs[i] + dirs[i + 1]) / 2 : dirs[i];
+    const nx = -Math.sin(da), ny = Math.cos(da);
+    left.push([mid[i][0] + nx * wid[i], mid[i][1] + ny * wid[i]]);
+    right.push([mid[i][0] - nx * wid[i], mid[i][1] - ny * wid[i]]);
   }
   return left.concat(right.reverse());
 }
 
-/** Купол основания: языки срастаются в одну массу (бугристый верх). */
-function dome(cx: number, by: number, rx: number, ry: number, r: () => number, m = 14): number[][] {
+/** Капля-основание куста: круглый низ, верх сужается (языки растут из него). */
+function bulb(cx: number, cy: number, rx: number, ry: number, k: number, m = 22): number[][] {
   const pts: number[][] = [];
-  for (let i = 0; i <= m; i++) {
-    const a = Math.PI * (i / m);
-    const k = 1 + (i % 2 ? 0.12 : -0.04) * (0.5 + r());
-    pts.push([cx + Math.cos(a) * rx, by + Math.sin(a) * ry * k]);
+  for (let i = 0; i < m; i++) {
+    const q = (i / m) * TAU;
+    const up = Math.sin(q) > 0;
+    pts.push([cx + Math.cos(q) * rx * (up ? 1 - 0.25 * Math.sin(q) * k : 1), cy + Math.sin(q) * ry * (up ? 1 + 0.35 * k : 1)]);
   }
   return pts;
 }
@@ -131,80 +153,130 @@ function drop(x: number, y: number, s: number, a: number): number[][] {
   });
 }
 
-export function fireDrawing(s: CelFxSpec, d: number, n: number, life: number): Drawing {
-  const c = cols(s, { fill: "#ffb81c", light: "#fff2a2", shade: "#ee4a1a", ink: "#2a0907", rim: "#f7861a", core: "#fffbe0" });
+/** Куст пламени в плане огня: центр низа (x, y), полуширина s, ярус (0 — на земле, 1 — выше, «на стене»). */
+export interface Clump { x: number; y: number; s: number; tier: number; dir: number; ph: number; tall: number }
+
+/**
+ * План кустов (одинаковый во всех рисунках — кусты стоят на месте, кипят только их языки): ``clumps`` штук (по
+ * умолчанию 4 × density, 1..6); нижний ярус — на земле с промежутками фона между кустами, лишние — выше, над
+ * промежутками (огонь на стене), поменьше.
+ */
+export function clumpPlan(s: CelFxSpec): Clump[] {
   const plan = rng(((s.seed ?? 4) * 977 + 5) >>> 0);
+  const K = Math.max(1, Math.min(6, Math.round(s.clumps ?? 4 * (s.density ?? 1))));
+  const K0 = K <= 3 ? K : K === 6 ? 4 : 3;
+  const base = FIRE_BASE + 0.1;
+  const out: Clump[] = [];
+  // Нижний ярус: размеры с разбросом, середина крупнее; раскладка слева направо с зазором ~0.1–0.18.
+  const sz = Array.from({ length: K0 }, (_, i) => {
+    const v = K0 > 1 ? i / (K0 - 1) : 0.5;
+    return (0.85 - 0.3 * (2 * v - 1) ** 2) * (0.85 + plan() * 0.3);
+  });
+  const gaps = Array.from({ length: Math.max(0, K0 - 1) }, () => 0.1 + plan() * 0.08);
+  const sumG = gaps.reduce((a, b) => a + b, 0);
+  const k = Math.min(1 / Math.max(1, K0 * 0.62), (1.86 - sumG) / sz.reduce((a, b) => a + 2 * b, 0));
+  let x = -(sz.reduce((a, b) => a + 2 * b * k, 0) + sumG) / 2;
+  for (let i = 0; i < K0; i++) {
+    const r = sz[i] * k;
+    const side = K0 > 1 ? (i / (K0 - 1)) * 2 - 1 : 0;
+    out.push({ x: x + r, y: base, s: r, tier: 0, dir: side === 0 ? (plan() < 0.5 ? -1 : 1) : -Math.sign(side), ph: plan() * TAU,
+      tall: 2.7 + plan() * 0.5 - 0.5 * Math.abs(side) });
+    x += 2 * r + (gaps[i] ?? 0);
+  }
+  // Верхний ярус: над промежутками / краями, мельче, на разной высоте.
+  for (let j = 0; j < K - K0; j++) {
+    const i = Math.min(K0 - 2, j * 2);
+    const a = out[Math.max(0, i)], b = out[Math.min(K0 - 1, i + 1)];
+    const r = Math.min(a.s, b.s) * (0.78 + plan() * 0.15);
+    const gx = K0 > 1 ? (a.x + a.s + b.x - b.s) / 2 : a.x + (j % 2 ? 1 : -1) * a.s;
+    out.push({ x: gx + (plan() - 0.5) * 0.1, y: base + 1.05 + plan() * 0.25, s: r, tier: 1, dir: plan() < 0.5 ? -1 : 1, ph: plan() * TAU,
+      tall: 2.4 + plan() * 0.4 });
+  }
+  return out;
+}
+
+/**
+ * Огонь «кустами» (как в рефе): 3–6 отдельных кустов пламени с фоном между ними; у куста — круглое основание и
+ * 2–3 языка с тугими завитками на концах (средний — выше, крайние — наружу). Слои: оранжевая кайма с тонкой тёмной
+ * обводкой → золотое тело → красный подбой-полумесяц → бледно-жёлтое ядро внизу куста. Рисунок кипит: высота
+ * языков, туго ли закручен завиток, качание — свои у каждого рисунка; кусты на месте.
+ */
+export function fireDrawing(s: CelFxSpec, d: number, n: number, life: number): Drawing {
+  const c = cols(s, { fill: "#ffb514", light: "#ffeb8a", shade: "#e23a16", ink: "#2a0907", rim: "#f37712", core: "#fffbe0" });
   const r = rng(((s.seed ?? 4) * 97 + d * 7919 + 13) >>> 0);
-  const base = FIRE_BASE + 0.12;
-  const K = Math.max(2, Math.round(4 * (s.density ?? 1)));
-  const grow = 0.3 + 0.7 * life, widen = 0.6 + 0.4 * life;
   const wind = s.dir?.[0] ?? 0;
   const flow = (TAU * d) / Math.max(1, n);
   const rim: number[][][] = [], body: number[][][] = [], inner: number[][][] = [], under: number[][][] = [];
   const bits: number[][][] = [], bitCores: number[][][] = [];
-  const push = (bx: number, h: number, w: number, lean: number, curl: number, sway: number, ph: number, core: boolean) => {
-    rim.push(tongue(bx, base, h, w, lean, curl, sway, ph));
-    body.push(tongue(bx, base, h * 0.93, w * 0.8, lean, curl, sway, ph));
-    if (!core) return;
-    // Ядро — тот же язык ниже и шире к основанию, крючок слабее; красный подбой — ядро ниже и шире (полумесяц снизу).
-    const hi = h * 0.46, wi = w * 0.56;
-    under.push(tongue(bx * 0.85, base + 0.04, hi * 1.06, wi * 1.3, lean * 0.6, curl * 0.5, sway * 0.5, ph));
-    inner.push(tongue(bx * 0.85, base + 0.11, hi, wi, lean * 0.6, curl * 0.5, sway * 0.5, ph));
-  };
-  for (let i = 0; i < K; i++) {
-    const v = K > 1 ? i / (K - 1) : 0.5;
-    const side = v * 2 - 1;
-    const bx = side * 0.55 + (plan() - 0.5) * 0.12;
-    const bell = 1 - 0.55 * side * side;
-    const h0 = (0.8 + 1.4 * bell) * (0.85 + plan() * 0.3);
-    const w0 = 0.3 + plan() * 0.08;
-    const cd0 = side === 0 ? (plan() < 0.5 ? -1 : 1) : -Math.sign(side) * (plan() < 0.75 ? 1 : -1);
-    const ph0 = plan() * TAU;
-    // Рисунок: высота «кипит» ±15 %, крючок то сильнее, то слабее (изредка в другую сторону), языки качаются по циклу.
-    const h = h0 * grow * (0.85 + r() * 0.3);
-    const lean = side * 0.35 + (r() - 0.5) * 0.35 + wind * 0.6;
-    const cd = r() < 0.18 ? -cd0 : cd0;
-    const curl = cd * (0.7 + r() * 0.6);
-    const sway = Math.sin(flow + ph0);
-    // Ядро — только у средних языков (крайние — сплошь золотые, как в рефе).
-    push(bx, h, w0 * widen, lean, curl, sway, ph0 + flow, Math.abs(side) < 0.8);
-    // Отрыв: над высокими языками — капля пламени (не в каждом рисунке).
-    if (life > 0.6 && bell > 0.55 && r() < 0.5) {
-      const tx = bx + lean * 0.3 + (r() - 0.5) * 0.3, ty = base + h * (0.98 + r() * 0.22);
-      const sz = 0.045 + r() * 0.05;
-      bits.push(drop(tx, ty, sz, Math.PI / 2 + (r() - 0.5) * 0.7));
+  const plan = clumpPlan(s);
+  plan.forEach((cl, ci) => {
+    // Разгорание: кусты вспыхивают по очереди (нижние раньше), каждый растёт из капли.
+    const g = clamp01((life - (cl.tier ? 0.35 : 0) - ci * 0.06) / 0.55);
+    if (g <= 0.02) return;
+    const gs = 0.35 + 0.65 * g;
+    const S = cl.s * gs;
+    const H = S * cl.tall * (0.9 + r() * 0.2) * (0.6 + 0.4 * g);
+    const by = cl.y + (cl.tier ? 0 : 0.02);
+    const lean0 = wind * 0.6 + (r() - 0.5) * 0.2;
+    // Основание.
+    const bulbK = 0.7 + r() * 0.5;
+    rim.push(bulb(cl.x, by + S * 0.7, S, S * 0.72, bulbK));
+    body.push(bulb(cl.x, by + S * 0.72, S * 0.86, S * 0.6, bulbK));
+    // Языки: средний (выше, завиток в сторону dir), крайние — ниже, наружу.
+    const sway = Math.sin(flow + cl.ph);
+    const T: { dx: number; y?: number; h: number; w: number; lean: number; dir: number; turn: number }[] = [];
+    const flip = r() < 0.15 ? -1 : 1;
+    T.push({ dx: (r() - 0.5) * 0.2 * S, h: H, w: S * 0.92, lean: lean0 + cl.dir * 0.12, dir: cl.dir * flip, turn: (1.9 + r() * 0.5) * Math.PI });
+    for (const sd of [-1, 1]) {
+      if (r() < 0.12) continue;
+      T.push({ dx: sd * S * 0.55, y: S * 0.35, h: H * (0.42 + r() * 0.16), w: S * 0.36, lean: lean0 + sd * 0.55, dir: -sd, turn: (1.4 + r() * 0.5) * Math.PI });
+    }
+    for (const t of T) {
+      const y0 = by + S * 0.5 + (t.y ?? 0);
+      rim.push(curlTongue(cl.x + t.dx, y0, t.h, t.w, t.lean, t.dir, t.turn, sway));
+      body.push(curlTongue(cl.x + t.dx, y0 + S * 0.03, t.h * 0.94, t.w * 0.74, t.lean, t.dir, t.turn * 0.98, sway));
+    }
+    // Ядро: бледный язычок внизу куста (круглый низ, остриё с мягким крючком в сторону завитка); под ним — красная
+    // кайма снизу (тот же язычок крупнее и ниже — виден полумесяцем).
+    const cx = cl.x + (r() - 0.5) * 0.15 * S, cy = by + S * 0.32;
+    const ch = S * (1.0 + r() * 0.3), cw = S * 0.34;
+    const lean = cl.dir * (0.15 + r() * 0.2), turn = (0.45 + r() * 0.35) * Math.PI;
+    under.push(curlTongue(cx, cy - S * 0.08, ch * 1.04, cw * 1.15, lean, cl.dir, turn, 0, 24));
+    under.push(bulb(cx, cy + cw * 0.45, cw * 1.28, cw * 0.95, 0.4));
+    inner.push(curlTongue(cx, cy, ch, cw, lean, cl.dir, turn, 0, 24));
+    inner.push(bulb(cx + cl.dir * cw * 0.06, cy + cw * 0.62, cw * 1.08, cw * 0.78, 0.4));
+    // Отрыв: изредка над средним языком — капля пламени.
+    if (g > 0.9 && !cl.tier && r() < 0.35) {
+      const tx = cl.x + T[0].dx + cl.dir * S * 0.3, ty = by + H * 1.12;
+      const sz = 0.05 + r() * 0.04;
+      bits.push(drop(tx, ty, sz, Math.PI / 2 + (r() - 0.5) * 0.6));
       bitCores.push(drop(tx, ty - sz * 0.2, sz * 0.45, Math.PI / 2));
     }
-  }
-  // Низкие боковые язычки — наружу.
-  for (const side of [-1, 1]) {
-    const h = (0.45 + r() * 0.25) * grow;
-    push(side * (0.78 + r() * 0.08), h, 0.13 * widen, side * 0.9, side * (0.5 + r() * 0.4), 0, flow, false);
-  }
-  const mass = dome(0, base - 0.1, 0.9 * widen, 0.36 * grow + 0.1, r);
-  const massIn = dome(0, base - 0.1, 0.78 * widen, 0.3 * grow + 0.08, r);
+  });
   // Угольки: поднимаются по кругу цикла (фаза = номер рисунка / n — цикл бесшовный), ромбики с обводкой.
+  const base = FIRE_BASE + 0.1;
   const embers: number[][][] = [];
-  const ek = Math.round(7 * (s.density ?? 1) * life);
+  const ek = Math.round(6 * (s.density ?? 1) * life);
   const fixed = rng(((s.seed ?? 4) * 313 + 17) >>> 0);
   for (let i = 0; i < ek; i++) {
     const ph = (fixed() + d / Math.max(1, n)) % 1;
     const x = (fixed() * 2 - 1) * 0.75 + Math.sin(ph * 5 + i) * 0.12 + wind * ph * 0.5;
-    const y = base + 0.7 + ph * 1.9 * grow;
-    const z = (0.02 + fixed() * 0.018) * (1 - ph * 0.6);
+    const y = base + 0.9 + ph * 1.7 * (0.3 + 0.7 * life);
+    const z = (0.02 + fixed() * 0.016) * (1 - ph * 0.6);
     if (y > -FIRE_BASE + 0.05 || Math.abs(x) > 0.96) continue;
     embers.push([[x, y + z * 1.6], [x + z, y], [x, y - z * 1.6], [x - z, y]]);
   }
   const layers: Layer[] = [
-    { kind: "poly", polys: [...rim, mass, ...bits], fill: c.rim, ink: c.ink, inkW: 0.026 },
-    { kind: "poly", polys: [...body, massIn], fill: c.fill },
+    { kind: "poly", polys: [...rim, ...bits], fill: c.rim, ink: c.ink, inkW: 0.014 },
+    { kind: "poly", polys: body, fill: c.fill },
     { kind: "poly", polys: under, fill: c.shade },
     { kind: "poly", polys: inner, fill: c.light },
     { kind: "poly", polys: bitCores, fill: c.light },
-    { kind: "poly", polys: embers, fill: c.light, ink: c.shade, inkW: 0.012 },
+    { kind: "poly", polys: embers, fill: c.light, ink: c.shade, inkW: 0.01 },
   ];
   return fitFire(layers, base);
 }
+
 
 /**
  * Вписать в спрайт: редкий высокий язык с крючком наружу может вылезти за холст — тогда весь рисунок сжимается

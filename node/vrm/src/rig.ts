@@ -66,6 +66,8 @@ export interface PoseSpec {
   expr?: Record<string, number>;
   /** Куда смотрят глаза (точка) или null. */
   look?: Point | null;
+  /** Размер радужек [левый, правый] (масштаб исходных костей глаз; 1 — как у модели): комичные позы (comicface.ts). */
+  eyeScale?: [number, number];
   /** Мокап: кость → локальный поворот [x, y, z, w] в осях модели (до углов bones — они добавляются сверху). */
   mocap?: Record<string, number[]>;
   /** Пальцы кистей, которые ведёт мокап (у рук с IK пальцы — в ArmSpec). */
@@ -212,6 +214,25 @@ export class Rig {
       this.keepAbove(1, p.surfaces, p.left);
       this.keepAbove(-1, p.surfaces, p.right);
     }
+    // Радужки: масштаб исходных (raw) костей глаз поперёк взгляда (вдоль взгляда — 1, иначе радужка уходит внутрь
+    // глазного яблока); нормализованные кости переносят только повороты (взгляд).
+    (["leftEye", "rightEye"] as const).forEach((n, i) => {
+      const raw = this.vrm.humanoid.getRawBoneNode(n);
+      if (!raw) return;
+      const k = p.eyeScale?.[i] ?? 1;
+      if (k === 1) {
+        raw.scale.setScalar(1);
+        if (raw.userData.restPos) raw.position.copy(raw.userData.restPos);
+        return;
+      }
+      const ax = this.eyeDepthAxis(raw);
+      raw.scale.set(k, k, k).setComponent(ax, 1);
+      // Масштаб — вокруг центра радужки (вершины на кости глаза), а не вокруг самой кости: иначе радужка съезжает вбок.
+      const c = this.eyeCenter(raw);
+      const rest = (raw.userData.restPos = raw.userData.restPos || raw.position.clone()) as THREE.Vector3;
+      const off = new THREE.Vector3(c.x * (1 - raw.scale.x), c.y * (1 - raw.scale.y), c.z * (1 - raw.scale.z)).applyQuaternion(raw.quaternion);
+      raw.position.copy(rest).add(off);
+    });
     const em = this.vrm.expressionManager;
     if (em) {
       for (const e of em.expressions) em.setValue(e.expressionName, 0);
@@ -233,6 +254,44 @@ export class Rig {
     }
     for (const [name, deg] of Object.entries(bones)) this.euler(name, deg);
     this.update();
+  }
+
+  /** Центр радужки в осях кости глаза: среднее вершин, привязанных к этой кости (вес > 0.5), в позе привязки. */
+  private eyeCenter(raw: THREE.Object3D): THREE.Vector3 {
+    if (raw.userData.irisCenter) return raw.userData.irisCenter;
+    const sum = new THREE.Vector3();
+    let n = 0;
+    const v = new THREE.Vector3();
+    this.vrm.scene.traverse((o: any) => {
+      if (!o.isSkinnedMesh) return;
+      const bi = o.skeleton.bones.indexOf(raw);
+      if (bi < 0) return;
+      const pos = o.geometry.getAttribute("position"), si = o.geometry.getAttribute("skinIndex"), sw = o.geometry.getAttribute("skinWeight");
+      if (!pos || !si || !sw) return;
+      const inv = o.skeleton.boneInverses[bi];
+      for (let i = 0; i < pos.count; i++) {
+        let w = 0;
+        for (let j = 0; j < 4; j++) if (si.getComponent(i, j) === bi) w += sw.getComponent(i, j);
+        if (w < 0.5) continue;
+        v.fromBufferAttribute(pos, i).applyMatrix4(o.bindMatrix).applyMatrix4(inv);
+        sum.add(v);
+        n++;
+      }
+    });
+    raw.userData.irisCenter = n ? sum.multiplyScalar(1 / n) : new THREE.Vector3();
+    return raw.userData.irisCenter;
+  }
+
+  /** Ось кости глаза (0 x, 1 y, 2 z), ближайшая к «вперёд» лица (от кости головы к середине глаз, по горизонтали). */
+  private eyeDepthAxis(raw: THREE.Object3D): number {
+    const h = this.vrm.humanoid.getRawBoneNode("head"), l = this.vrm.humanoid.getRawBoneNode("leftEye"), r = this.vrm.humanoid.getRawBoneNode("rightEye");
+    if (!h || !l || !r) return 2;
+    const mid = l.getWorldPosition(new THREE.Vector3()).add(r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+    const fwd = mid.sub(h.getWorldPosition(new THREE.Vector3())).setY(0);
+    if (fwd.lengthSq() < 1e-10) return 2;
+    fwd.normalize().applyQuaternion(raw.getWorldQuaternion(new THREE.Quaternion()).invert());
+    const a = [Math.abs(fwd.x), Math.abs(fwd.y), Math.abs(fwd.z)];
+    return a.indexOf(Math.max(...a));
   }
 
   /** Длина ноги модели (бедро + голень, м) — масштаб перемещения таза клипов. */

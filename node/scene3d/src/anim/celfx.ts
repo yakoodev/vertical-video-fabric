@@ -46,10 +46,14 @@ function paintPolys(g: CanvasRenderingContext2D, l: Layer) {
     g.lineWidth = l.inkW * 2;
     g.stroke();
   }
-  g.beginPath();
-  for (const p of polys) polyPath(g, p);
+  // Каждая фигура — своей заливкой: в общем пути фигуры с разным обходом (язык + капля) гасят друг друга в пересечении
+  // («дырки» в ядре огня).
   g.fillStyle = l.fill;
-  g.fill("nonzero");
+  for (const p of polys) {
+    g.beginPath();
+    polyPath(g, p);
+    g.fill("nonzero");
+  }
 }
 
 function paintBlobs(g: CanvasRenderingContext2D, l: Layer) {
@@ -100,10 +104,18 @@ interface Item {
   drawn: number;
   anchor: THREE.Vector3 | null;
   light: { opts: FxLightOpts; point: THREE.PointLight; amb: THREE.AmbientLight | null; halo: THREE.Sprite | null } | null;
+  /** Готовые рисунки разгоревшегося огня/дыма (life = 1) по номеру: цикл идёт по кругу — фигуры не пересчитываются. */
+  cache: Map<number, Drawing>;
 }
+
+/** Тени от света эффектов: один источник на сцену (первый с shadow), карта 256² — point-тень это 6 проходов сцены. */
+export const FX_SHADOW_MAP = 256;
 
 export class CelFx {
   items: Item[] = [];
+  private shadowTaken = false;
+  private tmpDir = new THREE.Vector3();
+  private tmpP = new THREE.Vector3();
 
   constructor(specs: CelFxSpec[], scene: THREE.Scene, viewAspect: number) {
     for (const s of specs) {
@@ -141,7 +153,7 @@ export class CelFx {
       obj.userData.outline = false;
       obj.name = `celfx:${s.type}`;
       scene.add(obj);
-      this.items.push({ spec: s, screen, canvas, g, tex, obj, drawn: -1, anchor: null, light: screen ? null : this.makeLight(s, scene) });
+      this.items.push({ spec: s, screen, canvas, g, tex, obj, drawn: -1, anchor: null, light: screen ? null : this.makeLight(s, scene), cache: new Map() });
     }
   }
 
@@ -150,9 +162,11 @@ export class CelFx {
     if (!o) return null;
     const point = new THREE.PointLight(o.color || "#ff9a3a", 0, o.radius, o.decay);
     point.name = `celfx-light:${s.type}`;
-    if (o.shadow) {
+    if (o.shadow && !this.shadowTaken) {
+      // Дёшево: тень даёт только первый свет эффекта с shadow, карта маленькая (рисованный огонь — тени мягкие не нужны).
+      this.shadowTaken = true;
       point.castShadow = true;
-      point.shadow.mapSize.set(512, 512);
+      point.shadow.mapSize.set(FX_SHADOW_MAP, FX_SHADOW_MAP);
       point.shadow.bias = -0.003;
       point.shadow.normalBias = 0.03;
       point.shadow.camera.near = 0.1;
@@ -235,14 +249,14 @@ export class CelFx {
         // Плоскость на весь кадр перед камерой; центр фокус-линий — проекция точки эффекта (или середина кадра).
         const d = Math.max(camera.near * 4, 0.05);
         const hh = 2 * d * Math.tan((camera.fov * Math.PI) / 360);
-        const dir = camera.getWorldDirection(new THREE.Vector3());
+        const dir = camera.getWorldDirection(this.tmpDir);
         it.obj.position.copy(camera.position).addScaledVector(dir, d);
         it.obj.quaternion.copy(camera.quaternion);
         it.obj.scale.set(hh * camera.aspect, hh, 1);
         let center = [0, 0];
         if (p) {
           camera.updateMatrixWorld(true);
-          const ndc = p.clone().project(camera);
+          const ndc = this.tmpP.copy(p).project(camera);
           if (ndc.z < 1) center = [ndc.x, ndc.y / camera.aspect];
         }
         paintDrawing(it.g, fxDrawing(s, st.d, st.n, { aspect: camera.aspect, center }), it.canvas.width, it.canvas.height);
@@ -255,7 +269,14 @@ export class CelFx {
       // Зацикленные — по сквозному шагу (рисунки идут по кругу, но жизнь огня у шага своя).
       const key = st.step ?? st.d;
       if (it.drawn !== key) {
-        paintDrawing(it.g, fxDrawing(s, st.d, st.n, { life: st.life }), it.canvas.width, it.canvas.height);
+        // Разгоревшийся зацикленный эффект повторяет рисунки по кругу — фигуры из кэша (life = 1).
+        const steady = f.loop && (st.life ?? 0) >= 0.999;
+        let dr = steady ? it.cache.get(st.d) : undefined;
+        if (!dr) {
+          dr = fxDrawing(s, st.d, st.n, { life: st.life });
+          if (steady) it.cache.set(st.d, dr);
+        }
+        paintDrawing(it.g, dr, it.canvas.width, it.canvas.height);
         it.tex.needsUpdate = true;
         it.drawn = key;
       }
