@@ -121,3 +121,27 @@ ideas: bang-motion (MIT) — объяснялки на GSAP/Three.js. Взяты
   покой персонажа (тело ±1.1°/1.7 с, голова ±1.7°/2.3 с), моргание раз в ~3.5 с по 0.13 с, шаг sin(t·8), бедро 15°,
   голень 18° → loop `drift` (`frontend/src/motion/animate.ts`), MCP `idle_drift`, `app/motion_rules.py` (темы
   `alive`, `shots`, `transitions`).
+
+## storytold/effectcraft — MIT License (из двойной MIT OR Apache-2.0 берём MIT)
+
+- Проект: EffectCraft, https://github.com/storytold/effectcraft (разбор — `docs/research/artcraft-2026-12-13.md`,
+  пункты 1 и 3 «Что берём»). Copyright (c) 2026 ArtCraft Team and the EffectCraft contributors. MIT License.
+- Что взято:
+  - модель текстового аниматора: свойства «откуда» + Range-селектор (Start/End/Offset, формы Square с мягкостью,
+    Ramp Up/Down, Triangle, Round, Smooth, Ease High/Low, Amount, Randomize Order) — формулы из
+    `crates/text/src/selectors.rs`;
+  - пресеты текста `crates/engine/presets/text_animators.json` (Typewriter, Fade Up Characters, Bounce In Words,
+    Tracking In, Blur In, Drop In Lines) — переписаны в наш формат;
+  - числа поведений `crates/engine/presets/behaviors.json` (Orbit, Figure Eight, Pendulum, Heartbeat, Breathe,
+    Rubber Band, Bouncing Ball, Sway, Wobble, Jitter Scale, Strobe, Flicker, Fade Pulse);
+  - параметры переходов `crates/engine/presets/transitions.json` (Clock Reveal, Fan Open, Blinds, Slats, Pixel
+    Dissolve, Mosaic, Card Flip, Grid Doors, Lens Pop) — как идеи для своих масок.
+- Изменения: код переписан на TypeScript под наш движок (canvas 2D, превью == рендер); позиция единицы задаётся долей
+  (порядок «из центра» — наш), вход гонит селектор так, что к концу не выбрано ничего, выход — тот же вход назад;
+  перестановка «вразнобой» — своя от зерна; масштаб и поворот слов/строк — вокруг центра единицы; Bounce In Words
+  растёт с 0.4, а не с нуля (правило «ничего из нуля»); разрядка — в опорных px; Wiggly-селектор и Character Offset
+  не перенесены; маски переходов жёсткие (без растушёвки), карточки «переворачиваются» маской без перспективы.
+  Свои пресеты: centerSettle, randomChars, riseWords, spinChars, slideWordsBack, waveAccent.
+- Где лежит: `frontend/src/motion/textanim.ts`, `frontend/src/motion/textAnimators.json`,
+  `frontend/src/motion/behaviors.ts`, `frontend/src/motion/masks.ts`, `frontend/src/motion/layers/text.ts`
+  (`makeAnimatorFx`), `app/motion_limits.py`, `app/motion_schema.py` (`TEXT_ANIMATOR`).

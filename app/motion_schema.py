@@ -18,7 +18,8 @@ from app.motion_limits import (
     MAX_CAPTION_MARKS, CHAT_STYLES, MAX_CHAT_HIGHLIGHT_USERS, Z_NEAR_LIMIT, Z_FAR_LIMIT, ROT3D_LIMIT,
     CAMERA_Z_LIMIT, CAMERA_ROT_LIMIT, DEFAULT_FOV, FOV_RANGE, DEFAULT_BASE_Z, DEVICE_KINDS, DEFAULT_DEVICE_COLOR,
     VIDEO_MIN_SPEED, VIDEO_MAX_SPEED, AUDIO_MODES, AUDIO_ROLES, TRACK_MIN_GAIN_DB, TRACK_MAX_GAIN_DB,
-    VOICE_THRESHOLD_DB, VOICE_HOLD_SEC, VOICE_ATTACK_SEC, VOICE_SHOUT_DB, LOGO_REVEALS, LOGO_EXITS
+    VOICE_THRESHOLD_DB, VOICE_HOLD_SEC, VOICE_ATTACK_SEC, VOICE_SHOUT_DB, LOGO_REVEALS, LOGO_EXITS,
+    TEXT_ANIMATOR_PRESETS, DEFAULT_TEXT_ANIMATOR, TEXT_ANIM_UNITS, TEXT_ANIM_SHAPES, TEXT_ANIM_ORDERS, MAX_TEXT_ANIM_PARTS
 )
 from app.logo_vectorize import LogoVectorSpec
 from app.motion_fields import (
@@ -574,8 +575,52 @@ PROPS["transition"] = FLOW_TRANSITION
 # у неё как у любого слоя; collapsed — свёрнута ли в списке слоёв редактора.
 PROPS["group"] = {"collapsed": Opt(Flag(False))}
 
+# Текстовый аниматор (in/out type "animator", frontend/src/motion/textanim.ts): свойства «откуда» — значения, в
+# которых стоит единица текста, пока селектор выбирает её целиком (opacity 0..1, x/y/blur/tracking — опорн. px,
+# scale — множитель, rotation — градусы). Все поля необязательные: нет — как в пресете.
+TEXT_ANIM_PROPS = {
+    "opacity": Opt(Num(1, 0, 1, 3)),
+    "x": Opt(Num(0, -1500, 1500, 1)),
+    "y": Opt(Num(0, -1500, 1500, 1)),
+    "scale": Opt(Num(1, 0, 5, 3)),
+    "rotation": Opt(Num(0, -720, 720, 1)),
+    "blur": Opt(Num(0, 0, 120, 1)),
+    "tracking": Opt(Num(0, -60, 200, 1)),
+}
+# Дорожка аниматора: форма селектора, ease high/low −1..1, мягкость края квадрата, ширина диапазона (доля текста),
+# window — часть входа [от, до], all — без селектора (все единицы разом), amount −1..1.
+TEXT_ANIM_PART = {
+    "props": Obj(TEXT_ANIM_PROPS),
+    "shape": Opt(Choice("rampUp", TEXT_ANIM_SHAPES)),
+    "easeHigh": Opt(Num(0, -1, 1, 3)),
+    "easeLow": Opt(Num(0, -1, 1, 3)),
+    "smoothness": Opt(Num(1, 0, 1, 3)),
+    "width": Opt(Num(0.5, 0, 1, 3)),
+    "window": Opt(ListOf(Num(0, 0, 1, 3), 2)),
+    "all": Opt(Flag(False)),
+    "amount": Opt(Num(1, -1, 1, 3)),
+}
+# Аниматор целиком: пресет (данные — frontend/src/motion/textAnimators.json) и правки поверх: unit/order/seed/
+# overlap/ease — на все дорожки, props/shape/easeHigh/easeLow/smoothness — на первую, parts — свои дорожки.
+TEXT_ANIMATOR = {
+    "preset": Opt(Choice(DEFAULT_TEXT_ANIMATOR, tuple(TEXT_ANIMATOR_PRESETS))),
+    "unit": Opt(Choice("char", TEXT_ANIM_UNITS)),
+    "order": Opt(Choice("forward", TEXT_ANIM_ORDERS)),
+    "seed": Opt(Num(1, 0, 1_000_000, 0, integer=True)),
+    "overlap": Opt(Num(0.5, 0, 1, 3)),
+    "ease": Opt(Text("", 48)),
+    "props": Opt(Obj(TEXT_ANIM_PROPS)),
+    "shape": Opt(Choice("rampUp", TEXT_ANIM_SHAPES)),
+    "easeHigh": Opt(Num(0, -1, 1, 3)),
+    "easeLow": Opt(Num(0, -1, 1, 3)),
+    "smoothness": Opt(Num(1, 0, 1, 3)),
+    "parts": Opt(ListOf(Obj(TEXT_ANIM_PART), MAX_TEXT_ANIM_PARTS)),
+}
+
 # ease — своя кривая хода входа/выхода (сдвиг, масштаб, поворот; прозрачность — своя): имя, bezier(...), spring(...).
-ANIM = {"type": Choice("none", ANIMATIONS), "duration": Num(0.3, MIN_ANIM_SEC, MAX_ANIM_SEC, 3), "ease": Opt(Text("", 48))}
+# animator — настройки текстового аниматора (только при type "animator").
+ANIM = {"type": Choice("none", ANIMATIONS), "duration": Num(0.3, MIN_ANIM_SEC, MAX_ANIM_SEC, 3), "ease": Opt(Text("", 48)),
+        "animator": Opt(Obj(TEXT_ANIMATOR))}
 LOOP = {"type": Choice("none", LOOPS), "speed": Num(1, 0.1, 5, 3), "amount": Num(1, 0, 3, 3)}
 # Реакция на громкость клипа: source — чья огибающая, prop — что «дышит», amount 0..3, smooth 0..1
 # (окно сглаживания до 0.5 с назад), color — цвет свечения (prop glow).

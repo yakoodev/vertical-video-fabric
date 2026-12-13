@@ -15,6 +15,7 @@
  * Один и тот же код в превью и в рендере (render.ts зовёт drawLayerGroup, редактор — groupedLayerBox).
  */
 import { resolveLayer, type LayerState } from "./animate";
+import { clipMask } from "./masks";
 import type { Levels } from "./levels";
 import type { Ctx2D, GroupLayer, Layer, RenderEnv, ScratchCanvas } from "./types";
 import { refSize } from "./types";
@@ -122,16 +123,23 @@ export function planGroups(all: readonly Layer[], visible: readonly Layer[]): Gr
 }
 
 /** Матрица группы в её состоянии `st` (px кадра): вокруг точки покоя группы. */
-export function groupAffine(group: Layer, st: Pick<LayerState, "x" | "y" | "scale" | "rotation">, env: { width: number; height: number }): Affine {
+export function groupAffine(
+  group: Layer,
+  st: Pick<LayerState, "x" | "y" | "scale" | "rotation" | "sx" | "sy">,
+  env: { width: number; height: number },
+): Affine {
   const W = env.width;
   const H = env.height;
   const bx = (Number.isFinite(group.x) ? (group.x as number) : 0.5) * W;
   const by = (Number.isFinite(group.y) ? (group.y as number) : 0.5) * H;
   const r = (st.rotation * Math.PI) / 180;
-  const a = st.scale * Math.cos(r);
-  const b = st.scale * Math.sin(r);
-  const c = -b;
-  const d = a;
+  // Поворот × растяжение по осям группы (цикл rubberBand): столбцы матрицы — оси x и y группы.
+  const kx = st.scale * (st.sx ?? 1);
+  const ky = st.scale * (st.sy ?? 1);
+  const a = kx * Math.cos(r);
+  const b = kx * Math.sin(r);
+  const c = -ky * Math.sin(r);
+  const d = ky * Math.cos(r);
   return [a, b, c, d, st.x * W - (a * bx + c * by), st.y * H - (b * bx + d * by)];
 }
 
@@ -241,9 +249,12 @@ export function drawLayerGroup(ctx: Ctx2D, group: GroupLayer, o: GroupDrawOption
     }
   };
   const clipWipe = (c: Ctx2D) => {
-    if (st.wipe >= 1) return;
+    if (st.wipe >= 1 && !(st.mask && st.mask.p < 1)) return;
     const b = kidsBounds(kids, o.box);
     if (!b) return;
+    // Фигурная маска входа группы (masks.ts) — по рамке детей.
+    if (st.mask && st.mask.p < 1) clipMask(c, st.mask, b.x0 - 4, b.y0 - 4, b.x1 - b.x0 + 8, b.y1 - b.y0 + 8);
+    if (st.wipe >= 1) return;
     c.beginPath();
     c.rect(b.x0 - 4, b.y0 - 4, (b.x1 - b.x0 + 8) * Math.max(0, st.wipe), b.y1 - b.y0 + 8);
     c.clip();

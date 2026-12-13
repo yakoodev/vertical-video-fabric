@@ -10,6 +10,9 @@ import type { BubblesProps, CarouselProps, FlowDiagramProps, LayerPivot, TileWal
 import type { FlatUiProps } from "./flat/kit";
 import type { TransitionProps } from "./flow";
 import type { ShotFields, ShotSize } from "./shotTypes";
+import type { BehaviorName } from "./behaviors";
+import type { MaskKind } from "./masks";
+import type { TextAnimatorSpec } from "./textanim";
 
 export type * from "./adtypes";
 
@@ -132,13 +135,23 @@ export type InOutType =
   /** Только text: одно слово (подсвеченное, иначе последнее) прокручивается барабаном слот-машины. */
   | "slot"
   /** Только text: буквы падают по одной с «пружинкой» — для имени, ника, бренда. */
-  | "letters";
+  | "letters"
+  /** Только text: текстовый аниматор «свойства + диапазон» (textanim.ts), настройки — в `animator`. */
+  | "animator"
+  /** Маски (masks.ts): стрелка часов, веер, жалюзи, планки, пиксели, мозаика, карточки, плитки, линза. */
+  | MaskKind;
 
-/** `ease` — своя кривая движения входа/выхода (сдвиг, масштаб, поворот; прозрачность — своя): "spring(0.5)", "outBack"… */
-export type InOut = { type: InOutType; duration?: number; ease?: Easing };
+/**
+ * `ease` — своя кривая движения входа/выхода (сдвиг, масштаб, поворот; прозрачность — своя): "spring(0.5)", "outBack"…
+ * `animator` — пресет и правки текстового аниматора (только при type "animator").
+ */
+export type InOut = { type: InOutType; duration?: number; ease?: Easing; animator?: TextAnimatorSpec };
 
-/** glitch и wave — только text (у остальных: glitch → shake, wave → float). */
-export type LoopType = "none" | "pulse" | "float" | "shake" | "wiggle" | "spin" | "blink" | "glitch" | "wave" | "drift";
+/**
+ * glitch и wave — только text (у остальных: glitch → shake, wave → float). Остальные «поведения» (orbit, pendulum,
+ * heartbeat…) — данными в behaviors.ts.
+ */
+export type LoopType = "none" | "pulse" | "float" | "shake" | "wiggle" | "spin" | "blink" | "glitch" | "wave" | "drift" | BehaviorName;
 
 export type Loop = { type: LoopType; speed?: number; amount?: number };
 

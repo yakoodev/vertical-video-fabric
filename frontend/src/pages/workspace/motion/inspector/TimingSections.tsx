@@ -1,5 +1,22 @@
 // Разделы инспектора: время слоя, появление и исчезание, реакция на звук, тень и наложение.
-import { layerLoops, MAX_LOOPS, springBounceOf, type Easing, type InOut, type InOutType, type Layer, type Loop, type LoopType, type ReactBand, type ReactProp, type ReactSource } from "@/motion";
+import {
+  layerLoops,
+  MAX_LOOPS,
+  springBounceOf,
+  TEXT_ANIMATOR_PRESETS,
+  textAnimatorPreset,
+  type AnimUnit,
+  type Easing,
+  type InOut,
+  type InOutType,
+  type Layer,
+  type Loop,
+  type LoopType,
+  type ReactBand,
+  type ReactProp,
+  type ReactSource,
+  type UnitOrder,
+} from "@/motion";
 import { Color, Num, r2, Section, Toggle } from "./fields";
 
 const IN_TYPES: { v: InOutType; label: string }[] = [
@@ -27,6 +44,18 @@ const IN_TYPES: { v: InOutType; label: string }[] = [
   { v: "colorize", label: "Из серого в цвет (текст)" },
   { v: "slot", label: "Слот-машина (текст)" },
   { v: "letters", label: "По буквам — имя (текст)" },
+  // Текстовый аниматор: пресет и единица/порядок/нахлёст — строкой ниже (AnimatorRows).
+  { v: "animator", label: "Аниматор текста — пресеты (текст)" },
+  // Маски (masks.ts): у любого слоя.
+  { v: "clockWipe", label: "Стрелка часов" },
+  { v: "fanOpen", label: "Веер сверху" },
+  { v: "blinds", label: "Жалюзи" },
+  { v: "slats", label: "Планки" },
+  { v: "pixelDissolve", label: "Пиксели" },
+  { v: "mosaic", label: "Мозаика" },
+  { v: "cardFlip", label: "Карточки" },
+  { v: "gridDoors", label: "Плитки от центра" },
+  { v: "lensPop", label: "Линза из центра" },
 ];
 const LOOP_TYPES: { v: LoopType; label: string }[] = [
   { v: "none", label: "Нет" },
@@ -39,6 +68,31 @@ const LOOP_TYPES: { v: LoopType; label: string }[] = [
   { v: "drift", label: "Живой дрейф" },
   { v: "glitch", label: "Глитч (текст)" },
   { v: "wave", label: "Волна букв (текст)" },
+  // Поведения данными (behaviors.ts).
+  { v: "orbit", label: "По кругу" },
+  { v: "figureEight", label: "Восьмёрка" },
+  { v: "pendulum", label: "Маятник" },
+  { v: "sway", label: "Влево-вправо" },
+  { v: "bouncingBall", label: "Мячик" },
+  { v: "heartbeat", label: "Сердцебиение" },
+  { v: "breathe", label: "Дыхание" },
+  { v: "rubberBand", label: "Резинка" },
+  { v: "wobble", label: "Неровное покачивание" },
+  { v: "jitterScale", label: "Дрожь размера" },
+  { v: "strobe", label: "Стробоскоп" },
+  { v: "flicker", label: "Лампа сбоит" },
+  { v: "fadePulse", label: "Прозрачность дышит" },
+];
+const UNITS_UI: { v: AnimUnit; label: string }[] = [
+  { v: "char", label: "Буквы" },
+  { v: "word", label: "Слова" },
+  { v: "line", label: "Строки" },
+];
+const ORDERS_UI: { v: UnitOrder; label: string }[] = [
+  { v: "forward", label: "С начала" },
+  { v: "backward", label: "С конца" },
+  { v: "centerOut", label: "Из центра" },
+  { v: "random", label: "Вразнобой" },
 ];
 /** У эффекта кадра — только проявление: остальное к нему не применимо. */
 const FX_IN_TYPES = IN_TYPES.filter((o) => o.v === "none" || o.v === "fade");
@@ -119,7 +173,10 @@ export function TimeSection({
 }
 
 /** Входы, у которых есть движение (сдвиг, масштаб, поворот, шторка): им можно задать свою кривую хода. */
-const CURVED: InOutType[] = ["pop", "zoom", "slideUp", "slideDown", "slideLeft", "slideRight", "drop", "spin", "wipe", "draw"];
+const CURVED: InOutType[] = [
+  "pop", "zoom", "slideUp", "slideDown", "slideLeft", "slideRight", "drop", "spin", "wipe", "draw",
+  "clockWipe", "fanOpen", "blinds", "slats", "pixelDissolve", "mosaic", "cardFlip", "gridDoors", "lensPop",
+];
 
 const MOVE_EASES: { v: string; label: string }[] = [
   { v: "", label: "Обычный" },
@@ -160,6 +217,87 @@ function MoveEase({ anim, onChange }: { anim: InOut | null | undefined; onChange
       ) : null}
     </div>
   );
+}
+
+/**
+ * Текстовый аниматор (in/out type "animator"): пресет, единица, порядок и нахлёст — правки поверх пресета
+ * (`anim.animator`). Свои свойства и дорожки задаёт агент или JSON — здесь только простые ручки.
+ */
+function AnimatorRows({ anim, onChange }: { anim: InOut | null | undefined; onChange: (next: InOut) => void }) {
+  if (!anim || anim.type !== "animator") return null;
+  const spec = anim.animator ?? {};
+  const preset = textAnimatorPreset(spec.preset);
+  const set = (part: Partial<NonNullable<InOut["animator"]>>) => onChange({ ...anim, animator: { ...spec, ...part } });
+  return (
+    <>
+      <div className="li-row" title="Пресет — набор свойств «откуда» и форма диапазона; ниже правки поверх него">
+        <label className="li-grow">
+          <span className="li-cap">Пресет</span>
+          <select
+            className="input"
+            value={preset.id}
+            onChange={(e) => {
+              // Новый пресет — со своей длительностью и без чужих правок единицы/порядка/нахлёста.
+              const next = textAnimatorPreset(e.target.value);
+              onChange({ ...anim, duration: next.duration, animator: { preset: next.id } });
+            }}
+          >
+            {TEXT_ANIMATOR_PRESETS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="li-row">
+        <label>
+          <span className="li-cap">По</span>
+          <select className="input" value={spec.unit ?? preset.unit} onChange={(e) => set({ unit: e.target.value as AnimUnit })}>
+            {UNITS_UI.map((o) => (
+              <option key={o.v} value={o.v}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span className="li-cap">Порядок</span>
+          <select className="input" value={spec.order ?? preset.order ?? "forward"} onChange={(e) => set({ order: e.target.value as UnitOrder })}>
+            {ORDERS_UI.map((o) => (
+              <option key={o.v} value={o.v}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Num
+          label="Нахлёст"
+          value={spec.overlap ?? preset.overlap}
+          step={0.05}
+          min={0}
+          max={1}
+          onChange={(overlap) => set({ overlap: r2(overlap) })}
+        />
+        {(spec.order ?? preset.order) === "random" ? (
+          <Num label="Зерно" value={spec.seed ?? 1} step={1} min={0} max={999} onChange={(seed) => set({ seed: Math.round(seed) })} />
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+/** Смена типа входа/выхода: у аниматора — пресет по умолчанию и его длительность, у остальных настройки аниматора не нужны. */
+function withType(anim: InOut | null | undefined, type: InOutType, fallbackDur: number): InOut {
+  const next: InOut = { ...anim, type, duration: anim?.duration ?? fallbackDur };
+  if (type === "animator") {
+    if (!next.animator) {
+      const p = textAnimatorPreset(undefined);
+      next.animator = { preset: p.id };
+      next.duration = p.duration;
+    }
+  } else delete next.animator;
+  return next;
 }
 
 /**
@@ -228,7 +366,7 @@ export function AnimationSection({ layer, onChange }: { layer: Exclude<Layer, { 
           <select
             className="input"
             value={layer.in?.type ?? "none"}
-            onChange={(e) => onChange({ ...layer, in: { ...layer.in, type: e.target.value as InOutType, duration: layer.in?.duration ?? 0.35 } })}
+            onChange={(e) => onChange({ ...layer, in: withType(layer.in, e.target.value as InOutType, 0.35) })}
           >
             {(layer.type === "fx" ? FX_IN_TYPES : IN_TYPES).map((o) => (
               <option key={o.v} value={o.v}>
@@ -247,13 +385,14 @@ export function AnimationSection({ layer, onChange }: { layer: Exclude<Layer, { 
         />
       </div>
       <MoveEase anim={layer.in} onChange={(anim) => onChange({ ...layer, in: anim })} />
+      <AnimatorRows anim={layer.in} onChange={(anim) => onChange({ ...layer, in: anim })} />
       <div className="li-row">
         <label className="li-grow">
           <span className="li-cap">Исчезание</span>
           <select
             className="input"
             value={layer.out?.type ?? "none"}
-            onChange={(e) => onChange({ ...layer, out: { ...layer.out, type: e.target.value as InOutType, duration: layer.out?.duration ?? 0.25 } })}
+            onChange={(e) => onChange({ ...layer, out: withType(layer.out, e.target.value as InOutType, 0.25) })}
           >
             {(layer.type === "fx" ? FX_IN_TYPES : IN_TYPES).map((o) => (
               <option key={o.v} value={o.v}>
@@ -272,6 +411,7 @@ export function AnimationSection({ layer, onChange }: { layer: Exclude<Layer, { 
         />
       </div>
       <MoveEase anim={layer.out} onChange={(anim) => onChange({ ...layer, out: anim })} />
+      <AnimatorRows anim={layer.out} onChange={(anim) => onChange({ ...layer, out: anim })} />
       {layer.type !== "fx" ? <LoopRows layer={layer} onChange={onChange} /> : null}
       <div className="li-row" title="Слой дышит громкостью клипа: огибающую считает сервер, превью и рендер совпадают. У эффекта кадра «Масштаб» — его сила">
         <label className="li-grow">

@@ -81,10 +81,18 @@ GSAP_EASE_ALIASES = {
     "back.in": "inBack", "back.out": "outBack", "back.inOut": "inOutBack",
 }
 DEFAULT_EASING = "inOutCubic"
+MASK_ANIMATIONS = ("clockWipe", "fanOpen", "blinds", "slats", "pixelDissolve", "mosaic", "cardFlip", "gridDoors",
+                   "lensPop")
 ANIMATIONS = (
     "none", "fade", "pop", "zoom", "slideUp", "slideDown", "slideLeft", "slideRight",
     "drop", "spin", "blur", "wipe", "typewriter", "words", "draw", "rise", "glitch", "scramble", "stomp",
     "focus", "colorize", "slot", "letters",
+    # Текстовый аниматор «свойства + диапазон» (frontend/src/motion/textanim.ts): настройки — в in.animator.
+    "animator",
+    # Маски (frontend/src/motion/masks.ts; по мотивам transitions.json storytold/effectcraft, MIT): стрелка часов,
+    # веер сверху, вертикальные жалюзи, горизонтальные планки, мелкие пиксели, крупная мозаика, карточки слева
+    # направо, плитки от центра, круг-линза из центра.
+    *MASK_ANIMATIONS,
 )
 # rise — слова выезжают снизу из-под маски своей строки (frontend/src/motion/layers/text.ts);
 # glitch — RGB-расслоение и срезы букв, scramble — буквы перебираются и «расшифровываются».
@@ -93,22 +101,59 @@ ANIMATIONS = (
 # в цвет, slot — одно слово (подсвеченное, иначе последнее) прокручивается барабаном, letters — буквы падают по
 # одной (имя, ник). В одном ролике один и тот же вход не повторять (lint_clip check entrances).
 WORD_ENTRANCES = ("focus", "colorize", "slot", "letters")
-TEXT_ONLY_ANIMATIONS = ("typewriter", "words", "rise", "glitch", "scramble", *WORD_ENTRANCES)
+TEXT_ONLY_ANIMATIONS = ("typewriter", "words", "rise", "glitch", "scramble", *WORD_ENTRANCES, "animator")
 # Похожие имена, которые пишут агенты, → наши (с пометкой).
 ANIMATION_ALIASES = {"decode": "scramble", "decrypt": "scramble", "hacker": "scramble", "slam": "stomp",
                      "stamp": "stomp", "punch": "stomp", "impact": "stomp", "rgb": "glitch", "glitchIn": "glitch",
                      "unblur": "focus", "blurWords": "focus", "blurIn": "focus", "focusIn": "focus",
                      "grayToColor": "colorize", "desaturate": "colorize", "color": "colorize", "colorIn": "colorize",
                      "slotMachine": "slot", "reel": "slot", "roll": "slot", "spinWord": "slot",
-                     "byLetter": "letters", "perLetter": "letters", "chars": "letters", "name": "letters"}
+                     "byLetter": "letters", "perLetter": "letters", "chars": "letters", "name": "letters",
+                     "textAnimator": "animator", "text_animator": "animator", "rangeSelector": "animator",
+                     "clock": "clockWipe", "radialWipe": "clockWipe", "clockReveal": "clockWipe", "fan": "fanOpen",
+                     "venetian": "blinds", "blindsOpen": "blinds", "venetianBlinds": "blinds", "slatsDown": "slats",
+                     "dissolve": "pixelDissolve", "blockDissolve": "pixelDissolve", "pixels": "pixelDissolve",
+                     "mosaicFadeIn": "mosaic", "cardWipe": "cardFlip", "flip": "cardFlip", "cards": "cardFlip",
+                     "doors": "gridDoors", "gridWipe": "gridDoors", "iris": "lensPop", "lens": "lensPop",
+                     "circleReveal": "lensPop"}
+# Текстовый аниматор (frontend/src/motion/textAnimators.json — данные пресетов; сверка — tests/test_text_animators.py):
+# id → длительность входа по умолчанию, с. Пресеты с пометкой effectcraft перенесены из storytold/effectcraft (MIT).
+TEXT_ANIMATOR_PRESETS = {
+    "typeOn": 1.2, "fadeUpChars": 1.2, "bounceWords": 1.2, "trackingIn": 1.2, "blurInChars": 1.2, "dropLines": 1.2,
+    "centerSettle": 0.9, "randomChars": 0.9, "riseWords": 0.9, "spinChars": 1.0, "slideWordsBack": 0.9,
+    "waveAccent": 1.0,
+}
+DEFAULT_TEXT_ANIMATOR = "fadeUpChars"
+# Единица: буква, слово, строка. Форма диапазона (AE Range Selector). Порядок прохода по единицам.
+TEXT_ANIM_UNITS = ("char", "word", "line")
+TEXT_ANIM_SHAPES = ("square", "rampUp", "rampDown", "triangle", "round", "smooth")
+TEXT_ANIM_ORDERS = ("forward", "backward", "centerOut", "random")
+TEXT_ANIM_UNIT_ALIASES = {"chars": "char", "letter": "char", "letters": "char", "characters": "char",
+                          "words": "word", "lines": "line"}
+TEXT_ANIM_ORDER_ALIASES = {"reverse": "backward", "backwards": "backward", "center": "centerOut",
+                           "center_out": "centerOut", "fromCenter": "centerOut", "shuffle": "random",
+                           "randomize": "random"}
+MAX_TEXT_ANIM_PARTS = 4
 # «draw» — обводка рисуется; у формы это линия, стрелка, круг (эллипс) и штриховка маркером.
 DRAW_SHAPE_KINDS = ("line", "arrow", "ellipse", "scribble")
 # drift — «живой» дрейф ассета (x/y ±22–28 px, поворот ±1.5°, рост 1 → 1.06 за слой; фазы от id слоя).
-LOOPS = ("none", "pulse", "float", "shake", "wiggle", "spin", "blink", "glitch", "wave", "drift")
+# Поведения данными (frontend/src/motion/behaviors.ts; числа — behaviors.json storytold/effectcraft, MIT):
+# orbit — круг 80 px, figureEight — восьмёрка, pendulum — маятник ±25°, heartbeat — два удара и пауза, breathe —
+# дыхание ±6 %, rubberBand — ширина/высота навстречу ±15 %, bouncingBall — подскоки до 140 px, sway — влево-вправо
+# 40 px, wobble — неровный поворот ±10°, jitterScale — дрожь размера, strobe — вспышки 6/с, flicker — лампа
+# сбоит, fadePulse — прозрачность 1 ↔ 0.34.
+BEHAVIOR_LOOPS = ("orbit", "figureEight", "pendulum", "heartbeat", "breathe", "rubberBand", "bouncingBall", "sway",
+                  "wobble", "jitterScale", "strobe", "flicker", "fadePulse")
+LOOPS = ("none", "pulse", "float", "shake", "wiggle", "spin", "blink", "glitch", "wave", "drift", *BEHAVIOR_LOOPS)
 # Циклы букв — только у текста; у остальных — похожий цикл движения.
 TEXT_ONLY_LOOPS = {"glitch": "shake", "wave": "float"}
-LOOP_ALIASES = {"waves": "wave", "sine": "wave", "flicker": "glitch", "breathe": "pulse", "idle": "drift",
-                "idle_drift": "drift", "alive": "drift", "drift_idle": "drift"}
+LOOP_ALIASES = {"waves": "wave", "sine": "wave", "idle": "drift",
+                "idle_drift": "drift", "alive": "drift", "drift_idle": "drift",
+                "circle": "orbit", "figure8": "figureEight", "figure_eight": "figureEight", "eight": "figureEight",
+                "swing": "pendulum", "heart": "heartbeat", "breath": "breathe", "breathing": "breathe",
+                "rubber": "rubberBand", "rubber_band": "rubberBand", "squash": "rubberBand", "bounce": "bouncingBall",
+                "bouncing": "bouncingBall", "ball": "bouncingBall", "wobbly": "wobble", "jitter": "jitterScale",
+                "strobo": "strobe", "lamp": "flicker", "fade_pulse": "fadePulse"}
 BLENDS = ("normal", "multiply", "screen", "overlay", "add")
 # Эффект кадра (frontend/src/motion/layers/fx.ts): процедурно, поверх видео и слоёв ниже по дорожкам.
 FX_KINDS = ("vhs", "scanlines", "light_leak", "chromatic", "flash_frame", "grain_overlay",

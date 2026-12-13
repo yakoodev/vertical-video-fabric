@@ -145,6 +145,7 @@ def motion_enums() -> dict:
         "easings": list(motion.EASINGS),
         "anims": list(motion.ANIMATIONS),
         "loops": list(motion.LOOPS),
+        "text_animators": list(motion.TEXT_ANIMATOR_PRESETS),
         "shapes": list(motion.SHAPE_KINDS),
         "charts": list(motion.CHART_KINDS),
         "callouts": list(motion.CALLOUT_STYLES),
@@ -204,8 +205,20 @@ in/out: {', '.join(enums['anims'])} (typewriter/words/rise — только text
   по одной (имя, ник, бренд; до ~16 букв). В ОДНОМ РОЛИКЕ ОДИН И ТОТ ЖЕ ВХОД НЕ ПОВТОРЯЙ — у каждого заметного титра
   свой (lint_clip entrances предупредит). Ничего не выращивай из нуля (pop, spin, words — масштаб с 0): лучше въезд от края или
   «оседание» из чуть крупнее
+  текстовый аниматор (только text): in {{type: "animator", duration, animator {{preset, unit char|word|line,
+  order forward|backward|centerOut|random, seed, overlap 0..1, ease, props {{opacity, x, y, scale, rotation, blur,
+  tracking}}, shape square|rampUp|rampDown|triangle|round|smooth, easeHigh, easeLow, parts?}}}} — свойства «откуда» +
+  Range-селектор как в After Effects; поля поверх пресета. Пресеты: {', '.join(enums['text_animators'])}. Краткая
+  запись: in "bounceWords". overlap — какая доля текста в движении разом (0 — по одной, 1 — плавной волной);
+  triangle/round/smooth — «горб» по видимому тексту (акцент), а не появление
+  маски (любой слой): clockWipe — стрелка часов, fanOpen — веер сверху, blinds — вертикальные жалюзи, slats —
+  горизонтальные планки, pixelDissolve — мелкие пиксели вразнобой, mosaic — крупные плитки, cardFlip — карточки
+  слева направо, gridDoors — плитки от центра, lensPop — круг из центра с «линзой»
 loop: {', '.join(enums['loops'])} (glitch — редкие сбои, wave — буквы волной: только text; drift — «живой» дрейф
-  ассета ±22–28 px, ±1.5°, рост 1 → 1.06 за слой, фазы от id — пачкой: idle_drift)
+  ассета ±22–28 px, ±1.5°, рост 1 → 1.06 за слой, фазы от id — пачкой: idle_drift; orbit — круг 80 px, figureEight —
+  восьмёрка, pendulum — маятник ±25°, heartbeat — два удара и пауза, breathe — дыхание ±6 %, rubberBand — тянется
+  ширина/высота, bouncingBall — подскоки, sway — влево-вправо, wobble — неровный поворот, jitterScale — дрожь
+  размера, strobe — вспышки, flicker — лампа сбоит, fadePulse — прозрачность дышит; amount — размах, speed — темп)
 План камеры по слою: frame_shots [{{at, target, shot wide|medium|close|extreme_close или fill}}] — переезд 0.75 с,
   медленный наезд ×1.06 внутри плана, край мира в кадр не попадает; text_after_arrival — тексты входят после прибытия
 react {{source voice|music|mix, prop scale|glow|opacity|y|shake, band full|bass|mid|high, amount 0..3, smooth 0..1, color?}} у любого
@@ -387,8 +400,24 @@ _AT_WORD_SCHEMA = {
 
 def _layer_schema() -> dict:
     enums = motion_enums()
+    anim_props = _obj({name: {"type": "number"} for name in ("opacity", "x", "y", "scale", "rotation", "blur", "tracking")})
+    animator = {**_obj({
+        "preset": {"type": "string", "enum": enums["text_animators"]},
+        "unit": {"type": "string", "enum": ["char", "word", "line"]},
+        "order": {"type": "string", "enum": ["forward", "backward", "centerOut", "random"]},
+        "seed": {"type": "integer"},
+        "overlap": {"type": "number", "description": "0..1: доля текста в движении разом"},
+        "ease": {"type": "string"},
+        "props": {**anim_props, "description": "значения «откуда»: opacity 0..1, x/y/blur/tracking — опорн. px, "
+                                                "scale — множитель, rotation — градусы"},
+        "shape": {"type": "string", "enum": ["square", "rampUp", "rampDown", "triangle", "round", "smooth"]},
+        "easeHigh": {"type": "number"}, "easeLow": {"type": "number"},
+        "parts": {"type": "array", "maxItems": 4, "items": {"type": "object"},
+                  "description": "свои дорожки [{props, shape, width, window [от, до], all, amount}] вместо пресетных"},
+    }), "description": "только при type animator (text): пресет и правки поверх"}
     anim = {**_obj({"type": {"type": "string", "enum": enums["anims"]}, "duration": {"type": "number"},
-                    "ease": {"type": "string", "description": "своя кривая хода: имя, bezier(...), spring(0.5)"}}),
+                    "ease": {"type": "string", "description": "своя кривая хода: имя, bezier(...), spring(0.5)"},
+                    "animator": animator}),
             "description": "null, type none или duration 0 — без анимации"}
     key_point = _obj({"t": {"type": "number"}, "v": {"type": "number"},
                       "ease": {"type": "string", "enum": enums["easings"]},
