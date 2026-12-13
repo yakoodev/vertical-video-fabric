@@ -58,6 +58,9 @@ os.environ.setdefault("FEED_PREVIEW_WORKER", "0")
 os.environ.setdefault("REFERENCES_WORKER", "0")
 # Согласование объяснялок по 4 шагам (app/explainer_gates.py) — в тестах только явно (options.gates / settings).
 os.environ.setdefault("EXPLAINER_GATES", "0")
+# Модуль VST (контейнер vst) в тестах не зовём: в образе сервиса VST_URL задан, а тестовые файлы — не в общем томе.
+# Тесты клиента модуля задают адрес сами (monkeypatch.setenv).
+os.environ["VST_URL"] = ""
 
 
 @pytest.fixture(autouse=True, scope="session")

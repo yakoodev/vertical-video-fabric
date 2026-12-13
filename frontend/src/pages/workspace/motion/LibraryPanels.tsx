@@ -26,6 +26,7 @@ import { qk } from "@/api/keys";
 import { ApiError } from "@/api/client";
 import { useToast } from "@/components/Toast";
 import { LAYER_DND } from "@/pages/workspace/ClipTimeline";
+import { NotesDialog } from "@/pages/workspace/motion/NotesDialog";
 import { browserEnv } from "@/pages/workspace/motion/runtime";
 
 export type AddLayers = (layers: Layer[], camera?: CameraKey[]) => void;
@@ -707,7 +708,8 @@ export function StickersPanel({ onAdd }: { onAdd: AddLayers }) {
 
 /* ---------- звуки ---------- */
 
-export function SoundsPanel({ onAdd, clipDuration }: { onAdd: AddLayers; clipDuration: number }) {
+export function SoundsPanel({ onAdd, clipDuration, clipId }: { onAdd: AddLayers; clipDuration: number; clipId?: number | null }) {
+  const [notesOpen, setNotesOpen] = useState(false);
   const [q, setQ] = useState("");
   const packs = useQuery({ queryKey: ["motion-packs"], queryFn: motionApi.packs, staleTime: 300_000 });
   const sfxPacks = (packs.data ?? []).filter((p) => p.kind === "sfx");
@@ -740,6 +742,29 @@ export function SoundsPanel({ onAdd, clipDuration }: { onAdd: AddLayers; clipDur
     }) as Layer;
   return (
     <div className="lib-panel">
+      <button type="button" className="btn sm lib-notes-btn" onClick={() => setNotesOpen(true)} title="Сочинить кусок музыки: сетка нот на синтезаторе (Surge XT, Dexed) или барабанах → слой-дорожка">
+        🎹 Ноты…
+      </button>
+      {notesOpen ? (
+        <NotesDialog
+          clipId={clipId}
+          onClose={() => setNotesOpen(false)}
+          onDone={(res, pattern, label) => {
+            setNotesOpen(false);
+            onAdd([
+              {
+                id: newLayerId(),
+                type: "audio",
+                name: label,
+                start: 0,
+                end: Math.round(res.duration * 1000) / 1000,
+                track: 0,
+                props: { asset_id: String(res.asset_id), mode: "track", role: "music", volume: 1, vst: { rendered: String(res.asset_id), source: String(res.asset_id), pattern } },
+              } as Layer,
+            ]);
+          }}
+        />
+      ) : null}
       <input className="input lib-search" placeholder="Поиск: whoosh, boom, pop, ding…" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="lib-cats">
         {sfxPacks.map((p: PackSummary) => (

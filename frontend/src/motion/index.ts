@@ -3,6 +3,9 @@
  * кадры финального видео в Node (`node/motion-render.mjs`).
  */
 export * from "./types";
+export * from "./textanim";
+export * from "./behaviors";
+export * from "./masks";
 export { DEFAULT_FORMAT, FORMATS, FORMAT_IDS, normalizeFormat, clipFormat, layersFormat, frameSize, formatRefSize, formatEnv, isLandscape, sourceStrategy, type FormatId, type FormatInfo } from "./formats";
 export { reframeBetween, reframeMotion, reframePlan, layerSize, assetKey, pyRound, type AssetSizes, type ReframePlan } from "./reframe";
 export { EASINGS, EASING_NAMES, EASING_LABELS, DEFAULT_EASE, GSAP_EASE_ALIASES, ease, easingFn, cubicBezier, clamp, clamp01, lerp, springCurve, springBounceOf, SPRING_DEFAULT_BOUNCE } from "./easing";

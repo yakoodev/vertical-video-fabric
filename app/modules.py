@@ -585,6 +585,8 @@ CORE_TOOLS: frozenset[str] = frozenset({
     "audio_mix_report", "auto_mix", "set_mix",
     # эффекты звука (app/audio_fx.py) и звуки на монтаж из пака
     "audio_fx_reference", "set_audio_chain", "auto_sfx", "audio_crossfade", "balance_sfx",
+    # VST3-плагины (app/audio_plugins_api.py): эффекты на файл/слой, ноты → звук; бесплатно, локально
+    "audio_plugins", "apply_audio_plugins", "render_notes",
 })
 
 TOOL_MODULE: dict[str, str] = {tool: m.id for m in MODULES for tool in m.tools}

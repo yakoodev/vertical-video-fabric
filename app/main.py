@@ -483,6 +483,11 @@ from app.audio_mix_api import build_audio_mix_router  # noqa: E402
 
 app.include_router(build_audio_mix_router(AuthDep, lambda: store))
 
+# 🎛 VST3-плагины (pedalboard): эффекты на файл/слой и ноты → звук — app/audio_plugins.py, docs/audio-plugins.md.
+from app.audio_plugins_api import build_audio_plugins_router  # noqa: E402
+
+app.include_router(build_audio_plugins_router(AuthDep, lambda: store))
+
 # 🎮 События геймплея в записи игры (нокауты, убийства, смерть, победа, выстрелы, реакции) — app/game_events.py.
 from app.game_events_api import build_game_events_router  # noqa: E402
 

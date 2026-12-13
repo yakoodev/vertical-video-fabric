@@ -10,6 +10,9 @@ import type { BubblesProps, CarouselProps, FlowDiagramProps, LayerPivot, TileWal
 import type { FlatUiProps } from "./flat/kit";
 import type { TransitionProps } from "./flow";
 import type { ShotFields, ShotSize } from "./shotTypes";
+import type { BehaviorName } from "./behaviors";
+import type { MaskKind } from "./masks";
+import type { TextAnimatorSpec } from "./textanim";
 
 export type * from "./adtypes";
 
@@ -132,13 +135,23 @@ export type InOutType =
   /** Только text: одно слово (подсвеченное, иначе последнее) прокручивается барабаном слот-машины. */
   | "slot"
   /** Только text: буквы падают по одной с «пружинкой» — для имени, ника, бренда. */
-  | "letters";
+  | "letters"
+  /** Только text: текстовый аниматор «свойства + диапазон» (textanim.ts), настройки — в `animator`. */
+  | "animator"
+  /** Маски (masks.ts): стрелка часов, веер, жалюзи, планки, пиксели, мозаика, карточки, плитки, линза. */
+  | MaskKind;
 
-/** `ease` — своя кривая движения входа/выхода (сдвиг, масштаб, поворот; прозрачность — своя): "spring(0.5)", "outBack"… */
-export type InOut = { type: InOutType; duration?: number; ease?: Easing };
+/**
+ * `ease` — своя кривая движения входа/выхода (сдвиг, масштаб, поворот; прозрачность — своя): "spring(0.5)", "outBack"…
+ * `animator` — пресет и правки текстового аниматора (только при type "animator").
+ */
+export type InOut = { type: InOutType; duration?: number; ease?: Easing; animator?: TextAnimatorSpec };
 
-/** glitch и wave — только text (у остальных: glitch → shake, wave → float). */
-export type LoopType = "none" | "pulse" | "float" | "shake" | "wiggle" | "spin" | "blink" | "glitch" | "wave" | "drift";
+/**
+ * glitch и wave — только text (у остальных: glitch → shake, wave → float). Остальные «поведения» (orbit, pendulum,
+ * heartbeat…) — данными в behaviors.ts.
+ */
+export type LoopType = "none" | "pulse" | "float" | "shake" | "wiggle" | "spin" | "blink" | "glitch" | "wave" | "drift" | BehaviorName;
 
 export type Loop = { type: LoopType; speed?: number; amount?: number };
 
@@ -638,6 +651,26 @@ export type AudioProps = {
   /** Дубли голоса (add_voiceover takes, склейка голоса) и номер выбранного с 1 — рендер их не читает. */
   takes?: { asset_id?: string | number; splice?: boolean; wpm?: number; wer?: number }[];
   take?: number;
+  /**
+   * VST-обработка (app/audio_plugins_api.py): исходник, готовый файл, цепочка, обход, рисунок нот. Рендер её не
+   * читает — играет asset_id (готовый файл или исходник при обходе); поле нужно редактору для повторной правки.
+   */
+  vst?: AudioVstSpec | null;
+};
+
+export type AudioVstStep = {
+  plugin?: string;
+  preset?: string;
+  params?: Record<string, number | string | boolean>;
+  bypass?: boolean;
+  mix?: number;
+};
+export type AudioVstSpec = {
+  source?: string;
+  rendered?: string;
+  chain?: AudioVstStep[];
+  bypass?: boolean;
+  pattern?: { preset?: string; tempo?: number; bars?: number; root?: number; grid?: { pitch: number; steps: number[] }[] };
 };
 
 export type AudioRole = "voice" | "music" | "sfx" | "ambience";

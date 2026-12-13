@@ -1,0 +1,8 @@
+# Модуль VST (docker/vst): VST3-хост и его HTTP-сервер. В основной образ сервиса НЕ ставится.
+# Локально (Windows/тесты) можно поставить в .venv, тогда app/audio_plugins.py работает без контейнера.
+# pedalboard — Spotify, GPL-3.0: эффекты и инструменты Linux VST3 без окна.
+pedalboard==0.9.26
+numpy>=1.26,<3
+soundfile>=0.12,<1
+fastapi>=0.115,<1
+uvicorn>=0.34,<1

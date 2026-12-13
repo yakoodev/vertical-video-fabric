@@ -180,7 +180,7 @@
 "name": "add_layers",
 "title": "Добавляю слои",
 "description": "db15a9c5320874b4",
-"parameters": "a58b0f337421e8a3",
+"parameters": "675de732e9cbb22d",
 "mutating": true,
 "scope": "clip",
 "module": null,
@@ -2044,6 +2044,45 @@
 "module": "media_tools",
 "handler": "h_media_job_status",
 "label": true
+},
+{
+"name": "audio_plugins",
+"title": "Плагины звука",
+"description": "27874db67403ccac",
+"parameters": "3b024d1c35bb0b48",
+"mutating": false,
+"scope": "global",
+"module": null,
+"handler": "h_audio_plugins",
+"label": true
+},
+{
+"name": "apply_audio_plugins",
+"title": "Эффекты VST",
+"description": "d4e8cb50ef39a006",
+"parameters": "38be04d53c28f743",
+"mutating": true,
+"scope": "global",
+"module": null,
+"handler": "h_apply_audio_plugins",
+"label": true,
+"cost": [
+"cpu"
+]
+},
+{
+"name": "render_notes",
+"title": "Ноты → звук",
+"description": "9bf581498ae477cf",
+"parameters": "d564c03a0e683452",
+"mutating": true,
+"scope": "global",
+"module": null,
+"handler": "h_render_notes",
+"label": true,
+"cost": [
+"cpu"
+]
 }
 ],
 "discovery": [

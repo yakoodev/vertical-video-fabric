@@ -11,7 +11,7 @@ from app.motion_limits import (
     LAYER_ID_RE, BEZIER_RE, SPRING_RE, LAYER_TYPES, EASINGS, GSAP_EASE_ALIASES, ANIMATIONS, TEXT_ONLY_ANIMATIONS, ANIMATION_ALIASES,
     DRAW_SHAPE_KINDS, LOOPS, TEXT_ONLY_LOOPS, LOOP_ALIASES, FX_KINDS, FX_ALIASES, REACT_SOURCES, REACT_PROPS,
     REACT_ALIASES, DEFAULT_CAPTIONS_Y, ANIMATABLE, ANIMATABLE_ONLY, EFFECT_MAX_VOLUME, TRACK_MIN_GAIN_DB,
-    TRACK_MAX_GAIN_DB
+    TRACK_MAX_GAIN_DB, TEXT_ANIMATOR_PRESETS, DEFAULT_TEXT_ANIMATOR, TEXT_ANIM_UNIT_ALIASES, TEXT_ANIM_ORDER_ALIASES
 )
 from app.motion_fields import _Report, _finite, _fmt, Num, Obj, _norm_fields
 from app.motion_schema import (
@@ -168,9 +168,62 @@ def _alias(raw: Any, aliases: dict, options: tuple, rep: _Report, where: str) ->
     return raw
 
 
+def _animator_shorthand(raw: Any, rep: _Report, where: str) -> Any:
+    """``"in": "bounceWords"`` / ``{type: "fadeUpChars"}`` — имя пресета текстового аниматора вместо типа →
+    ``{type: "animator", animator: {preset}}``; псевдонимы единицы и порядка — наши."""
+    if not isinstance(raw, dict):
+        return raw
+    kind = raw.get("type")
+    if isinstance(kind, str) and kind not in ANIMATIONS and kind in TEXT_ANIMATOR_PRESETS:
+        rep(f"{where}.type", f"{kind!r} — пресет текстового аниматора: type 'animator', animator.preset {kind!r}")
+        spec = raw.get("animator") if isinstance(raw.get("animator"), dict) else {}
+        raw = {**raw, "type": "animator", "animator": {**spec, "preset": kind}}
+    spec = raw.get("animator")
+    if isinstance(spec, dict):
+        spec = dict(spec)
+        for key, aliases in (("unit", TEXT_ANIM_UNIT_ALIASES), ("order", TEXT_ANIM_ORDER_ALIASES)):
+            if isinstance(spec.get(key), str) and spec[key] in aliases:
+                rep(f"{where}.animator.{key}", f"{spec[key]!r} — это {aliases[spec[key]]!r}, заменено")
+                spec[key] = aliases[spec[key]]
+        raw = {**raw, "animator": spec}
+    return raw
+
+
+def _animator_rules(anim: dict, raw: Any, rep: _Report, where: str) -> None:
+    """Аниматор только при type animator; без настроек — пресет по умолчанию, без длительности — пресетная;
+    window дорожки — ровно [от, до]; своя кривая хода — как у ключей."""
+    spec = anim.get("animator")
+    if anim["type"] != "animator":
+        if spec is not None:
+            rep(f"{where}.animator", f"настройки аниматора при type {anim['type']!r} не действуют — отброшены")
+            anim.pop("animator", None)
+        return
+    if not isinstance(spec, dict):
+        spec = anim["animator"] = {}
+    spec.setdefault("preset", DEFAULT_TEXT_ANIMATOR)
+    if not (isinstance(raw, dict) and "duration" in raw):
+        anim["duration"] = TEXT_ANIMATOR_PRESETS.get(spec["preset"], anim["duration"])
+    if spec.get("ease"):
+        ease = _norm_ease(spec["ease"], rep, f"{where}.animator.ease")
+        if ease:
+            spec["ease"] = ease
+        else:
+            spec.pop("ease")
+    else:
+        spec.pop("ease", None)
+    for i, part in enumerate(spec.get("parts") or []):
+        win = part.get("window")
+        if win is not None and (len(win) != 2 or win[0] >= win[1]):
+            rep(f"{where}.animator.parts[{i}].window", f"{win!r} — нужно [от, до], 0 ≤ от < до ≤ 1 — отброшено")
+            part.pop("window")
+    if "parts" in spec and not spec["parts"]:
+        spec.pop("parts")
+
+
 def _norm_anim(raw: Any, rep: _Report, where: str, layer: dict) -> dict:
     if isinstance(raw, str):  # «"in": "pop"» — прощаем краткую запись
         raw = {"type": raw}
+    raw = _animator_shorthand(raw, rep, where)
     if isinstance(raw, dict) and "type" in raw:
         raw = {**raw, "type": _alias(raw.get("type"), ANIMATION_ALIASES, ANIMATIONS, rep, f"{where}.type")}
     if isinstance(raw, dict) and (raw.get("type") == "none" or (
@@ -198,6 +251,7 @@ def _norm_anim(raw: Any, rep: _Report, where: str, layer: dict) -> dict:
     elif kind == "draw" and not (ltype == "shape" and layer["props"].get("kind") in DRAW_SHAPE_KINDS):
         rep(f"{where}.type", "«draw» бывает только у формы line/arrow/ellipse/scribble — заменено на fade")
         anim["type"] = "fade"
+    _animator_rules(anim, raw, rep, where)
     half = round((layer["end"] - layer["start"]) / 2, 3)
     # У «без анимации» длительность ничего не значит — не придираемся к ней.
     if anim["type"] != "none" and anim["duration"] > half:

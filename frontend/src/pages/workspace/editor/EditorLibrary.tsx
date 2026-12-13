@@ -233,7 +233,7 @@ export function EditorLibrary({ session }: { session: DraftsEditorSession }) {
           />
         ) : null}
         {libTab === "stickers" ? <StickersPanel onAdd={addAtCursor} /> : null}
-        {libTab === "sounds" ? <SoundsPanel onAdd={addAtCursor} clipDuration={clipDuration} /> : null}
+        {libTab === "sounds" ? <SoundsPanel onAdd={addAtCursor} clipDuration={clipDuration} clipId={activePlanId} /> : null}
         {libTab === "memes" ? (
           <MemesTab
             onPlace={(memeId, mode) => placeVideoMeme(memeId, mode, clipNow())}

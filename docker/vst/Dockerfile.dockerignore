@@ -1,0 +1,8 @@
+# Контекст сборки модуля VST — корень репозитория, но в него уходят только эти файлы
+# (docker build -f docker/vst/Dockerfile . / docker compose build vst).
+*
+!app/__init__.py
+!app/audio_plugins.py
+!app/audio_plugin_presets.py
+!docker/vst/requirements.txt
+!docker/vst/server.py

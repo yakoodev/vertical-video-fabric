@@ -73,9 +73,12 @@ MOTION_CHECKS = ("anti_ppt", "phone_text", "entities", "liveness")
 
 MOVE_PROPS = {"x": 0.002, "y": 0.002, "scale": 0.003, "rotation": 0.5, "z": 2.0, "rotX": 0.5, "rotY": 0.5}
 MOVING_ANIMS = ("pop", "zoom", "slideUp", "slideDown", "slideLeft", "slideRight", "drop", "spin", "words", "rise",
-                "stomp", "letters", "slot", "glitch")
+                "stomp", "letters", "slot", "glitch", "animator", "cardFlip", "lensPop")
 FADE_ANIMS = ("fade",)
-MOVING_LOOPS = ("pulse", "float", "shake", "wiggle", "spin", "wave", "glitch")
+MOVING_LOOPS = ("pulse", "float", "shake", "wiggle", "spin", "wave", "glitch", "orbit", "figureEight", "pendulum",
+                "heartbeat", "breathe", "rubberBand", "bouncingBall", "sway", "wobble", "jitterScale")
+# Циклы-мигания: слой не движется, а проявляется и гаснет (как blink).
+FADE_LOOPS = ("blink", "strobe", "flicker", "fadePulse")
 MOVING_REACT = ("scale", "y", "shake")
 # Слои, у которых картинка меняется сама (видео, 3D, частицы, физика, волна, карусель, чат…).
 SELF_MOVING = ("video", "scene", "particles", "physics", "waveform", "carousel", "tile_wall", "chat", "bubbles",
@@ -134,7 +137,7 @@ def layer_motion(layer: dict) -> dict:
             continue
         if loop.get("type") in MOVING_LOOPS and _num(loop.get("amount"), 1.0) > 0:
             moves.append(_move(start, end, f"цикл {loop['type']} у {name}", layer=layer, source="loop"))
-        elif loop.get("type") == "blink":
+        elif loop.get("type") in FADE_LOOPS:
             fades = True
     react = layer.get("react") if isinstance(layer.get("react"), dict) else {}
     if react.get("prop") in MOVING_REACT and _num(react.get("amount"), 1.0) > 0:
