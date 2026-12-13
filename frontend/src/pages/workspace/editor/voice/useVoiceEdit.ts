@@ -9,6 +9,7 @@ import {
   type VoiceEvent,
   voiceEditApi,
 } from "@/api/voiceEdit";
+import { frameMarksKey } from "@/api/frameMarks";
 import { clipEditorPath } from "@/lib/paths";
 import { type DraftsEditorSession } from "@/pages/workspace/editor/draftsEditorSession";
 
@@ -19,7 +20,7 @@ export interface AgentCursor {
   live: boolean;
 }
 
-const EVENT_TYPES = ["command", "cursor", "step", "changed", "markers", "confirm", "open_clip", "clip_deleted", "assets"];
+const EVENT_TYPES = ["command", "cursor", "step", "changed", "markers", "confirm", "open_clip", "clip_deleted", "assets", "frame_marks"];
 const MIN_HOLD_MS = 280;
 const STREAM_IDLE_MS = 60_000; // микрофон держим открытым минуту после команды: следующая начнётся без задержки
 const CURSOR_FADE_MS = 6000;
@@ -131,6 +132,9 @@ export function useVoiceEdit(session: DraftsEditorSession) {
       } else if (ev.type === "changed") {
         if (ev.by && !ev.command_id) void reloadExternalRef.current();
         else reloadClip();
+      } else if (ev.type === "frame_marks") {
+        // Пометки на кадре сохранили или агент отметил цели сделанными — список пометок перечитывается.
+        void qc.invalidateQueries({ queryKey: frameMarksKey(clipId) });
       } else if (ev.type === "assets") {
         // Новый файл в библиотеке (агент сгенерировал, скачал, загрузили) — полки и списки монтажки видят его сразу.
         void qc.invalidateQueries({ queryKey: qk.montageAssets });

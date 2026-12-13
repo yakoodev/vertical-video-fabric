@@ -531,6 +531,8 @@ CORE_TOOLS: frozenset[str] = frozenset({
     "import_local_window",
     # смотреть клип и источник
     "get_clip", "get_transcript", "view_frame", "contact_sheet", "source_contact_sheet", "source_loudness",
+    # пометки владельца на кадре для ИИ-правок (app/frame_marks_tools.py)
+    "frame_marks", "resolve_frame_marks",
     # события геймплея записи игры (app/game_events_tools.py): нокауты, убийства, смерть, бои
     "game_events",
     "export_timeline_package",

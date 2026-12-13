@@ -1,7 +1,7 @@
 /**
  * «Показать агенту»: то, на что владелец указывает в монтажке, — плашкой в поле чата и в отправленной реплике.
  * Слой (id), момент (секунда клипа), отрезок (start–end, может быть куском/строкой/вставкой таймлайна), область кадра
- * (прямоугольник в пикселях кадра fw×fh). На сервере то же разбирает app/editor_pointers.py.
+ * (прямоугольник в пикселях кадра fw×fh), пометки на кадре (id пометки). На сервере то же разбирает app/editor_pointers.py.
  *
  * Плюс подписи журнала работы агента («Думаю… 12 с», «Работал 3 мин · 11 шагов»).
  * Модуль без импортов: тесты гоняют его node как есть (tests/test_frontend_agent_refs.py).
@@ -13,9 +13,11 @@ export type AgentRef =
   | { kind: "layer"; id: string; label?: string; layer_type?: string; start?: number; end?: number; track?: number }
   | { kind: "moment"; t: number; label?: string }
   | { kind: "range"; start: number; end: number; label?: string; sel?: { kind: TimelineSelKind; index: number } }
-  | { kind: "area"; x: number; y: number; w: number; h: number; fw: number; fh: number; t?: number; format?: string; label?: string };
+  | { kind: "area"; x: number; y: number; w: number; h: number; fw: number; fh: number; t?: number; format?: string; label?: string }
+  /** Пометки на кадре (цели 1A, 1B… с просьбами): сама пометка — на сервере (app/frame_marks.py), здесь её id. */
+  | { kind: "marks"; id: number; number: number; t?: number; count?: number; label?: string };
 
-export const AGENT_REF_KINDS = ["layer", "moment", "range", "area"] as const;
+export const AGENT_REF_KINDS = ["layer", "moment", "range", "area", "marks"] as const;
 
 export function isAgentRef(v: unknown): v is AgentRef {
   return !!v && typeof v === "object" && (AGENT_REF_KINDS as readonly string[]).includes(String((v as { kind?: unknown }).kind));
@@ -36,12 +38,13 @@ export function refLabel(ref: AgentRef): string {
   if (ref.kind === "layer") return `Слой «${ref.label || ref.id}»`;
   if (ref.kind === "moment") return `Момент ${refTime(ref.t)}`;
   if (ref.kind === "range") return `${ref.label ? `${ref.label} ` : "Отрезок "}${refTime(ref.start)}–${refTime(ref.end)}`;
+  if (ref.kind === "marks") return `Пометки №${ref.number}${ref.count ? ` · ${ref.count} ${ref.count === 1 ? "цель" : ref.count < 5 ? "цели" : "целей"}` : ""}${ref.t != null ? ` · ${refTime(ref.t)}` : ""}`;
   return `Область ${Math.round(ref.w)}×${Math.round(ref.h)}${ref.t != null ? ` · ${refTime(ref.t)}` : ""}`;
 }
 
 /** Значок плашки. */
 export function refIcon(ref: AgentRef): string {
-  return ref.kind === "layer" ? "◧" : ref.kind === "moment" ? "⏱" : ref.kind === "range" ? "↔" : "▭";
+  return ref.kind === "layer" ? "◧" : ref.kind === "moment" ? "⏱" : ref.kind === "range" ? "↔" : ref.kind === "marks" ? "✎" : "▭";
 }
 
 /** Подсказка при наведении: что именно уйдёт агенту. */
@@ -52,6 +55,7 @@ export function refTitle(ref: AgentRef): string {
   }
   if (ref.kind === "moment") return `Секунда клипа ${ref.t.toFixed(2)} — клик переведёт курсор`;
   if (ref.kind === "range") return `Отрезок ${ref.start.toFixed(2)}–${ref.end.toFixed(2)} с — клик покажет его`;
+  if (ref.kind === "marks") return `Пометки на кадре №${ref.number}: агент получит цели, просьбы, слои под ними и снимок кадра — клик покажет их`;
   return `Кадр ${ref.fw}×${ref.fh}: x ${Math.round(ref.x)}, y ${Math.round(ref.y)}, ${Math.round(ref.w)}×${Math.round(ref.h)} px — клик покажет область`;
 }
 
@@ -60,6 +64,7 @@ export function refKey(ref: AgentRef): string {
   if (ref.kind === "layer") return `layer:${ref.id}`;
   if (ref.kind === "moment") return `moment:${ref.t.toFixed(2)}`;
   if (ref.kind === "range") return `range:${ref.start.toFixed(2)}-${ref.end.toFixed(2)}`;
+  if (ref.kind === "marks") return `marks:${ref.id}`;
   return `area:${Math.round(ref.x)},${Math.round(ref.y)},${Math.round(ref.w)},${Math.round(ref.h)}@${ref.t?.toFixed(2) ?? ""}`;
 }
 

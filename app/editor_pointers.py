@@ -1,4 +1,4 @@
-"""«Показать агенту»: на что владелец указывает в монтажке — слой, момент, отрезок, область кадра.
+"""«Показать агенту»: на что владелец указывает в монтажке — слой, момент, отрезок, область кадра, пометки.
 
 Два пути:
 
@@ -19,7 +19,7 @@ import threading
 import time
 from typing import Any
 
-POINTER_KINDS = ("layer", "moment", "range", "area")
+POINTER_KINDS = ("layer", "moment", "range", "area", "marks")
 NAMES = ("editor_pointers",)
 KEEP_SEC = 6 * 3600  # указатели закрытой давно монтажки ни к чему
 MAX_ITEMS = 12
@@ -69,6 +69,19 @@ def clean_pointer(item: Any) -> dict | None:
             v = _num(item.get("track"), 0)
             if v is not None:
                 out["track"] = int(v)
+        return out
+    if kind == "marks":  # пометки на кадре (app/frame_marks.py): сама пометка лежит в базе, здесь — её id
+        ident = _num(item.get("id"), 0)
+        if not ident or ident < 1:
+            return None
+        out["id"] = int(ident)
+        for key in ("number", "count"):
+            v = _num(item.get(key), 0)
+            if v is not None:
+                out[key] = int(v)
+        t = _num(item.get("t"))
+        if t is not None:
+            out["t"] = max(0.0, t)
         return out
     if kind == "moment":
         t = _num(item.get("t"))
@@ -122,6 +135,10 @@ def attachment_line(item: dict) -> str:
         if item.get("track") is not None:
             bits.append(f"дорожка {item['track']}")
         return f"[Прикреплён слой{label}: {', '.join(bits)} — «этот слой» = он]"
+    if kind == "marks":
+        at = f", t = {_sec(item['t'])} с" if item.get("t") is not None else ""
+        return (f"[Прикреплены пометки на кадре №{item.get('number', '?')} (annotation_id {item['id']}){at} — "
+                f"полностью: frame_marks(annotation_id={item['id']})]")
     if kind == "moment":
         return f"[Прикреплён момент клипа: t = {_sec(item['t'])} с — «здесь/в этот момент» = эта секунда клипа]"
     if kind == "range":

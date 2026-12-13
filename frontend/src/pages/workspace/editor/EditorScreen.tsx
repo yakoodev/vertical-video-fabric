@@ -11,6 +11,7 @@ import { EditorInspector } from "@/pages/workspace/editor/EditorInspector";
 import { useVoiceEdit } from "@/pages/workspace/editor/voice/useVoiceEdit";
 import { VoiceLog } from "@/pages/workspace/editor/voice/VoicePanel";
 import { useAgentPointers } from "@/pages/workspace/editor/agentPointers";
+import { useFrameMarks } from "@/pages/workspace/editor/frameMarks";
 
 /** Шапка редактора: назад к клипу или черновикам, название, шаг назад, ИИ-монтаж. */
 export function EditorViewBar({ session }: { session: DraftsEditorSession }) {
@@ -99,11 +100,13 @@ export function EditorScreen({ session }: { session: DraftsEditorSession }) {
   const voice = useVoiceEdit(session);
   // «Показать агенту»: выделенное, момент, отрезок, область кадра — плашками в чат клипа.
   const pointers = useAgentPointers(session);
+  // «✎ Пометить»: цели 1A, 1B… на кадре с просьбами — ИИ-ассистенту в чат клипа.
+  const marks = useFrameMarks(session);
   return (
     <div className={`ed${libTab === "frame" ? " ed--wide-lib" : ""}`}>
       <EditorLibrary session={session} />
 
-      <EditorCenter session={session} pointers={pointers} />
+      <EditorCenter session={session} pointers={pointers} marks={marks} />
 
       <EditorInspector session={session} />
 

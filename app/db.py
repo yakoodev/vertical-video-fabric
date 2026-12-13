@@ -613,6 +613,10 @@ class Database:
             from app.clip_replace import ensure_schema as ensure_clip_replace_schema
 
             ensure_clip_replace_schema(conn)
+            # Пометки владельца на кадре для ИИ-правок: цели 1A, 1B…, просьбы, слои под ними (app/frame_marks.py).
+            from app.frame_marks import ensure_schema as ensure_frame_marks_schema
+
+            ensure_frame_marks_schema(conn)
             # Автопилот канала: очередь одобрения, лента, расписание, Telegram, чат проекта (app/autopilot.py).
             from app.autopilot import ensure_autopilot_schema
 

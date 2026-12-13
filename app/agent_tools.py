@@ -120,6 +120,7 @@ from app.brand_tools import (  # noqa: F401
 from app.asset_tools import tools as asset_tools
 from app.brand_tools import tools as brand_tools
 from app.cut_tools import tools as cut_tools
+from app.frame_marks_tools import tools as frame_marks_tools
 from app.framing_tools import tools as framing_tools
 from app.layer_tools import tools as layer_tools
 from app.layer_groups import tools as group_tools
@@ -581,7 +582,8 @@ def clip_warnings(ctx: ToolContext) -> list[str]:
 # Порядок инструментов реестра: в этом порядке их видит модель. Описаны они в своих доменах (app/*_tools.py);
 # новый инструмент, которого здесь нет, встаёт в конец.
 TOOL_ORDER = (
-    "get_clip", "get_transcript", "export_timeline_package", "view_frame", "find_noises", "listen", "contact_sheet",
+    "get_clip", "get_transcript", "export_timeline_package", "view_frame", "frame_marks", "resolve_frame_marks",
+    "find_noises", "listen", "contact_sheet",
     "source_contact_sheet", "source_loudness", "chat_activity", "get_chat", "set_source_audio",
     "get_motion_reference", "get_motion_rules", "get_scene_reference", "preview_scene_frame", "add_layers", "add_pngtuber",
     "update_layer", "track_layer", "untrack_layer", "remove_layers", "clear_layers", "group_layers", "ungroup_layers",
@@ -675,7 +677,7 @@ def _build_registry() -> list[Tool]:
     rank = {name: index for index, name in enumerate(TOOL_ORDER)}
     entries = [*_clip_view_tools(), *subtitle_tools(), *asset_tools(), *framing_tools(), *layer_tools(), *group_tools(),
                *motion_template_tools(), *phrase_graphics_tools(), *style_tools(), *presets3d_tools(), *sound_tools(),
-               *cut_tools(), *source_tools(), *brand_tools()]
+               *cut_tools(), *source_tools(), *brand_tools(), *frame_marks_tools()]
     return sorted(entries, key=lambda tool: rank.get(tool.name, len(rank)))
 
 
@@ -832,6 +834,13 @@ def run_tool(ctx: ToolContext, name: str, args: dict | None, *, validate: bool =
             args["source_id"] = int(ctx.store.get_clip_plan(ctx.clip_plan_id, include_segments=False)["source_id"])
         except (KeyError, TypeError, ValueError):
             pass
+    if getattr(ctx, "clip_plan_id", None) and any(k in args for k in ("id", "ids", "layer_id")):
+        # «Слой под пометкой 1A»: id "@1A" → id верхнего слоя под целью (app/frame_marks.py).
+        from app.frame_marks import resolve_layer_refs
+
+        args, ref_problems = resolve_layer_refs(ctx.store, int(ctx.clip_plan_id), args)
+        if ref_problems:
+            return {"ok": False, "error": "не нашёл слой под пометкой", "problems": ref_problems}, False
     paused = _montage_pause(ctx, name, args) or _clip_list_stop(ctx, tool, args)
     if paused:
         return paused, False

@@ -854,7 +854,7 @@ export function ChatConversation({
   const clipOfThread = view.data?.clip?.id ?? null;
   const openPointer = (r: AgentRef) => {
     if (highlightRef(clipOfThread, r)) return;
-    const t = r.kind === "moment" ? r.t : r.kind === "range" ? r.start : r.kind === "area" ? r.t : r.start;
+    const t = r.kind === "moment" ? r.t : r.kind === "range" ? r.start : r.kind === "area" || r.kind === "marks" ? r.t : r.start;
     if (clipOfThread) setMedia({ kind: "clip", id: clipOfThread, ...(t != null ? { t } : {}) });
   };
   const groups = useMemo(() => (view.data?.tool_groups ?? []).map((g) => GROUP_LABEL[g] ?? g), [view.data?.tool_groups]);
