@@ -26,6 +26,7 @@ import { EmptyState, ErrorState, Loading, PageHead, formatBytes, formatDuration,
 import { clipPath, projectPath } from "@/lib/paths";
 import { useWorkspacePrefs } from "@/lib/workspacePrefs";
 import { AbPendingBanner, AbView, AbWorkSection } from "@/pages/feed/FeedAb";
+import { CompareSection } from "@/pages/feed/FeedCompare";
 import "@/styles/feed.css";
 
 const FILTERS: { key: FeedFilter; label: string; countKey: string }[] = [
@@ -475,6 +476,7 @@ function WorkView({
           <PlatformBadges platforms={w.posted_platforms} />
         </div>
       </header>
+      <CompareSection work={w} />
       <AbWorkSection work={w} onOpen={onOpenAb} />
       {versions.length ? (
         versions.map((v, i) => <VersionBlock key={v.id} version={v} latest={i === 0} />)
