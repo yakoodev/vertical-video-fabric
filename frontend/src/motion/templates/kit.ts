@@ -86,7 +86,7 @@ export function role<T extends Layer>(l: T, uid: string): T {
   return { ...l, template: { id: "", inst: "", uid } };
 }
 
-export const TEMPLATE_CATEGORIES = ["Титры", "Плашки", "Инфографика", "Призывы", "Акценты", "Списки", "Мемы", "Промо", "Реклама", "Плоский UI", "Эффекты", "Бренд", "3D"] as const;
+export const TEMPLATE_CATEGORIES = ["Титры", "Плашки", "Инфографика", "Призывы", "Акценты", "Списки", "Мемы", "Промо", "Реклама", "Плоский UI", "Кинетика", "Эффекты", "Бренд", "3D"] as const;
 
 /* ---------- кирпичики ---------- */
 

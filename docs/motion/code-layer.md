@@ -18,7 +18,7 @@
 | `frontend/src/pages/workspace/preview/codeFrames.ts` | превью: страница в `<iframe sandbox="allow-scripts">` поверх холста, время — `postMessage` |
 | `.../motion/inspector/CodeSection.tsx` | свойства манифеста в инспекторе, моменты `cue_*_s` отдельно, ошибка страницы |
 | `app/code_layer_tools.py` | MCP и встроенный ассистент: `add_code_layer`, `code_layer_examples` |
-| `assets/code_layers/` | примеры: `bar_chart`, `route_map`, `terminal` (html + json с манифестом) |
+| `assets/code_layers/` | примеры: `bar_chart`, `route_map`, `terminal`, `type_machine` (html + json с манифестом); `type_machine` ещё и шаблон галереи — после правки `node node/gen-type-machine.mjs` |
 
 Рендер: `resolve_layer_assets` (app/motion_render.py) зовёт `expand_code_layers` — каждый код-слой рендерится
 (кэш по хешу страницы, значений, размера и длины; `codelayer:<ключ>` → `<файлы для монтажа>/code-layer/<ключ>.webm`)

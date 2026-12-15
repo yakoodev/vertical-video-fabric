@@ -9,6 +9,7 @@
  * скошенные плашки, неоновое свечение, «пружинящие» появления.
  */
 import { formatRefSize } from "./formats";
+import { codeSize } from "./layers/code";
 import { isTransient, layerSize } from "./reframe";
 import { sceneTemplates } from "./scene/templates";
 import type { KeyPoint, Layer } from "./types";
@@ -26,6 +27,7 @@ import { pagePhone, pageScroll } from "./templates/page";
 import { bubblesCloud, cardCarousel, odometerCounter, ratingBadge } from "./templates/ads";
 import { dealFlow, karaokeCard, screenTilt, tileWallTpl, voiceWave } from "./templates/ads2";
 import { FLAT_TEMPLATES } from "./templates/flat";
+import { KINETIC_TEMPLATES } from "./templates/kinetic";
 import { logoIntro, logoOutro } from "./templates/logo";
 import { proofCard } from "./templates/proof";
 import { attachPitfalls } from "./templates/pitfalls";
@@ -109,6 +111,8 @@ export const TEMPLATES: MotionTemplate[] = [
   dealFlow,
   // Плоский UI (flat/): хук, чип + заголовок, карточки, чек-лист, уведомление, окно, фон под плашками.
   ...FLAT_TEMPLATES,
+  // Кинетика (kinetic.ts): слова-удары, выталкивание, подмена, сообщение на пружине, стикеры, сбой, печатающая машина.
+  ...KINETIC_TEMPLATES,
   // Бренд: логотип кистью — заставка в начало, концовка до последнего кадра (их же ставит apply_brand).
   logoIntro,
   logoOutro,
@@ -148,7 +152,7 @@ const FULL_FRAC = 0.98;
  *   `s` ≤ 1 — чтобы вся группа влезла с полями 4 % (телефон 600 px в 16:9 — ≈0.64), место —
  *   та же доля кадра, сдвинутая внутрь, если край вылез (плашка снизу остаётся снизу);
  * - "frame" по оси — каждый слой на своей доле кадра (мем сверху и снизу, лента у края);
- * - фигура во всю ширину (≥ 98 % ширины 9:16) растягивается до ширины нового кадра с теми же
+ * - фигура или код-слой во всю ширину (≥ 98 % ширины 9:16) растягивается до ширины нового кадра с теми же
  *   полями, во всю высоту — до его высоты (рамка «Внимание!», разделитель «До/После»);
  * - ключи x, что уводят слой за кадр (бегущая строка, въезд), остаются долями кадра.
  *
@@ -164,15 +168,15 @@ export function fitTemplate(result: TemplateResult, fmt: unknown, mode: MotionTe
   const anchorFirst = mode?.anchor === "first";
   type Info = { layer: Layer; size: [number, number] | null; fullW: boolean; fullH: boolean; offX: boolean };
   const infos: Info[] = result.layers.map((layer) => {
-    const size = layer.type === "audio" ? null : layerSize(layer);
+    const size: [number, number] | null = layer.type === "audio" ? null : layer.type === "code" ? [codeSize(layer).w, codeSize(layer).h] : layerSize(layer);
     const k = layer.scale ?? 1;
-    const flat = layer.type === "shape" || layer.type === "image" || layer.type === "video" || layer.type === "tile_wall";
+    const flat = layer.type === "shape" || layer.type === "image" || layer.type === "video" || layer.type === "tile_wall" || layer.type === "code";
     const xs = (layer.keys?.x ?? []).map((p) => p.v);
     return {
       layer,
       size,
       fullW: Boolean(size && flat && size[0] * k >= FULL_FRAC * SW),
-      fullH: Boolean(size && (layer.type === "shape" || layer.type === "tile_wall") && size[1] * k >= FULL_FRAC * SH),
+      fullH: Boolean(size && (layer.type === "shape" || layer.type === "tile_wall" || layer.type === "code") && size[1] * k >= FULL_FRAC * SH),
       offX: xs.some((v) => v < -0.02 || v > 1.02),
     };
   });

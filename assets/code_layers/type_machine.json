@@ -1,0 +1,15 @@
+{
+  "title": "Печатающая машина",
+  "goal": "механизм печатает фразу по букве",
+  "w": 1080,
+  "h": 1920,
+  "duration": 5,
+  "manifest": [
+    {"name": "text", "type": "string", "default": "я не сплю я рендерю", "max_length": 60, "label": "Фраза"},
+    {"name": "accent", "type": "color", "default": "#ff5a1f", "label": "Цвет механизма"},
+    {"name": "paper", "type": "color", "default": "#efede6", "label": "Цвет листа"},
+    {"name": "flash", "type": "bool", "default": true, "label": "Вспышка-негатив на словах"},
+    {"name": "cue_type_s", "type": "number", "default": 0.3, "min": 0, "max": 20, "step": 0.05, "label": "Печать начинается, с"},
+    {"name": "type_s", "type": "number", "default": 3.8, "min": 0.3, "max": 30, "step": 0.05, "label": "Печатается за, с"}
+  ]
+}

@@ -1,0 +1,252 @@
+<!-- Код-слой «печатающая машина»: чертёжный механизм набирает фразу по букве. docs/motion/code-layer.md -->
+<style>
+  canvas { position: absolute; inset: 0; }
+  .f { position: absolute; opacity: 0; font-family: "Roboto Condensed"; font-weight: 900; }
+  .g { font-family: "Golos Text"; font-weight: 500; }
+</style>
+<span class="f">А</span><span class="f g">А</span>
+<canvas id="cv"></canvas>
+<script>
+  // interaction: табло, литерный диск, маховик и каретка — один механизм: все стоят на одной и той же букве.
+  const BIG = "'Roboto Condensed', 'Arial Narrow', sans-serif";
+  const SMALL = "'Golos Text', 'Inter', sans-serif";
+  const ABC = "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ";
+  let g, chars, at, lines, cell, size, rim, flashes, off = [0, 0], key = "";
+  let INK, PAPER, HOT, SHEET;
+
+  async function setup(props, vvf) {
+    const cv = document.getElementById("cv");
+    cv.width = vvf.width;
+    cv.height = vvf.height;
+    g = cv.getContext("2d");
+    try {
+      await Promise.all([document.fonts.load("900 100px 'Roboto Condensed'", "Аa1"), document.fonts.load("500 30px 'Golos Text'", "Аa1")]);
+    } catch (e) { /* в превью шрифта может не быть — останется запасной */ }
+    plan(props);
+  }
+
+  // Раскладка фразы по строкам и моменты ударов: слова не рвём, каретка возвращается на новой строке дольше.
+  function plan(props) {
+    key = props.text + "|" + props.type_s + "|" + props.cue_type_s;
+    const words = (String(props.text).toUpperCase().split(/\s+/).filter(Boolean).join(" ") || "А").split(" ");
+    const total = words.join(" ").length;
+    const rows = total <= 12 ? 1 : total <= 26 ? 2 : 3;
+    const wrap = (cols) => words.reduce((out, w) => {
+      const last = out[out.length - 1];
+      if (last !== undefined && (last + " " + w).length <= cols) out[out.length - 1] = last + " " + w;
+      else out.push(w);
+      return out;
+    }, []);
+    // Самая узкая ширина, при которой фраза ложится в эти строки: строки выходят ровными.
+    let cols = Math.max(...words.map((w) => w.length));
+    while (wrap(cols).length > rows) cols++;
+    lines = wrap(cols);
+    const widest = Math.max(...lines.map((l) => l.length));
+    cell = Math.min(96, 812 / widest, 268 / lines.length / 1.5);
+    size = cell * 1.42;
+    chars = [];
+    const gaps = [];
+    lines.forEach((l, row) => Array.from(l).forEach((ch, col) => {
+      chars.push({ ch, row, col, word: col === 0 || l[col - 1] === " " });
+      gaps.push(col === 0 && row ? 2.2 : ch === " " ? 0.6 : 1);
+    }));
+    const sum = gaps.reduce((a, b) => a + b, 0);
+    let acc = 0;
+    at = gaps.map((x) => { acc += x; return props.cue_type_s + ((acc - gaps[0]) / sum) * props.type_s; });
+    // На ободе — буквы фразы и добор из алфавита: рядом с нужной буквой всегда стоят настоящие.
+    const used = [...new Set(chars.map((c) => c.ch).filter((c) => c !== " "))];
+    rim = used.concat(Array.from(ABC).filter((c) => !used.includes(c))).slice(0, Math.max(24, used.length)).sort();
+    flashes = [];
+    chars.forEach((c, i) => {
+      if (c.word && i && at[i] - (flashes[flashes.length - 1] ?? -9) > 0.45) flashes.push(at[i]);
+    });
+  }
+
+  const back = (k) => 1 + 2.4 * Math.pow(k - 1, 3) + 1.4 * Math.pow(k - 1, 2);
+  const line = (x1, y1, x2, y2, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+  const disc = (x, y, r, fill, stroke, w) => {
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
+    if (fill) { g.fillStyle = fill; g.fill(); }
+    if (stroke) { g.strokeStyle = stroke; g.lineWidth = w; g.stroke(); }
+  };
+  const write = (s, x, y, px, c, align, family, weight) => {
+    g.font = (weight || 500) + " " + px + "px " + (family || SMALL);
+    g.textAlign = align || "left";
+    g.textBaseline = "alphabetic";
+    g.fillStyle = c;
+    g.fillText(s, x, y);
+  };
+  const glyph = (ch, x, y, px, c) => write(ch, x, y + px * 0.355, px, c, "center", BIG, 900);
+
+  // Окошко барабана: старая буква уходит вверх, новая подъезжает снизу.
+  function drum(x, y, w, h, prev, cur, k, px, bg, ink) {
+    g.save();
+    g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.fillStyle = bg; g.fillRect(x, y, w, h);
+    if (k < 1) glyph(prev, x + w / 2, y + h / 2 - h * k, px, ink);
+    glyph(cur, x + w / 2, y + h / 2 + h * (1 - k), px, ink);
+    g.restore();
+  }
+
+  function state(t, vvf) {
+    let i = -1;
+    while (i + 1 < at.length && t >= at[i + 1]) i++;
+    const gap = i < 0 ? 0.2 : Math.min(0.2, i + 1 < at.length ? (at[i + 1] - at[i]) * 0.8 : 0.2);
+    const k = i < 0 ? 0 : vvf.clamp((t - at[i]) / gap, 0, 1);
+    return { i, k, ch: i < 0 ? " " : chars[i].ch, prev: i < 1 ? " " : chars[i - 1].ch };
+  }
+
+  // Угол литерного диска: каждая буква доворачивает его к бойку кратчайшим путём.
+  function wheelAngle(i, k) {
+    const step = (Math.PI * 2) / rim.length;
+    let a = 0, from = 0;
+    for (let n = 0; n <= i; n++) {
+      from = a;
+      const idx = rim.indexOf(chars[n].ch);
+      if (idx < 0) continue;
+      let d = (-idx * step - a) % (Math.PI * 2);
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      a += d;
+    }
+    return from + (a - from) * back(k);
+  }
+
+  function upper(x, y, s, t, vvf) {
+    // Табло: текущая буква во всё окно.
+    const W = 590, H = 680, e = vvf.ease.outExpo(s.k);
+    drum(x, y, W, H, s.prev, s.ch, e, 680, INK, SHEET);
+    g.strokeStyle = INK; g.lineWidth = 6; g.strokeRect(x - 12, y - 12, W + 24, H + 24);
+    for (let n = 0; n <= 20; n++) line(x + W - (n % 5 ? 16 : 34), y + (H * n) / 20, x + W, y + (H * n) / 20, 3, HOT);
+    // Три малых барабана: прошлая буква, текущая, следующая.
+    const bx = x + W + 44, bw = 100;
+    const pick = (n) => (n >= 0 && n < chars.length ? chars[n].ch : " ");
+    [-1, 0, 1].forEach((d, n) => {
+      drum(bx + n * (bw + 9), y - 12, bw, 132, pick(s.i + d - 1), pick(s.i + d), e, 104, d ? SHEET : HOT, INK);
+      g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(bx + n * (bw + 9), y - 12, bw, 132);
+    });
+    write("знак", bx, y + 184, 30, INK);
+    write(Math.max(0, s.i + 1) + " / " + chars.length, bx + 318, y + 184, 30, INK, "right");
+    // Маховик: полшага спицы на каждый удар.
+    const cx = bx + 159, cy = y + 420, r = 152;
+    const a = (Math.max(0, s.i) + back(s.k)) * (Math.PI / 6);
+    disc(cx, cy, r, HOT, INK, 8);
+    disc(cx, cy, r - 34, PAPER, INK, 5);
+    for (let n = 0; n < 6; n++) {
+      const q = a + (n * Math.PI) / 3;
+      line(cx + Math.cos(q) * 30, cy + Math.sin(q) * 30, cx + Math.cos(q) * (r - 36), cy + Math.sin(q) * (r - 36), 16, INK);
+    }
+    disc(cx + Math.cos(a) * (r - 17), cy + Math.sin(a) * (r - 17), 10, INK);
+    disc(cx, cy, 40, INK);
+    disc(cx, cy, 13, HOT);
+    return { x: cx, y: cy, r, a };
+  }
+
+  function sheet(x, y, s) {
+    // Лист, под ним направляющая с кареткой: боёк бьёт снизу, на новой строке лист уходит вверх.
+    const W = 860, H = 330, rail = y + H + 34, left = x + (W - Math.max(...lines.map((l) => l.length)) * cell) / 2;
+    const row = cell * 1.5, n = Math.max(0, s.i), was = Math.max(0, s.i - 1);
+    const feed = chars[was].row + (chars[n].row - chars[was].row) * (1 - Math.pow(1 - s.k, 3));
+    const base = y + H - Math.max(cell * 0.95, (H - lines.length * row) / 2 + row / 2);
+    g.fillStyle = SHEET; g.fillRect(x, y, W, H);
+    g.save();
+    g.beginPath(); g.rect(x, y, W, H); g.clip();
+    for (let k = 0; k <= 43; k++) line(x + k * 20, y, x + k * 20, y + (k % 5 ? 10 : 20), 2, INK);
+    const pos = (k) => [left + (chars[k].col + 0.5) * cell, base + (chars[k].row - feed) * row];
+    for (let k = 0; k <= s.i; k++) {
+      if (k === s.i && s.k < 0.45) break; // буква появляется с ударом бойка, не раньше
+      const p = pos(k), fresh = k === s.i ? 1 - s.k : 0;
+      glyph(chars[k].ch, p[0], p[1], size * (1 + fresh * 0.4), fresh > 0.05 ? HOT : INK);
+    }
+    g.restore();
+    g.strokeStyle = INK; g.lineWidth = 4; g.strokeRect(x, y, W, H);
+    const from = left + (chars[was].col + 0.5) * cell, to = left + (chars[n].col + 0.5) * cell;
+    const cx = from + (to - from) * (1 - Math.pow(1 - Math.min(1, s.k * 2), 3));
+    const hit = s.i >= 0 && s.k < 1 ? 1 - Math.abs(s.k * 2 - 1) : 0;
+    const tip = base + cell * (0.92 - hit * 0.2);
+    g.fillStyle = INK; g.fillRect(x - 12, rail, W + 24, 14);
+    line(cx, rail, cx, tip, 10, INK);
+    g.fillStyle = INK; g.fillRect(cx - 46, rail - 16, 92, 46);
+    g.fillStyle = HOT; g.fillRect(cx - 30, rail - 4, 60, 22);
+    g.fillRect(cx - cell * 0.4, tip - 6, cell * 0.8, 12);
+  }
+
+  function lower(x, y, s, wheel) {
+    // Литерный диск: нужная буква доворачивается к бойку слева.
+    const cx = x + 640, cy = y + 250, r = 246;
+    const a = wheelAngle(s.i, s.k);
+    // Ремень от маховика к диску уходит под обод; шаг засечек — по повороту маховика.
+    if (wheel) belt(wheel, { x: cx, y: cy, r: 62 });
+    disc(cx, cy, r, INK);
+    rim.forEach((ch, n) => {
+      const q = a + (n / rim.length) * Math.PI * 2 + Math.PI;
+      const on = ch === s.ch && s.k > 0.5;
+      g.save();
+      g.translate(cx + Math.cos(q) * (r - 36), cy + Math.sin(q) * (r - 36));
+      g.rotate(q + Math.PI);
+      if (on) disc(0, 0, 32, HOT);
+      glyph(ch, 0, 0, 46, on ? INK : SHEET);
+      g.restore();
+    });
+    disc(cx, cy, r - 78, PAPER);
+    for (let n = 0; n < 8; n++) {
+      const q = a + (n * Math.PI) / 4;
+      line(cx, cy, cx + Math.cos(q) * (r - 78), cy + Math.sin(q) * (r - 78), 8, INK);
+    }
+    disc(cx, cy, 62, HOT, INK, 6);
+    disc(cx, cy, 16, INK);
+    // Толкатель: поршень бьёт в обод, когда буква встала.
+    const hit = s.i >= 0 && s.ch !== " " && s.k < 1 ? Math.sin(Math.PI * s.k) : 0;
+    const px = x + 4, py = cy - 62, tip = cx - r - 14 - 44 * (1 - hit);
+    g.fillStyle = SHEET; g.fillRect(px, py, 210, 124);
+    g.strokeStyle = INK; g.lineWidth = 6; g.strokeRect(px, py, 210, 124);
+    const head = px + 60 + hit * 44;
+    g.fillStyle = HOT; g.fillRect(head, py + 8, 52, 108);
+    line(head + 52, cy, tip, cy, 20, INK);
+    g.fillStyle = INK; g.beginPath(); g.moveTo(tip + 14, cy); g.lineTo(tip - 22, cy - 34); g.lineTo(tip - 22, cy + 34); g.fill();
+    write("удар", px, py - 22, 30, INK);
+  }
+
+  function belt(a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), base = Math.atan2(dy, dx), o = Math.acos((a.r - b.r) / d);
+    for (const side of [-1, 1]) {
+      const q = base + side * o;
+      const p1 = [a.x + Math.cos(q) * a.r, a.y + Math.sin(q) * a.r], p2 = [b.x + Math.cos(q) * b.r, b.y + Math.sin(q) * b.r];
+      line(p1[0], p1[1], p2[0], p2[1], 18, INK);
+      g.setLineDash([14, 22]);
+      g.lineDashOffset = side * a.a * a.r;
+      line(p1[0], p1[1], p2[0], p2[1], 6, HOT);
+      g.setLineDash([]);
+    }
+  }
+
+  function render(t, props, vvf) {
+    if (key !== props.text + "|" + props.type_s + "|" + props.cue_type_s) plan(props);
+    const W = vvf.width, H = vvf.height, s = state(t, vvf);
+    const neg = props.flash && flashes.some((f) => t >= f && t < f + 0.07);
+    INK = neg ? "#f4f1ea" : "#131313";
+    PAPER = neg ? "#131313" : props.paper;
+    SHEET = neg ? "#131313" : "#ffffff";
+    HOT = props.accent;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+    // Миллиметровка на весь кадр.
+    g.globalAlpha = 0.1;
+    for (let x = 0; x <= W; x += 40) line(x, 0, x, H, x % 200 ? 1.5 : 3, INK);
+    for (let y = 0; y <= H; y += 40) line(0, y, W, y, y % 200 ? 1.5 : 3, INK);
+    g.globalAlpha = 1;
+    const tall = H / W >= 1.6, wide = W / H >= 1.4;
+    const VW = wide ? 2000 : 1080, VH = tall ? 1920 : wide ? 1125 : 1340;
+    const z = Math.min(W / VW, H / VH);
+    g.setTransform(z, 0, 0, z, (W - VW * z) / 2, (H - VH * z) / 2);
+    if (wide) {
+      upper(76, 222, s, t, vvf);
+      sheet(1084, 90, s);
+      lower(1084, 540, s, null);
+    } else {
+      const wheel = upper(64, tall ? 150 : 76, s, t, vvf);
+      if (tall) lower(64, 1350, s, wheel);
+      sheet(64, tall ? 890 : 830, s);
+    }
+  }
+</script>

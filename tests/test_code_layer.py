@@ -55,7 +55,7 @@ def test_values_clamped_by_manifest_in_layer_normalization():
 
 def test_examples_are_clean_and_follow_contract():
     found = cl.examples()
-    assert {e["name"] for e in found} == {"bar_chart", "route_map", "terminal"}
+    assert {e["name"] for e in found} == {"bar_chart", "route_map", "terminal", "type_machine"}
     for e in found:
         props = {"html": e["html"], "manifest": e["manifest"], "goal": e["goal"], "w": e["w"], "h": e["h"]}
         report = cl.lint_code(props, e["duration"])
@@ -184,7 +184,7 @@ def test_add_code_layer_and_examples_tools(tmp_path, monkeypatch):
     store, _service, plan, _preset = _two_pieces(tmp_path, monkeypatch)
     ctx = ToolContext(store=store, clip_plan_id=plan["id"], on_first_change=lambda: snapshot(store, plan["id"], "тест"))
     out, ok = run_tool(ctx, "code_layer_examples", {})
-    assert ok and {e["name"] for e in out["examples"]} == {"bar_chart", "route_map", "terminal"}
+    assert ok and {e["name"] for e in out["examples"]} == {"bar_chart", "route_map", "terminal", "type_machine"}
     ex, ok = run_tool(ctx, "code_layer_examples", {"name": "terminal"})
     assert ok and "function render" in ex["html"] and ex["manifest"]
     out, ok = run_tool(ctx, "add_code_layer", {"html": "<script>fetch('x')</script>", "goal": "x"})
