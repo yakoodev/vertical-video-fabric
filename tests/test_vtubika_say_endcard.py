@@ -120,7 +120,10 @@ def test_end_card_svg_has_brand_and_only_site_claims():
     assert ">vtubika<" in svg and ">vtubika.store<" in svg
     assert ">Купить VTuber-модель<" in svg and ">с оплатой в рублях<" in svg
     texts = re.findall(r"<text[^>]*>([^<]*)</text>", svg)
-    assert texts == ["vtubika", "vtubika.store", "Купить VTuber-модель", "с оплатой в рублях"]
+    assert texts == ["vtubika.store", "Купить VTuber-модель", "с оплатой в рублях"]
+    # новый логотип сайта (15.12): котик с «V» и надпись-кривые со звёздочкой, старой стопки карточек нет
+    assert "<title>vtubika</title>" in svg and 'class="dot"' in svg and E.WORDMARK_STAR in svg
+    assert "#05080d" in svg and "rotate(-10 32 40)" not in svg
     for banned in ("₽", "%", "скидк", "бонус", "заработ", "доход", "бесплат"):
         assert banned not in " ".join(texts).lower()
     assert "#FF8A4C" in svg and "<script" not in svg

@@ -1,9 +1,9 @@
 """Концовка истории «Витубики»: анимированная карточка бренда ~2.8 с в конце каждого ролика.
 
-Тёмный фон с мягкими пятнами цветов бренда и частицами, значок магазина (``assets/brand/vtubika/logo.svg``, с сайта
-владельца) выпрыгивает с отскоком, ниже — надпись «vtubika» (Inter SemiBold, оранжевая точка над «k», как в
-og-картинке сайта), «vtubika.store» и слоган сайта «Купить VTuber-модель / с оплатой в рублях». Никаких других
-обещаний. Звук — мягкий «стинг» (звуки паков или свои записи бренда, CC0), музыка истории затихает под карточкой.
+Тёмный фон с мягкими пятнами цветов бренда и частицами, значок магазина — котик с «V» (``assets/brand/vtubika/logo.svg``,
+новый логотип сайта, с 15.12 вместо стопки карточек) выпрыгивает с отскоком, ниже — надпись «vtubika» сайта
+(``wordmark.svg``: скруглённые буквы, оранжевая звёздочка над «i»-«k» падает на место, как раньше точка),
+«vtubika.store» и слоган сайта «Купить VTuber-модель / с оплатой в рублях». Никаких других обещаний. Звук — мягкий «стинг» (звуки паков или свои записи бренда, CC0), музыка истории затихает под карточкой.
 
 Строка промокода — только по заказу владельца: поле ``end_card.promo`` плана («Промокод Free10 — скидка 10%») рисует
 плашку под слоганом (``promo_block``); в общих настройках её нет, у остальных историй карточка прежняя.
@@ -30,6 +30,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 LOGO = ROOT / "assets" / "brand" / "vtubika" / "logo.svg"
+WORDMARK = ROOT / "assets" / "brand" / "vtubika" / "wordmark.svg"
+WORDMARK_STAR = "#ff6a2b"  # заливка звёздочки в wordmark.svg — её путь анимируется отдельно (класс dot)
 FONTS = ROOT / "vendor" / "fonts"
 W, H, FPS = 1080, 1920, 30
 FONT_FAMILY = "Inter"
@@ -85,7 +87,7 @@ def _font(size: float):
     return ImageFont.truetype(str(FONTS / FONT_FILE), size=max(1, int(round(size))))
 
 
-def wordmark_layout(size: float, tracking: float, cx: float, baseline: float) -> dict:
+def wordmark_layout(size: float, tracking: float, cx: float, baseline: float) -> dict:  # старая надпись Inter (до 15.12)
     """Где стоит «vtubika» и оранжевая точка: метрики того же файла шрифта, что у браузера (без кернинга с обеих
     сторон — в SVG ``font-kerning: none``). Точка — как в og-картинке сайта: над «k», правее её ствола, чуть выше
     линии выносных, диаметр ≈ 0.28 высоты «k» (замер по og.png)."""
@@ -114,6 +116,22 @@ def _logo_inner() -> tuple[str, str]:
     inner = re.sub(r"^.*?<svg\b[^>]*>", "", svg, count=1, flags=re.S)
     inner = re.sub(r"</svg>\s*$", "", inner.strip())
     return view, re.sub(r"\n\s*\n", "\n", inner)
+
+
+def wordmark_svg(cx: float, top: float, width: float, delay: float = 0.55) -> str:
+    """Надпись «vtubika» из ``wordmark.svg``: буквы проявляются (``in``), звёздочка падает отдельно (``dot``, те же
+    тайминги, что у старой точки над «k», — звук стинга на касании не сдвигается)."""
+    svg = re.sub(r"<!--.*?-->", "", WORDMARK.read_text("utf-8"), flags=re.S).strip()
+    view = re.search(r'viewBox="([^"]+)"', svg).group(1)
+    _, _, vw, vh = map(float, view.split())
+    inner = re.sub(r"</svg>\s*$", "", re.sub(r"^.*?<svg\b[^>]*>", "", svg, count=1, flags=re.S))
+    star = re.search(rf'<path[^>]*fill="{WORDMARK_STAR}"[^>]*/>', inner).group(0)
+    letters = inner.replace(star, "")
+    h = width * vh / vw
+    box = f'x="{cx - width / 2:.1f}" y="{top:.1f}" width="{width:.1f}" height="{h:.1f}" viewBox="{view}" overflow="visible"'
+    return (f'<g class="in" style="animation-delay:{_css_s(delay)}s"><svg {box} role="img" aria-label="vtubika">'
+            f'<title>vtubika</title>{letters}</svg></g>\n'
+            f'<svg {box}><g class="dot">{star}</g></svg>')
 
 
 def _particles(seed: int, n: int, dur: float) -> list[str]:
@@ -191,11 +209,8 @@ def card_svg(cfg: dict) -> str:
     """SVG 1080×1920 с CSS-анимацией на ``cfg["duration"]`` секунд."""
     dur = float(cfg["duration"])
     view, logo = _logo_inner()
-    lsize = float(cfg.get("logo_size", 300))
-    lcy = float(cfg.get("logo_y", 600))
-    wm = wordmark_layout(float(cfg.get("word_size", 196)), float(cfg.get("tracking", -0.02)), W / 2,
-                         float(cfg.get("word_baseline", 1010)))
-    dot = wm["dot"]
+    lsize = float(cfg.get("logo_size", 330))
+    lcy = float(cfg.get("logo_y", 560))
     site, slogan = str(cfg["site"]), [str(s) for s in cfg["slogan"]]
     text_style = f"font-family:{FONT_FAMILY};font-weight:{FONT_WEIGHT};font-kerning:none"
     slogan_svg = "".join(
@@ -249,9 +264,7 @@ def card_svg(cfg: dict) -> str:
         f'<circle cx="{W / 2}" cy="{lcy}" r="{lsize * 0.95:.0f}" fill="url(#halo)" class="halo"/>',
         f'<svg x="{W / 2 - lsize / 2}" y="{lcy - lsize / 2}" width="{lsize}" height="{lsize}" viewBox="{view}" '
         f'overflow="visible"><g class="logo">{logo}</g></svg>',
-        f'<g class="in" style="animation-delay:.55s"><text x="{wm["x"]}" y="{wm["baseline"]}" '
-        f'style="{text_style};font-size:{wm["size"]}px;letter-spacing:{wm["letter_spacing"]}px;fill:{INK}">vtubika</text></g>',
-        f'<circle class="dot" cx="{dot["cx"]}" cy="{dot["cy"]}" r="{dot["r"]}" fill="{ORANGE}"/>',
+        wordmark_svg(W / 2, float(cfg.get("word_top", 790)), float(cfg.get("word_width", 720))),
         f'<text x="{W / 2}" y="1112" text-anchor="middle" class="in" style="{text_style};font-size:60px;'
         f'fill:{PEACH};letter-spacing:1px;animation-delay:1.05s">{_esc(site)}</text>',
         f'<rect x="{W / 2 - 60}" y="1160" width="120" height="6" rx="3" fill="{ORANGE}" class="in" '

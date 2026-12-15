@@ -71,7 +71,7 @@ def test_end_card_promo_only_in_this_plan():
     assert cfg["promo"] == PROMO and cfg["duration"] >= 3.4  # плашка успевает прочитаться
     svg = E.card_svg(cfg)
     texts = re.findall(r"<text[^>]*>([^<]*)</text>", svg)
-    assert texts == ["vtubika", "vtubika.store", "Купить VTuber-модель", "с оплатой в рублях", PROMO]
+    assert texts == ["vtubika.store", "Купить VTuber-модель", "с оплатой в рублях", PROMO]  # «vtubika» — кривые wordmark.svg
     assert 'data-fit="880"' in svg and "<script" not in svg
     # Остальные истории и общие настройки — прежние, без строки промокода.
     assert "promo" not in U.END_CARD
