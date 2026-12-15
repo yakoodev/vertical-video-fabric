@@ -28,6 +28,7 @@ import { useToast } from "@/components/Toast";
 import { LAYER_DND } from "@/pages/workspace/ClipTimeline";
 import { MusicDialog } from "@/pages/workspace/motion/music/MusicDialog";
 import { browserEnv } from "@/pages/workspace/motion/runtime";
+import { syncCodeLayers } from "@/pages/workspace/preview/codeFrames";
 
 export type AddLayers = (layers: Layer[], camera?: CameraKey[]) => void;
 /** Вставить слои с началом в момент `at` клипа (заставка — в 0, концовка — до последнего кадра). */
@@ -133,6 +134,7 @@ function TemplatePreview({
   const built = useMemo(() => buildFor(template, params ?? defaultsOf(template), format), [template, params, format]);
   const frame = frameSize(format);
   const previewH = Math.round((PREVIEW_W * frame.h) / frame.w);
+  const hasCode = built.layers.some((l) => l.type === "code");
   useEffect(() => {
     const cv = ref.current;
     const ctx = cv?.getContext("2d");
@@ -147,6 +149,8 @@ function TemplatePreview({
       ctx.clearRect(0, 0, cv.width, cv.height);
       try {
         drawFrame(ctx, { layers: shown, words: DEMO_WORDS, chat: DEMO_CHAT }, t, env);
+        // Код-слой (печатающая машина) холст не рисует — его страница живёт в iframe поверх карточки.
+        if (hasCode) syncCodeLayers(cv, ctx, shown, t, env, {}, null);
       } catch {
         /* шаблон без данных (субтитры без слов) — просто пустая карточка */
       }
@@ -168,8 +172,8 @@ function TemplatePreview({
       timers.forEach((id) => window.clearTimeout(id));
       document.fonts?.removeEventListener?.("loadingdone", onFonts);
     };
-  }, [built, hover, template.duration, format]);
-  return (
+  }, [built, hasCode, hover, template.duration, format]);
+  const canvas = (
     <canvas
       ref={ref}
       className="lib-tpl-canvas"
@@ -180,6 +184,7 @@ function TemplatePreview({
       onMouseLeave={() => setHover(false)}
     />
   );
+  return hasCode ? <div className="lib-tpl-code">{canvas}</div> : canvas;
 }
 
 const NEWLINE = String.fromCharCode(10);

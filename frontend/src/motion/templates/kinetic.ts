@@ -117,9 +117,9 @@ export const wordPush: MotionTemplate = {
     durationParam(2.6),
   ],
   build(p, at) {
-    const len = Math.max(1, dur(p, 2.6));
+    const len = Math.max(1.2, dur(p, 2.6));
     const end = at + len;
-    const hold = Math.min(len - 0.6, num(p, "hold", 0.9));
+    const hold = Math.max(0.1, Math.min(len - 0.9, num(p, "hold", 0.9)));
     const y = num(p, "y", 0.4);
     const color = str(p, "color", "#FF5A1F");
     const from = str(p, "from", "Вручную");
@@ -129,6 +129,8 @@ export const wordPush: MotionTemplate = {
     const ride: KeyPoint[] = [
       { t: 0, v: -0.55, ease: "outQuart" },
       { t: push, v: 0.5 },
+      { t: r3(len - hold - 0.24), v: 0.5, ease: "inCubic" },
+      { t: r3(len - hold), v: 1.55 },
     ];
     const out: Layer[] = [
       role(layer(
@@ -148,12 +150,12 @@ export const wordPush: MotionTemplate = {
       ), "from"),
       role(layer(
         "shape",
-        { start: at + hold, end, track: 2, y, name: "Лента", keys: { x: ride }, out: { type: "wipe", duration: 0.22 } },
+        { start: at + hold, end, track: 2, y, name: "Лента", keys: { x: ride } },
         { kind: "rect", w: 1080, h: 290, fill: color, stroke: null, radius: 0 },
       ), "plate"),
       role(layer(
         "text",
-        { start: at + hold, end, track: 3, y, name: "Стало", keys: { x: ride }, motionBlur: 0.4, out: { type: "fade", duration: 0.12 } },
+        { start: at + hold, end, track: 3, y, name: "Стало", keys: { x: ride }, motionBlur: 0.4 },
         caps(to, fitCaps(to, 900, 210), inkOn(color)),
       ), "to"),
     ];

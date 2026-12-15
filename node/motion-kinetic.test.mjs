@@ -50,7 +50,12 @@ test("плашка и слово на ней едут одинаково, ста
   const by = (uid) => r.layers.find((l) => l.template?.uid === uid);
   assert.deepEqual(by("plate").keys.x, by("to").keys.x);
   assert.ok(by("from").keys.x.at(-1).v > 1.5);
-  assert.equal(by("from").end, by("plate").start + by("plate").keys.x.at(-1).t);
+  assert.ok(Math.abs(by("from").end - (by("plate").start + by("plate").keys.x[1].t)) < 1e-6);
+  assert.ok(by("plate").keys.x.at(-1).v > 1.5, "лента уезжает вместе со словом");
+  for (const l of E.buildTemplate("word-push", { hold: 10, duration: 0.5 }, 0).layers) {
+    const ts = (l.keys?.x ?? []).map((k) => k.t);
+    assert.deepEqual(ts, [...ts].sort((a, b) => a - b), `${l.name}: ключи по порядку`);
+  }
 });
 
 test("подмена: у всех слов один кегль, эхо есть у каждого, кроме последнего", () => {

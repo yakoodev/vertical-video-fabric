@@ -162,6 +162,9 @@
 .lib-tpl { display: grid; gap: 3px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); cursor: pointer; text-align: left; font: inherit; }
 .lib-tpl:hover { border-color: var(--accent); box-shadow: var(--accent-glow); }
 .lib-tpl-canvas { width: 100%; aspect-ratio: 9 / 16; border-radius: 7px; background: radial-gradient(120% 80% at 50% 20%, #3a2a6e 0%, #15112a 60%, #0b0915 100%); display: block; }
+/* Карточка с код-слоем: страница в iframe лежит ровно поверх холста (codeFrames.ts), значки карточки — выше. */
+.lib-tpl-code { position: relative; isolation: isolate; }
+.lib-tpl-code .code-frames { border-radius: 7px; }
 .lib-tpl-name { font-size: 12px; font-weight: 600; }
 .lib-tpl-desc { font-size: 10.5px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lib-text-grid { display: grid; gap: 6px; }
