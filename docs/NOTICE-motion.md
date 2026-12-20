@@ -221,3 +221,20 @@ ideas: bang-motion (MIT) — объяснялки на GSAP/Three.js. Взяты
   `motif.define`/`frame`, манифест в свойствах слоя, типы number/color/string/enum/bool), код не брался.
 - Где лежит: `app/code_layer.py`, `app/code_layer_runtime.js`, `frontend/src/motion/coderuntime.ts`,
   `docs/motion/code-layer.md`.
+
+## Cinetic Studio (Leonxlnx/cinetic) — MIT License
+
+ideas: cinetic (MIT)
+
+- Проект: Cinetic — набор скиллов для ИИ-агента, который собирает промо-ролики кодом; автор Leonxlnx,
+  https://github.com/Leonxlnx/cinetic (лицензия MIT, прочитан снимок 3f7836b6 от 20.12.2026).
+- Взяты только идеи и отправные числа; код и тексты написаны заново, файлы проекта в репозиторий не копировались.
+  - `scripts/tempo.py` — искать по готовому файлу места, где долго меняется малая часть кадра, и показывать самые
+    слабые окна рядом с самым живым → своя проверка `pace` (`app/quality_lint_pace.py`, `lint_clip(checks: ["pace"])`,
+    `python -m app.quality_lint_pace`): свои сетка, пороги и чтение кадров (`app/quality_lint_media.py`), время в
+    секундах клипа, только для роликов на холсте.
+  - `SKILL.md` и `references/launch.md`, `directing.md`, `type-and-vfx.md`, `tools.md`, `effects.md` — правила режиссуры
+    короткого промо (слова без картинки, три начала, ритм сцены, склейки, показ интерфейса, звук, просмотр готового
+    файла) → плейбук `docs/playbooks/direction.md` (`get_playbook("direction")`), пересказ по-русски с пересчётом
+    кадров в секунды; правила владельца в плейбуке поставлены выше.
+- Не взято: их сборка роликов на Remotion и шаблоны сцен (у нас свой движок слоёв), подбор музыки и звуков.

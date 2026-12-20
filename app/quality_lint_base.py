@@ -6,7 +6,7 @@ import math
 import re
 from typing import Any
 
-CHECKS = ("ui_zones", "reading", "flashes", "freezes", "loop", "audio_mix", "montage", "fragments", "sub_sync", "voice",
+CHECKS = ("ui_zones", "reading", "flashes", "freezes", "pace", "loop", "audio_mix", "montage", "fragments", "sub_sync", "voice",
           # Перед сдачей (app/quality_lint_delivery.py, quality_lint_craft.py, quality_lint_assert.py).
           "frame0", "dead", "hold", "outro", "subject", "slide_chrome", "zero_scale", "entrances", "assertions",
           "direction",
@@ -17,7 +17,7 @@ CHECKS = ("ui_zones", "reading", "flashes", "freezes", "loop", "audio_mix", "mon
           "anti_ppt", "phone_text", "entities", "liveness",
           # Слоты текста (app/template_slots.py): лимиты знаков/слов/слов цветом стиля клипа и шаблонов.
           "slots")
-CHECK_LABELS = {"ui_zones": "зоны площадок", "reading": "темп чтения", "flashes": "вспышки", "freezes": "застывшие куски",
+CHECK_LABELS = {"ui_zones": "зоны площадок", "reading": "темп чтения", "flashes": "вспышки", "freezes": "застывшие куски", "pace": "темп",
                 "loop": "луп", "audio_mix": "сведение звука", "montage": "монтаж", "fragments": "обрывки",
                 "sub_sync": "субтитры и голос", "voice": "озвучка", "frame0": "кадр 0", "dead": "мёртвые куски",
                 "hold": "держать кадр", "outro": "концовка", "subject": "главный объект",
@@ -30,6 +30,7 @@ CHECK_ALIASES = {
     "zones": "ui_zones", "ui": "ui_zones", "ui_zone": "ui_zones", "platform": "ui_zones", "buttons": "ui_zones",
     "read": "reading", "reading_speed": "reading", "speed": "reading", "subtitles": "reading",
     "flash": "flashes", "strobe": "flashes", "photosensitive": "flashes", "loops": "loop",
+    "tempo": "pace", "pacing": "pace", "lull": "pace", "темп": "pace",
     "freeze": "freezes", "frozen": "freezes", "static": "freezes", "still": "freezes", "stills": "freezes",
     "mix": "audio_mix", "audio": "audio_mix", "sound": "audio_mix", "loudness": "audio_mix", "music": "audio_mix",
     "voiceover": "voice", "vo": "voice", "tts": "voice", "narration": "voice", "озвучка": "voice",

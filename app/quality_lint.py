@@ -22,6 +22,9 @@
   сетка кадров без зерна, клетки под слоями клипа (титры, субтитры, стикеры) не считаются, кадр стоит, если
   сдвинулось ≤ 5 % остальных клеток; нарочные стоп-кадры (``freeze_frame``, ``set_end_hold``) пропускаются.
   Тот же проход ffmpeg, что у вспышек (``app/quality_lint_freeze.py``).
+* ``pace`` — провисания темпа графического ролика (холст без видео основы): от 1.5 с меняется меньше 3.5 % кадра —
+  композиция та же, двигается мелочь; в ответе три самых слабых окна и самое живое, чтобы сравнить глазами
+  (``app/quality_lint_pace.py``, идея Cinetic Studio). Только ``info``.
 * ``loop`` — насколько конец стыкуется с началом: разница последнего и первого кадра, уровень
   звука последних ~0.3 с против первых 0.3 с → оценка 0..1 и подсказки (``set_end_hold(0)``,
   подрезать хвост, убрать концовку-баннер). Без рендера — только подсказки по настройкам клипа.
@@ -102,7 +105,7 @@ from app.quality_lint_montage import (  # noqa: F401
     avatar_face_findings, avatar_presence_findings, tail_fragment_findings, fragment_findings, sub_sync_findings,
 )
 
-MEDIA_CHECKS = ("flashes", "freezes")  # без рендера не проверить; loop без рендера — только подсказки
+MEDIA_CHECKS = ("flashes", "freezes", "pace")  # без рендера не проверить; loop без рендера — только подсказки
 
 
 # Субтитры по 1–2 слова (maxWords ≤ 2) — нарочно быстрый стиль «слово за голосом»: норму чтения
@@ -430,7 +433,7 @@ def lint_clip(store: Any, clip_plan_id: int, checks: Any = None, platforms: Any 
 
     mode = _media_flag(media)
     clip, path = (None, None)
-    if mode != "no" and any(c in wanted for c in ("flashes", "loop", "freezes", "frame0", "dead")):
+    if mode != "no" and any(c in wanted for c in ("flashes", "loop", "freezes", "pace", "frame0", "dead")):
         clip, path = _latest_render_file(store, clip_plan_id)
         if clip is not None:
             # Два номера с подписями: render_clip_id (готовый рендер в базе) и render_job_id (задание render_clip).
@@ -478,6 +481,26 @@ def lint_clip(store: Any, clip_plan_id: int, checks: Any = None, platforms: Any 
             findings += _freeze_findings(freeze_scan, path, plan, rs, clock, fed=freeze_fed, out=out)
         except Exception as exc:  # noqa: BLE001 - не прочитали файл — скажем, не упадём
             skipped["freezes"] = f"не удалось разобрать рендер: {str(exc)[:200]}"
+
+    if "pace" in wanted:
+        if path is None:
+            skipped["pace"] = no_media
+        else:
+            from app import quality_lint_delivery as _D
+
+            if not _D.is_canvas_plan(store, plan):
+                skipped["pace"] = "видео основа (геймплей, запись) — темп графики не меряется; застывшее ловит freezes"
+            else:
+                try:
+                    from app.quality_lint_pace import PACE_TAIL_SEC, analyze_pace, pace_findings
+
+                    report = analyze_pace(path, tail=max(PACE_TAIL_SEC, _end_hold(rs)))
+                    findings += pace_findings(report, clock)
+                    out["pace"] = {k: report.get(k) for k in ("median_area", "local_share", "broad_share", "weakest",
+                                                              "strongest", "tail_ignored") if report.get(k) is not None}
+                    out["pace"]["quiet"] = len(report.get("quiet_runs") or [])
+                except Exception as exc:  # noqa: BLE001 - не прочитали файл — скажем, не упадём
+                    skipped["pace"] = f"не удалось разобрать рендер: {str(exc)[:200]}"
 
     if "loop" in wanted:
         metrics = None

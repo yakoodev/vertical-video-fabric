@@ -1612,8 +1612,8 @@
 {
 "name": "lint_clip",
 "title": "Проверяю клип перед сдачей",
-"description": "8305a4e627fdaa79",
-"parameters": "e06602ee3a6d8d8a",
+"description": "5b6663ade4fc7308",
+"parameters": "a3da701874e6a8f0",
 "mutating": false,
 "scope": "clip",
 "module": null,
