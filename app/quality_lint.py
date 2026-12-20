@@ -496,7 +496,8 @@ def lint_clip(store: Any, clip_plan_id: int, checks: Any = None, platforms: Any 
 
                     report = analyze_pace(path, tail=max(PACE_TAIL_SEC, _end_hold(rs)))
                     findings += pace_findings(report, clock)
-                    out["pace"] = {k: report.get(k) for k in ("median_area", "local_share", "broad_share", "weakest",
+                    out["pace"] = {k: report.get(k) for k in ("median_area", "local_share", "broad_share", "big_per_10s", "big_gap_median",
+                                                              "quiet_share", "weakest",
                                                               "strongest", "tail_ignored") if report.get(k) is not None}
                     out["pace"]["quiet"] = len(report.get("quiet_runs") or [])
                 except Exception as exc:  # noqa: BLE001 - не прочитали файл — скажем, не упадём

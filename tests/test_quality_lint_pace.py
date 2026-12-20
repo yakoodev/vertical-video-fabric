@@ -136,3 +136,30 @@ def test_lint_clip_pace_only_for_canvas(tmp_path, monkeypatch):
 
     off = Q.lint_clip(store, plan["id"], checks=["pace"], media=False)
     assert "pace" in off["skipped"] and not off["findings"]
+
+
+def test_big_changes_and_compare_with_reference():
+    # Образец: каждые 0.5 с — другой кадр целиком («склейки»); наш — те же перемены раз в 2 с и долгая тишина.
+    def cuts(period, total):
+        rng = np.random.default_rng(5)
+        frames, frame = [], None
+        for i in range(int(total * P.PACE_FPS)):
+            if i % int(period * P.PACE_FPS) == 0:
+                frame = rng.integers(0, 255, (S, S, 3), dtype=np.uint8)
+            frames.append(frame)
+        scanner = P.PaceScanner()
+        scanner.feed(np.stack(frames))
+        return P.summarize(scanner.rows, total, tail=0.0)
+
+    ref, ours = cuts(0.5, 8.0), cuts(2.0, 8.0)
+    assert ref["big_changes"] >= 14 and ours["big_changes"] in (3, 4)
+    assert ref["big_gap_median"] == 0.5 and ours["big_gap_median"] == 2.0
+    assert ours["quiet_share"] > 0.5 and ref["quiet_share"] == 0.0
+
+    result = P.compare_pace(ours, ref)
+    text = " ".join(result["lines"])
+    assert "режь чаще" in text and "тихих местах" in text
+    assert [row["key"] for row in result["rows"]][:2] == ["median_area", "broad_share"]
+    assert "близок к образцу" in P.compare_pace(ref, ref)["lines"][0]
+    lines = P.compare_lines("наш.mp4", ours, "образец.mp4", ref)
+    assert lines[0].startswith("наш.mp4 рядом с образцом") and any(line.startswith("  →") for line in lines)

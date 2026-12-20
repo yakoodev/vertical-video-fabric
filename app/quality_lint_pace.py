@@ -36,6 +36,8 @@ PACE_WINDOW_SEC = 1.4  # длина окон «посмотри сюда»
 PACE_TAIL_SEC = 1.2  # хвост по умолчанию не судим
 PACE_LOCAL_AREA = 0.01  # «меняется только мелочь»
 PACE_BROAD_AREA = 0.08  # «меняется заметная часть кадра»
+PACE_BIG_AREA = 0.45  # «крупная смена»: склейка или пересборка почти всего кадра
+PACE_BIG_MERGE_SEC = 0.35  # соседние всплески ближе этого — одна смена
 MAX_PACE_FINDINGS = 4
 
 
@@ -122,7 +124,20 @@ def summarize(rows: list[dict], duration: float, *, tail: float = PACE_TAIL_SEC,
         if len(picked) == 3:
             break
     top = int(cost.argmax())
+    big: list[float] = []  # начало каждой крупной смены; всплески подряд (склейка видна в двух сравнениях) — одна
+    last_high = None
+    for row, value in zip(body, area):
+        if value < PACE_BIG_AREA:
+            continue
+        if last_high is None or row["t"] - last_high > PACE_BIG_MERGE_SEC:
+            big.append(round(row["t"] - span / 2, 2))
+        last_high = row["t"]
+    judged = max(span, body[-1]["t"])
+    gaps = np.diff(np.array(big)) if len(big) > 1 else np.array([])
     return {
+        "big_changes": len(big), "big_per_10s": round(len(big) * 10.0 / judged, 2),
+        "big_gap_median": round(float(np.median(gaps)), 2) if len(gaps) else None,
+        "quiet_share": round(min(1.0, sum(r["duration"] for r in quiet_runs) / judged), 3),
         "seconds": round(duration, 2), "tail_ignored": tail,
         "median_area": round(float(np.median(area)), 4), "median_center": round(float(np.median(center)), 4),
         "local_share": round(float(np.mean(area < PACE_LOCAL_AREA)), 3),
@@ -190,8 +205,59 @@ def report_lines(name: str, report: dict) -> list[str]:
     return lines
 
 
+COMPARE_ROWS = (
+    ("median_area", "обычно меняется, доля кадра", "{:.1%}"),
+    ("broad_share", "время с заметной сменой (≥ 8 % кадра)", "{:.0%}"),
+    ("quiet_share", "время в тихих местах", "{:.0%}"),
+    ("big_per_10s", "крупных смен за 10 с", "{:.1f}"),
+    ("big_gap_median", "обычный промежуток между крупными сменами, с", "{:.1f}"),
+)
+
+
+def compare_pace(ours: dict, ref: dict) -> dict:
+    """Наш ролик рядом с образцом: те же числа темпа в два столбца и выводы словами.
+
+    Идея — reanimate (сравнивать копию с оригиналом по «кривой активности», а не на глаз). Сравниваем характер темпа,
+    а не кадр с кадром: ролики про разное, совпадать должны плотность перемен и длина пауз.
+    """
+    if ours.get("note") or ref.get("note"):
+        return {"rows": [], "lines": [ours.get("note") or ref.get("note")]}
+    rows = [{"key": key, "label": label, "ours": ours.get(key), "ref": ref.get(key), "fmt": fmt}
+            for key, label, fmt in COMPARE_ROWS]
+    lines: list[str] = []
+    a, b = ours["median_area"], ref["median_area"]
+    if b > 0.01 and a < 0.6 * b:
+        lines.append(f"у образца в обычный момент меняется {b:.0%} кадра, у нас {a:.0%}: двигается слишком малая часть — "
+                     "меняй композицию, а не одну деталь")
+    elif a > 0.01 and b < 0.6 * a:
+        lines.append(f"у нас в обычный момент меняется {a:.0%} кадра, у образца {b:.0%}: образец спокойнее — убери лишнее "
+                     "движение")
+    ga, gb = ours.get("big_gap_median"), ref.get("big_gap_median")
+    if gb and (ga is None or ga > 1.5 * gb):
+        ours_txt = f"раз в {ga:.1f} с" if ga else "их нет"
+        lines.append(f"крупная смена у образца раз в {gb:.1f} с, у нас {ours_txt}: режь чаще или пересобирай кадр целиком")
+    elif ga and gb and ga < gb / 1.5:
+        lines.append(f"крупная смена у нас раз в {ga:.1f} с, у образца раз в {gb:.1f} с: у нас дробнее — дай кадру постоять")
+    qa, qb = ours["quiet_share"], ref["quiet_share"]
+    if qa > qb + 0.1:
+        lines.append(f"в тихих местах у нас {qa:.0%} времени, у образца {qb:.0%}: смотри список «тихо» и сокращай")
+    if not lines:
+        lines.append("по плотности перемен и паузам ролик близок к образцу")
+    return {"rows": rows, "lines": lines}
+
+
+def compare_lines(name: str, ours: dict, ref_name: str, ref: dict) -> list[str]:
+    result = compare_pace(ours, ref)
+    out = [f"{name} рядом с образцом {ref_name}"]
+    for row in result["rows"]:
+        cell = [row["fmt"].format(v) if v is not None else "—" for v in (row["ours"], row["ref"])]
+        out.append(f"  {row['label']:<48} у нас {cell[0]:>6}   образец {cell[1]:>6}")
+    out += [f"  → {line}" for line in result["lines"]]
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
-    """``python -m app.quality_lint_pace ролик.mp4 [ещё.mp4] [--tail 1.2] [--json]`` — темп любого файла."""
+    """``python -m app.quality_lint_pace ролик.mp4 [ещё.mp4] [--ref образец.mp4] [--tail 1.2] [--json]``."""
     import argparse
     import json
 
@@ -200,18 +266,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tail", type=float, default=PACE_TAIL_SEC, help="сколько секунд концовки не судить")
     parser.add_argument("--window", type=float, default=PACE_WINDOW_SEC)
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--ref", help="ролик-образец: сравнить с ним темп каждого файла")
     args = parser.parse_args(argv)
     reports = {name: analyze_pace(name, tail=args.tail, window=args.window) for name in args.files}
+    ref = analyze_pace(args.ref, tail=args.tail, window=args.window) if args.ref else None
     if args.json:
+        if ref is not None:
+            reports = {"files": reports, "ref": ref,
+                       "compare": {name: compare_pace(report, ref) for name, report in reports.items()}}
         print(json.dumps(reports, ensure_ascii=False, indent=2))
     else:
         for name, report in reports.items():
             print("\n".join(report_lines(name, report)))
+            if ref is not None:
+                print("\n".join(compare_lines(name, report, args.ref, ref)))
         print("Смотри отмеченное без звука. Это подсказка, куда смотреть, а не оценка.")
     return 0
 
 
-__all__ = ["PACE_FPS", "PACE_SIZE", "PACE_QUIET_MIN_SEC", "PaceScanner", "analyze_pace", "changed_share",
+__all__ = ["PACE_FPS", "PACE_SIZE", "PACE_QUIET_MIN_SEC", "PaceScanner", "analyze_pace", "changed_share", "compare_lines", "compare_pace",
            "pace_findings", "report_lines", "summarize"]
 
 if __name__ == "__main__":
