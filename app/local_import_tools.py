@@ -28,7 +28,7 @@ def tools() -> list[Tool]:
             "start/end — секунды записи (или ЧЧ:ММ:СС), project_id — проект-серия, title — название источника. "
             "Режет ffmpeg без перекодирования (секунды), ВСЕ звуковые дорожки остаются отдельными (игра и микрофон "
             "NVIDIA — как в записи, дальше set_source_audio); начало — по ключевому кадру, exact=true — кадр в кадр "
-            "(картинка перекодируется, дольше). Папка записей игры (G:\\NVIDIA\\…) в контейнер не смонтирована — "
+            "(картинка перекодируется, дольше). Папка записей игры (E:\\Video\\NVIDIA\\…) в контейнер не смонтирована — "
             "ответ скажет, куда положить файл. Дальше — create_clip по новому source_id. / Cut a window of a local "
             "recording into a new project source (stream copy, all audio tracks kept).",
             _obj({"path": {"type": "string", "description": "файл записи: D:\\vvf-data\\runtime\\feed_import\\x.mp4"},

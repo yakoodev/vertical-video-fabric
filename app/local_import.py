@@ -8,9 +8,9 @@
   импорта ленты ``{data}/runtime/feed_import`` (на ПК владельца — ``D:\\vvf-data\\runtime\\feed_import``) и
   папка источников ``{data}/sources`` (``D:\\vvf-data\\sources``). Путь хоста Windows переводится в путь
   контейнера по таблице ``FEED_HOST_MOUNTS`` (app/feed_files.py), как у импорта ленты. Папка записей игры
-  (``G:\\NVIDIA\\Apex Legends``) в контейнер НЕ смонтирована: либо положить запись в feed_import, либо
-  смонтировать её (docker-compose.override.yml: ``G:/NVIDIA/Apex Legends:/host/apex:ro``) и добавить
-  ``LOCAL_IMPORT_DIRS=…;/host/apex`` и ``FEED_HOST_MOUNTS=…;G:/NVIDIA/Apex Legends=/host/apex``;
+  (``E:\\Video\\NVIDIA\\Apex Legends``) в контейнер НЕ смонтирована: либо положить запись в feed_import, либо
+  смонтировать её (docker-compose.override.yml: ``E:/Video/NVIDIA/Apex Legends:/host/apex:ro``) и добавить
+  ``LOCAL_IMPORT_DIRS=…;/host/apex`` и ``FEED_HOST_MOUNTS=…;E:/Video/NVIDIA/Apex Legends=/host/apex``;
 * **как режем** — ``ffmpeg -ss start -to end -map 0:v:0 -map 0:a -c copy``: без перекодирования, секунды на
   гигабайт; ВСЕ звуковые дорожки (у NVIDIA — игра и микрофон отдельно) остаются отдельными. Копия режет по
   ключевому кадру: начало может быть раньше ``start`` на долю секунды (в ответе — настоящая длина).
