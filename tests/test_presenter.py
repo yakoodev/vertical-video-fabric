@@ -223,6 +223,13 @@ def test_script_text_takes_timing_from_speech(store, voice, monkeypatch):
     assert P.create(store, asset_id=voice["id"], text="Всем привет!")["words_from"] == "text на времени речи"
 
 
+def test_list_is_filtered_by_clip(store, clip, voice):
+    own = P.create(store, clip_id=clip["id"])
+    P.create(store, asset_id=voice["id"], words=WORDS)
+    assert [j["job_id"] for j in P.list_jobs(store, clip_id=clip["id"])] == [own["job_id"]]
+    assert len(P.list_jobs(store)) == 2 and len(P.list_jobs(store, limit=1)) == 1
+
+
 def test_tools_order_and_report(store, clip, voice):
     from app.agent_tools import run_tool
     from app.tool_core import ToolContext

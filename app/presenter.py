@@ -362,15 +362,15 @@ def view(store: Any, job_id: int) -> dict:
 
 
 def list_jobs(store: Any, project_id: int | None = None, clip_id: int | None = None, limit: int = 10) -> list[dict]:
-    rows = store.db.query_all("SELECT id FROM render3d_jobs WHERE kind = ? ORDER BY id DESC LIMIT 200", (KIND,))
-    out = []
-    for row in rows:
-        job = view(store, int(row["id"]))
-        if (project_id is None or job["project_id"] == project_id) and (clip_id is None or job["clip_id"] == clip_id):
-            out.append({k: v for k, v in job.items() if k not in ("gestures", "emotions", "layers")})
-        if len(out) >= limit:
-            break
-    return out
+    where, params = "kind = ?", [KIND]
+    for name, value in (("project_id", project_id), ("clip_id", clip_id)):
+        if value is not None:
+            where += f" AND json_extract(payload_json, '$.target.{name}') = ?"
+            params.append(int(value))
+    rows = store.db.query_all(f"SELECT id FROM render3d_jobs WHERE {where} ORDER BY id DESC LIMIT ?",
+                              (*params, max(1, min(50, int(limit)))))
+    return [{k: v for k, v in view(store, int(row["id"])).items() if k not in ("gestures", "emotions", "layers")}
+            for row in rows]
 
 
 # --------------------------------------------------------------------------- HTTP
