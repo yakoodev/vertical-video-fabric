@@ -1,6 +1,7 @@
-"""Распознавание голосовой команды: локальный Whisper (по умолчанию), Gemini или браузер (текст приходит готовым).
+"""Распознавание голосовой команды: на этом компьютере (по умолчанию), Gemini или браузер (текст приходит готовым).
 
-Запись из монтажки — webm/opus из MediaRecorder. Whisper и Gemini получают её в wav 16 кГц моно (ffmpeg): так
+На этом компьютере — TinyASR (app/tiny_asr.py: доли секунды, модель не держим в памяти), а не вышло или выключен —
+Whisper. Запись из монтажки — webm/opus из MediaRecorder. Распознаватели и Gemini получают её в wav 16 кГц моно (ffmpeg): так
 одинаково для любого браузера. Тесты подменяют ``TRANSCRIBE`` (``(path, provider) -> текст``).
 """
 
@@ -33,6 +34,20 @@ def _to_wav(src: Path, dst: Path) -> None:
                            "16000", str(dst)], capture_output=True, text=True, timeout=120, check=False)
     if proc.returncode != 0 or not dst.exists():
         raise AsrError(f"запись не читается: {(proc.stderr or '').strip()[-200:]}")
+
+
+def _local(path: Path) -> str:
+    """TinyASR, а если его нет или он не справился — Whisper, как раньше."""
+    from app import tiny_asr
+
+    if tiny_asr.available():
+        try:
+            # Мимо очереди тяжёлых задач: команда на доли секунды не ждёт чужой рендер. Подсказок (hints) нет, как и
+            # у Whisper здесь: командам их не передавали.
+            return " ".join(w.word for w in tiny_asr.recognize(path, queue=False).words)
+        except Exception as exc:  # noqa: BLE001 - есть Whisper
+            _log.warning("voice edit: tinyasr: %s — распознаёт Whisper", exc)
+    return _whisper(path)
 
 
 def _whisper(path: Path) -> str:
@@ -86,6 +101,10 @@ def warm_whisper(background: bool = True) -> str:
 
     if not modules.enabled_map(None).get("transcription", True):
         return "off"
+    from app import tiny_asr
+
+    if tiny_asr.available():
+        return "ready"  # команды слушает TinyASR: полтора гигабайта Whisper заранее не занимаем
     if whisper_loaded():
         keep_warm()
         return "ready"
@@ -148,7 +167,7 @@ def transcribe(audio: bytes, provider: str, *, suffix: str = ".webm", gemini_mod
         _to_wav(src, wav)
         if provider == "gemini":
             return _gemini(wav, gemini_model)
-        return _whisper(wav)
+        return _local(wav)
 
 
 def suffix_for(content_type: Any, filename: Any = "") -> str:

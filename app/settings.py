@@ -149,6 +149,11 @@ class Settings:
         self.whisper_idle_unload_sec = float(os.getenv("WHISPER_IDLE_UNLOAD_SEC", "120") or 0)
         # Голосовой монтаж прогревает Whisper при открытии монтажки и держит его столько простоя (потом выгружает).
         self.voice_whisper_idle_sec = float(os.getenv("VOICE_WHISPER_IDLE_SEC", "600") or 0)
+        # TinyASR (app/tiny_asr.py) — быстрый распознаватель русской речи: расшифровка исходников и голосовые команды.
+        # Нет программы или модели в папке — всё распознаёт Whisper. TINYASR=0 — не использовать.
+        self.tinyasr = os.getenv("TINYASR", "1").strip().lower() not in ("0", "false", "no", "off")
+        self.tinyasr_dir = Path(os.getenv("TINYASR_DIR", "").strip() or "/opt/tinyasr")
+        self.tinyasr_threads = int(os.getenv("TINYASR_THREADS", "4") or 4)
         self.polza_api_key = os.getenv("POLZA_API_KEY", "").strip()
         # Озвучка RU (app/dubbing.py): ПЛАТНАЯ (Polza TTS) — по умолчанию выключена. Включает
         # владелец (DUBBING_ENABLED=1); даже тогда каждый запуск — confirm и потолок бюджета.

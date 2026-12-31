@@ -35,6 +35,7 @@ CGROUP_V1 = (Path("/sys/fs/cgroup/memory/memory.limit_in_bytes"), Path("/sys/fs/
 KIND_NEED_MB: dict[str, float] = {
     "render": 2000,  # ffmpeg-кодировщик основы + Node-компоновщик 1080×1920 + кадры видео-слоёв
     "whisper": 1800,  # large-v3-turbo + буферы PCM
+    "tinyasr": 400,  # отдельный процесс app/tiny_asr.py (~150 МБ)
     "demucs": 2500,
     "music_video": 2500,
     "amv": 2000,

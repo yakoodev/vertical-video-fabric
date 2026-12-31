@@ -1,4 +1,4 @@
-"""Whisper transcript for the analysis stage.
+"""Speech transcript for the analysis stage: TinyASR for Russian speech, Whisper for the rest.
 
 A timestamped, verbatim speech transcript handed to the video LLM alongside the
 clip. It "hears" the audio natively already, but its internal ASR is lossy
@@ -7,6 +7,9 @@ exact words and exact timecodes, which sharpens cut boundaries on complete
 spoken lines, captures quotable lines/punchlines word-for-word, and curbs
 invented timestamps. Most useful on speech-heavy sources; little gain on
 visual-only action.
+
+Русскую речь распознаёт TinyASR (app/tiny_asr.py, в разы быстрее); другой язык, сбой или выключенный TinyASR —
+Whisper, как раньше. Расшифровка — для поиска и анализа: субтитры клипа из неё не делаются, их Whisper слушает сам.
 """
 
 from __future__ import annotations
@@ -19,6 +22,17 @@ from uuid import uuid4
 from app.settings import settings
 
 log = logging.getLogger(__name__)
+
+
+class Cues(list):
+    """Реплики ``[{start, end, text}]`` — обычный список — и чем распознаны (``sources.transcript_model``)."""
+
+    model = ""
+
+
+def transcript_model(cues: Any) -> str:
+    """Чем распознаны реплики ``transcribe_source_cues``; неизвестно — модель Whisper из настроек."""
+    return str(getattr(cues, "model", "") or settings.whisper_model_size)
 
 
 def transcribe_source_cues(local_path: str | None, model: str | None = None,
@@ -43,6 +57,7 @@ def transcribe_source_cues(local_path: str | None, model: str | None = None,
     Язык закрепляется по первому уверенно распознанному куску: кусок, начавшийся с
     английского TTS-доната или игры, иначе распознавался «как английский» и русская
     речь в нём выпадала как мусор.
+    ``model`` — модель Whisper; указана — распознаёт только она, без TinyASR.
     """
 
     if not local_path:
@@ -62,7 +77,7 @@ def transcribe_source_cues(local_path: str | None, model: str | None = None,
     # Импорты внутри _transcribe_piece: render импортирует AI-хелперы (цикл).
     duration = _duration_sec(path)
     chunk = float(chunk_sec or CHUNK_SEC)
-    cues: list[dict] = []
+    cues = Cues()
     state: dict = {}
     try:
         # Кусками: whisper держит весь звук в памяти, а 4.7 часа стрима — это
@@ -79,6 +94,7 @@ def transcribe_source_cues(local_path: str | None, model: str | None = None,
             # Свои реплики — начавшиеся до границы; остальное распознает следующий кусок.
             own = piece if last else [c for c in piece if float(c["start"]) < boundary]
             cues.extend(own)
+            cues.model = "+".join(state.get("models") or [])
             if progress is not None:
                 progress(duration if last else min(boundary, duration), duration)
             if last:
@@ -105,7 +121,8 @@ def _transcribe_piece(path: Path, start: float, length: float | None, model: str
                       tracks: Any = None, state: dict | None = None) -> list[dict]:
     """Кусок звука [start, start+length) → реплики во времени исходника.
 
-    ``state`` — общий на все куски: ``language`` закрепляется по первому уверенному куску."""
+    ``state`` — общий на все куски: ``language`` закрепляется по первому уверенному куску, ``models`` — чем
+    распознавали, ``tiny_off`` — TinyASR сломался, остальные куски сразу Whisper."""
     from app.render import _run_ffmpeg, build_ffmpeg_extract_audio_args
     from app.subtitles.whisper_local import WhisperSubtitleProvider
 
@@ -118,8 +135,14 @@ def _transcribe_piece(path: Path, start: float, length: float | None, model: str
             timeout=60 * 30,
         )
         try:
-            result = WhisperSubtitleProvider().transcribe(
-                audio_path, {"language": state.get("language") or ""}, (model or settings.whisper_model_size))
+            result = None if model else _tiny_piece(audio_path, state)
+            used = str((getattr(result, "usage", None) or {}).get("model") or "")
+            if result is None:
+                used = model or settings.whisper_model_size
+                result = WhisperSubtitleProvider().transcribe(
+                    audio_path, {"language": state.get("language") or ""}, used)
+            if used not in state.setdefault("models", []):
+                state["models"].append(used)
         except RuntimeError as exc:
             # Кусок без речи (игра, музыка) — это ответ «речи нет», а не сбой: иначе
             # расшифровка 4-часовой записи обрывалась на первых 20 минутах без слов.
@@ -145,6 +168,32 @@ def _transcribe_piece(path: Path, start: float, length: float | None, model: str
         return out
     finally:
         audio_path.unlink(missing_ok=True)
+
+
+def _tiny_piece(audio_path: Path, state: dict) -> Any | None:
+    """Кусок через TinyASR или ``None`` — распознавать Whisper: язык не русский или непонятен, TinyASR выключен или
+    не справился. Язык — уже закреплённый, иначе по нескольким отрезкам куска (``tiny_asr.probe_language``)."""
+    from app import tiny_asr
+    from app.memory_guard import MemoryWaitTimeout
+
+    if state.get("tiny_off") or state.get("language") not in (None, "", tiny_asr.LANGUAGE) or not tiny_asr.available():
+        return None
+    try:
+        if not state.get("language"):
+            language, prob = tiny_asr.probe_language(audio_path) or ("", 0.0)
+            if language != tiny_asr.LANGUAGE or prob < tiny_asr.PROBE_MIN_PROB:
+                return None
+            if prob >= LANGUAGE_PIN_PROB:
+                state["language"] = language
+        return tiny_asr.recognize(audio_path)
+    except MemoryWaitTimeout:
+        raise  # памяти нет и на маленькую модель: Whisper прождал бы столько же зря
+    except tiny_asr.TinyAsrEmpty as exc:
+        log.warning("tinyasr: %s: %s — кусок распознаёт Whisper", audio_path.name, exc)
+    except Exception as exc:  # noqa: BLE001 - TinyASR необязателен: есть Whisper
+        state["tiny_off"] = True
+        log.warning("tinyasr: %s: %s — дальше распознаёт Whisper", audio_path.name, exc)
+    return None
 
 
 def _duration_sec(path: Path) -> float:
@@ -178,6 +227,6 @@ def format_transcript_block(cues: list[dict], start_sec: float | None, end_sec: 
     if not lines:
         return ""
     return (
-        "Verbatim speech transcript (Whisper), timestamps in seconds on the source timeline:\n"
+        "Verbatim speech transcript (speech recognition), timestamps in seconds on the source timeline:\n"
         + "\n".join(lines)
     )

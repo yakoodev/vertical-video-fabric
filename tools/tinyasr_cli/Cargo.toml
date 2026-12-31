@@ -1,0 +1,18 @@
+[package]
+name = "tinyasr-cli"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+# Исходники библиотеки в репозиторий не кладём: ``upstream`` — папка (или junction) с github.com/dkaraush/tinyasr
+# ровно на коммите из README.md. git-зависимостью не берём: репозиторий весит 2 ГБ.
+[dependencies]
+tinyasr = { path = "upstream" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
