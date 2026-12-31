@@ -83,6 +83,8 @@ def build_ffmpeg_render_args(
     if audio_bitrate:
         args.extend(["-b:a", audio_bitrate])
     extra = _json_dict(preset.get("extra_json"))
+    if extra.get("x264_preset"):  # промежуточная основа (render_presets.intermediate_encode)
+        args.extend(["-preset", str(extra["x264_preset"])])
     crf = extra.get("crf")
     if crf is not None:
         args.extend(["-crf", str(crf)])

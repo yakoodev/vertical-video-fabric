@@ -15,7 +15,7 @@ from app.render_exec import _concat_file_line, _json_dict, _run_ffmpeg, _safe_er
 from app.render_presets import (
     _base_crop, _is_canvas, _keyed_render, _needs_sar_fix, _piece_retime, _preset_for_segment,
     _preset_with_music_automation, _preset_with_source_audio, _segment_reframe_x, _source_gaps, _with_background_zones,
-    pin_band,
+    pin_band, intermediate_encode,
 )
 from app.settings import settings
 from app.transitions import build_join_args, is_plain_concat, normalize_transition, part_overlaps, transition_region
@@ -116,7 +116,7 @@ class MontageRender:
             band = pin_band(preset, source, motion)
             if band:
                 motion = {**motion, "pin_band": band}
-            piece_preset = _preset_for_segment(base_preset, segment)
+            piece_preset = _preset_for_segment(intermediate_encode(base_preset, motion), segment)
             if band:
                 piece_preset = {**piece_preset, "pin_band": band}
             edit = part_edit(audio_edit, 0, float(segment["start_sec"]), float(segment["end_sec"]))
@@ -306,6 +306,8 @@ class MontageRender:
             band = pin_band(preset, source, motion)
             if band:
                 motion = {**motion, "pin_band": band}
+            # Дальше пройдёт компоновщик слоёв — части и склейка только промежуточные.
+            base_preset = intermediate_encode(base_preset, motion)
             rendered_parts: list[Path] = []
             for index, segment in enumerate(parts):
                 part_path = temp_dir / f"part-{index:03d}.mp4"
@@ -357,7 +359,7 @@ class MontageRender:
                     any(st.get("codec_type") == "audio" for st in ((m.raw or {}).get("streams") or []))
                     for m in probes
                 )
-                extra = _json_dict(preset.get("extra_json"))
+                extra = _json_dict(base_preset.get("extra_json"))
                 # По картинке, а не по контейнеру: звук подгоняется под неё.
                 durations = [_video_duration(m) for m in probes]
                 jl = None
@@ -378,8 +380,9 @@ class MontageRender:
                         has_audio=has_audio,
                         gaps=_source_gaps(parts),
                         video_codec=str(preset.get("video_codec") or "libx264"),
-                        video_bitrate=str(preset.get("video_bitrate") or "").strip(),
+                        video_bitrate=str(base_preset.get("video_bitrate") or "").strip(),
                         crf=extra.get("crf"),
+                        x264_preset=str(extra.get("x264_preset") or ""),
                         audio_codec=str(preset.get("audio_codec") or "aac"),
                         audio_bitrate=str(preset.get("audio_bitrate") or "").strip(),
                         width=int(preset.get("output_width") or 1080),

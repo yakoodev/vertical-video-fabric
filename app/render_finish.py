@@ -12,7 +12,7 @@ from app.cover import build_burn_args, build_frame_args, build_image_args, cover
 from app.ingest import probe_media
 from app.render_args import build_unband_args
 from app.render_exec import _has_audio_stream, _json_dict, _run_compositor, _run_ffmpeg, _safe_error
-from app.render_presets import banded_pinned, layout_camera_regions
+from app.render_presets import banded_pinned, layout_camera_regions, needs_compositor
 from app.render_qc import run_qc
 from app.settings import settings
 from app.transitions import plan_joins
@@ -242,7 +242,7 @@ class FinishRender:
             camera = motion.get("camera") or []
             band = motion.get("pin_band")
             drawn = video
-            if layers or camera or motion.get("key") or motion.get("backgrounds") or motion.get("end_screen"):
+            if needs_compositor({**motion, "layers": layers}):
                 try:
                     meta = probe_media(video)
                     comp_w = meta.width or int(preset.get("output_width") or 1080)

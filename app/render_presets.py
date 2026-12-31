@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from app.backgrounds import background_zones
 from app.focus_presets import get_focus_preset
+from app.render_exec import _json_dict
 from app.render_filters import _video_style_filter
 from app.render_music import MAX_MUSIC_START_SEC
 from app.store import AppStore
@@ -179,6 +180,33 @@ def _keyed_render(preset: dict, motion: dict | None) -> tuple[dict, dict | None]
         base["layout"] = {**layout, "bg": key["color"], "bg_blur": False}
     grade = _video_style_filter({**preset, "vignette": 0})
     return base, {**motion, "key": {**key, "grade": grade}}
+
+
+def needs_compositor(motion: dict | None) -> bool:
+    """Поверх основы пройдёт компоновщик слоёв (``render_finish._apply_motion``) — он пережмёт картинку заново."""
+    motion = motion or {}
+    return bool(motion.get("layers") or motion.get("camera") or motion.get("key") or motion.get("backgrounds")
+                or motion.get("end_screen"))
+
+
+INTERMEDIATE_CRF = 18
+INTERMEDIATE_X264 = "veryfast"
+
+
+def intermediate_encode(preset: dict, motion: dict | None) -> dict:
+    """Сжатие основы, которую следом пережмёт компоновщик: быстрее и с запасом качества.
+
+    Обычные настройки x264 (medium, crf 23) портили картинку до компоновщика и считались почти вдвое дольше: 20 с игры
+    1080×1920 — 13.3 с против 7.5 с, при этом итог ближе к оригиналу (SSIM 0.919 → 0.924). Итоговый файл компоновщик
+    жмёт по настройкам пресета, как раньше. Компоновщика нет или кодек не x264 — пресет без изменений."""
+    if not needs_compositor(motion) or str(preset.get("video_codec") or "libx264") != "libx264":
+        return preset
+    extra = _json_dict(preset.get("extra_json"))
+    try:
+        crf = min(INTERMEDIATE_CRF, int(float(extra.get("crf"))))
+    except (TypeError, ValueError):
+        crf = INTERMEDIATE_CRF
+    return {**preset, "video_bitrate": "", "extra_json": {**extra, "crf": crf, "x264_preset": INTERMEDIATE_X264}}
 
 
 def effective_preset(store: AppStore, preset_id: int | None) -> dict | None:

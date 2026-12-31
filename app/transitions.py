@@ -753,6 +753,7 @@ def build_join_args(
     video_codec: str = "libx264",
     video_bitrate: str = "",
     crf: object = None,
+    x264_preset: str = "",
     audio_codec: str = "aac",
     audio_bitrate: str = "",
     jump_joins: list[bool] | None = None,
@@ -882,6 +883,8 @@ def build_join_args(
     args.extend(["-c:v", video_codec or "libx264"])
     if video_bitrate:
         args.extend(["-b:v", video_bitrate])
+    if x264_preset:
+        args.extend(["-preset", x264_preset])
     if crf is not None:
         args.extend(["-crf", str(crf)])
     args.extend(["-pix_fmt", "yuv420p", "-movflags", "+faststart", str(output_path)])
