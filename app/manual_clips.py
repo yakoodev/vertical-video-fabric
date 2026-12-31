@@ -44,12 +44,12 @@ def source_transcript(store: Any, source_id: int, *, refresh: bool = False,
         except Exception as exc:  # noqa: BLE001 - сбой распознавания — понятная ошибка, а не «речи нет»
             raise ValueError(f"расшифровка не получилась: {str(exc)[:200]}") from exc
         if cues:
-            store.set_source_transcript(source_id, cues, settings.whisper_model_size)
+            store.set_source_transcript(source_id, cues, transcript.transcript_model(cues))
         elif Path(str(source.get("local_path") or "")).is_file() and audio_streams(source):
             # Игра, музыка без слов: звук есть, речи нет — честный пустой ответ
             # (и в кэш, чтобы не гонять Whisper по 4-часовой записи снова).
             no_speech = True
-            store.set_source_transcript(source_id, [], settings.whisper_model_size + NO_SPEECH)
+            store.set_source_transcript(source_id, [], transcript.transcript_model(cues) + NO_SPEECH)
         else:
             raise ValueError("расшифровка не получилась (нет звука или файла видео)")
     out = {"source_id": source_id, "cached": cached, "duration_sec": source.get("duration_sec"), "cues": cues}

@@ -48,7 +48,7 @@ def source_sentences(store: Any, source: dict, analyzer_source: dict | None = No
     source_id = int(source["id"])
     cues = store.get_source_transcript(source_id)
     if not cues:
-        from app.ai.transcript import transcribe_source_cues
+        from app.ai.transcript import transcribe_source_cues, transcript_model
         from app.source_audio import speech_mix
 
         if progress:
@@ -57,7 +57,7 @@ def source_sentences(store: Any, source: dict, analyzer_source: dict | None = No
         path = (source if tracks or analyzer_source is None else analyzer_source).get("local_path")
         cues = transcribe_source_cues(path, tracks=tracks)
         if cues:
-            store.set_source_transcript(source_id, cues, settings.whisper_model_size)
+            store.set_source_transcript(source_id, cues, transcript_model(cues))
     return SP.build_sentences(cues or [])
 
 

@@ -260,6 +260,20 @@ class WhisperSubtitleProvider:
             },
         )
 
+    def detect_language(self, clips: list[Any], model: str = "") -> list[dict[str, float]]:
+        """Язык каждого отрезка (float32 16 кГц, до 30 с): ``{язык: вероятность}``. Один проход кодировщика на
+        отрезок, без распознавания — app/tiny_asr.probe_language решает по нему, кому отдать запись."""
+        from app import modules
+        from app.heavy_queue import heavy_slot
+
+        modules.require("transcription")
+        with heavy_slot("whisper", "язык записи"):
+            try:
+                whisper = self._get_model(str(model or "").strip() or settings.whisper_model_size)
+                return [dict(whisper.detect_language(clip)[2]) for clip in clips]
+            finally:
+                self._schedule_unload()
+
     # Модель (large — полтора гигабайта) выгружается после простоя: память машины
     # небольшая, а распознают клипы редко и пачками.
     _unload_timer: threading.Timer | None = None

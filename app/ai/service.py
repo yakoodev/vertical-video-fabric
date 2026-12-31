@@ -10,7 +10,7 @@ from app.analysis_preprocess import (
 from app.ai.contracts import AnalysisCancelled, AnalysisClip
 from app.ai.gemini import GeminiVideoAnalyzer
 from app.ai.registry import get_video_analyzer
-from app.ai.transcript import transcribe_source_cues
+from app.ai.transcript import transcribe_source_cues, transcript_model
 from app.default_prompts import BASE_ANALYSIS_PROMPT, focus_track_instruction, output_format_instruction
 from app.formats import DEFAULT_FORMAT, focus_needed
 from app.settings import settings
@@ -238,7 +238,7 @@ class VideoAnalysisService:
                         transcript_cues = transcribe_source_cues(
                             (source if tracks else analyzer_source).get("local_path"), tracks=tracks)
                         if transcript_cues:
-                            self.store.set_source_transcript(source_id, transcript_cues, settings.whisper_model_size)
+                            self.store.set_source_transcript(source_id, transcript_cues, transcript_model(transcript_cues))
                 check_cancel()
                 gemini_kwargs = (
                     {

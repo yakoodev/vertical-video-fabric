@@ -48,6 +48,8 @@ os.environ.setdefault("ACCOUNT_PROXY_FALLBACK", "direct")
 os.environ.setdefault("AUTO_PUBLISH_META", "0")
 # Защита синтеза TTS слушает начало файла Whisper-ом — в тестах только явно (guard=True / monkeypatch).
 os.environ.setdefault("TTS_GUARD", "0")
+# TinyASR в образе сервиса есть (/opt/tinyasr), на компьютере — нет: тесты Whisper не должны от этого зависеть.
+os.environ.setdefault("TINYASR", "0")
 # Смысловой подбор мемов качает модель с Hugging Face — в тестах подмена app.text_embed.EMBED или явно.
 os.environ.setdefault("EMBED_MODEL", "off")
 # Словарь слов для фильтра шума тиммейтов (app/meme_edit_team.py) скачивается — в тестах только явно.
