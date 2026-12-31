@@ -152,6 +152,24 @@ def test_job_goes_through_gateway_without_token_on_worker(service, gate, tmp_pat
     assert TOKEN not in text, "токен не попал ни в журналы, ни на диск воркера"
 
 
+def test_series_job_still_renders_as_before(service, tmp_path, monkeypatch):
+    from app import series3d_blender as SB
+
+    job = RQ.enqueue(service.store, {"shots": [], "photo_assets": {"room": 7}}, key="s")
+
+    def fake(payload, out, *, work, cache, progress, should_stop):
+        assert Path(payload["photos"]["room"]).is_file() and not should_stop()
+        Path(work).mkdir(parents=True, exist_ok=True)
+        Path(out).write_bytes(b"mp4" * 1000)
+        return {"frames": 5, "backend": "blender"}
+
+    monkeypatch.setattr(SB, "render_local", fake)
+    monkeypatch.setattr(RW, "missing", lambda kind, args: "")
+    assert RW.main(["--server", service.url, "--token", TOKEN, "--work", str(tmp_path / "w"), "--once"]) == 0
+    done = RQ.get(service.store, job["id"])
+    assert done["status"] == "done" and done["result"]["frames"] == 5 and RQ.result_file(done).suffix == ".mp4"
+
+
 def test_failed_render_returns_job_to_queue(service, gate, tmp_path, monkeypatch):
     job = RQ.enqueue(service.store, {}, key="p", kind="presenter")
 

@@ -61,6 +61,7 @@ class Gateway(ThreadingHTTPServer):
         self.token_file = Path(token_file or DEFAULT_TOKEN_FILE)
         self.log = log or (lambda line: print(line, flush=True))
         self.jobs: dict[int, set[str]] = {}
+        self.last_seen = 0.0  # когда воркер обращался последний раз
         self.lock = threading.Lock()
         super().__init__(("127.0.0.1", port), Handler)
 
@@ -123,6 +124,7 @@ class Handler(BaseHTTPRequestHandler):
             host = (self.headers.get("Host") or "").rpartition(":")[0] or self.headers.get("Host") or ""
             if host not in ("127.0.0.1", "localhost") or self.headers.get("X-VVF-Worker") != "1":
                 raise Refused(403, "только для воркера рендера")
+            self.server.last_seen = time.time()
             status = fn()
         except Refused as exc:
             status = exc.status

@@ -43,6 +43,7 @@ HERE = Path(os.environ.get("LAPTOP_RENDER_DIR", "D:/vvf-offload/presenter/laptop
 STATE, STOP, LOG = HERE / "state.json", HERE / "STOP", HERE / "laptop_render.log"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=4"]
 RETRY_SEC = 20
+SETTLE_SEC = 5
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 # Что лежит на ноуте. Код — каждый sync; тяжёлое — если там ещё нет: (папка на ноуте, файл-признак, откуда, что внутри).
@@ -68,8 +69,8 @@ def worker_cmd() -> str:
         "@echo off", f'cd /d "{FAR}"', "set PYTHONUTF8=1", f"set BLENDER_BIN={FAR}\\blender-4.5\\blender.exe",
         f"set MOTION_PACKS_DIR={FAR}\\packs",
         f"{FAR_PYTHON} -u code\\tools\\render_worker.py --server http://127.0.0.1:{FAR_PORT} --no-token --name laptop "
-        f"--work work --kinds {','.join(kinds())} --backends blender --presenter-pack pack "
-        "--presenter-blender blender-5.3\\blender.exe --path bin --low-priority --stop-file STOP --quit-offline 10 "
+        f'--work work --kinds {",".join(kinds())} --backends blender --presenter-pack "{FAR}\\pack" '
+        f'--presenter-blender "{FAR}\\blender-5.3\\blender.exe" --path bin --low-priority --stop-file STOP --quit-offline 10 '
         ">> worker.log 2>&1", ""])
 
 
@@ -168,7 +169,7 @@ class Link:
     def __init__(self, name: str, args: list[str], quiet: tuple[int, ...] = ()) -> None:
         self.name, self.args, self.quiet = name, args, quiet
         self.proc: subprocess.Popen | None = None
-        self.next = 0.0
+        self.next = self.since = 0.0
 
     def tick(self) -> None:
         if self.proc is not None and (code := self.proc.poll()) is not None:
@@ -176,15 +177,21 @@ class Link:
                 say(f"{self.name}: ssh закрылся (код {code}) — подниму снова")
             self.proc, self.next = None, time.time() + RETRY_SEC
         if self.proc is None and time.time() >= self.next:
+            self.since = time.time()
             self.proc = subprocess.Popen([*SSH, *self.args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                          stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
 
     @property
     def up(self) -> bool:
+        """Живёт дольше ``SETTLE_SEC``: до этого ssh ещё может вернуться с отказом."""
+        return self.alive and time.time() - self.since > SETTLE_SEC
+
+    @property
+    def alive(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
 
     def close(self) -> None:
-        if self.up:
+        if self.alive:
             assert self.proc is not None
             self.proc.terminate()
             self.proc.wait(timeout=15)
@@ -208,28 +215,30 @@ def run() -> int:
     except Refused as exc:
         say(f"внимание: {exc}")  # не выходим: файл может появиться позже, а шлюз читает его на каждый запрос
     gate.start()
-    far(f'if exist "{FAR}\\STOP" del "{FAR}\\STOP"')
     # Туннель и воркер — отдельные ssh: воркер, переживший обрыв, продолжает через новый туннель, а второй при живом
     # первом сам выходит с кодом 3 (замок на папке работы).
     tunnel = Link("туннель", ["-N", "-o", "ExitOnForwardFailure=yes", "-R",
                               f"127.0.0.1:{FAR_PORT}:127.0.0.1:{gate.port}", HOST])
-    worker = Link("воркер", [HOST, f'"{FAR}\\worker.cmd"'], quiet=(3,))
+    worker = Link("воркер", [HOST, f'del /q "{FAR}\\STOP" 2>nul & "{FAR}\\worker.cmd"'], quiet=(3,))
     say(f"запущено: шлюз на порту {gate.port}, ноут {HOST}, задания {', '.join(kinds())}")
     try:
         while not STOP.exists():
             tunnel.tick()
             if tunnel.up:
                 worker.tick()
-            STATE.write_text(json.dumps({"pid": os.getpid(), "beat": time.time(), "tunnel": tunnel.up, "worker": worker.up}),
+            STATE.write_text(json.dumps({"pid": os.getpid(), "beat": time.time(), "tunnel": tunnel.up,
+                                         "worker": time.time() - gate.last_seen < 45}),
                              "utf-8")
             time.sleep(1)
         say("останавливаю: воркер вернёт задание в очередь")
         try:
-            far(f'type nul > "{FAR}\\STOP"', timeout=30)
+            told = far(f'type nul > "{FAR}\\STOP"', timeout=30).returncode == 0
         except subprocess.TimeoutExpired:
-            say("ноут не ответил — воркер выйдет сам, когда не найдёт шлюз (10 мин)")
+            told = False
+        if not told:
+            say("ноут не ответил — если воркер там жив, он выйдет сам, когда 10 мин не найдёт шлюз")
         until = time.time() + 60
-        while worker.up and time.time() < until:
+        while worker.alive and time.time() < until:
             time.sleep(0.5)
         return 0
     finally:
@@ -260,12 +269,15 @@ def start() -> int:
         proc = subprocess.Popen([sys.executable, "-u", str(Path(__file__).resolve()), "run"], stdin=subprocess.DEVNULL,
                                 stdout=log, stderr=subprocess.STDOUT, creationflags=flags, cwd=str(ROOT),
                                 env={**os.environ, "PYTHONUTF8": "1"})
-    until = time.time() + 45
+    until = time.time() + 60
     while time.time() < until and proc.poll() is None:
         if (state() or {}).get("worker"):
             return status()
         time.sleep(0.5)
-    print(f"{'не запустилось' if proc.poll() is not None else 'запускается дольше обычного'} — журнал {LOG}")
+    if proc.poll() is not None:
+        print(f"не запустилось — журнал {LOG}")
+    else:
+        print(f"работает, но ноут пока не отозвался — буду пробовать дальше, пока не stop; журнал {LOG}")
     return 1
 
 

@@ -329,13 +329,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--quit-offline", type=float, default=0, metavar="МИН",
                     help="сервис недоступен столько минут — выйти (ноут: туннель закрыли)")
     args = ap.parse_args(argv)
+    args.work = args.work.resolve()
     args.work.mkdir(parents=True, exist_ok=True)
     lock = only_one(args.work / "worker.lock")
     if lock is None:
         print(f"в папке {args.work} воркер уже работает", file=sys.stderr)
         return ALREADY
     if args.path:
-        os.environ["PATH"] = args.path + os.pathsep + os.environ.get("PATH", "")
+        os.environ["PATH"] = os.path.abspath(args.path) + os.pathsep + os.environ.get("PATH", "")
     if args.low_priority:
         low_priority()
     args.quit = lambda: bool(args.stop_file and args.stop_file.exists())
