@@ -18,6 +18,9 @@ from app.motion import VIDEO_MAX_SPEED, VIDEO_MIN_SPEED, VIDEO_TAIL, asset_key, 
 # памяти лишь несколько кадров на слой; папка кадров живёт в work-папке прохода и
 # удаляется вместе с ней.
 VIDEO_FRAME_PATTERN = "%05d.jpg"
+# У видео с прозрачностью (webm с альфой: вырезанный из фона, ведущая) — WebP с альфой: JPEG её терял,
+# и на рендере вокруг фигуры был чёрный прямоугольник, хотя превью показывало как надо.
+VIDEO_ALPHA_PATTERN = "%05d.webp"
 # Видимая ширина слоя на кадре — не больше ширины кадра вывода: 1080 у 9:16 / 1:1 / 4:5,
 # 1920 у 16:9 (video_max_frame_width). Окно crop из большого исходника (4K) режется с
 # запасом: весь кадр файла = видимая ширина / доля окна — до размера исходника.
@@ -149,9 +152,22 @@ def video_frame_plan(layer: dict, fps: float, file_duration: float | None,
     return {"start": round(begin, 3), "rate": round(rate, 6), "span": round(span, 3), "count": count}
 
 
-def build_video_frames_args(src: Path, out_dir: Path, plan: dict, width: int) -> list[str]:
-    """ffmpeg: отрезок файла → JPEG-кадры ``out_dir/00000.jpg…`` (немые, нужной ширины)."""
-    args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{float(plan['start']):.3f}"]
+def alpha_decoder(path: Path) -> str | None:
+    """Декодер ffmpeg, который отдаёт прозрачность файла (webm с альфой), или None — видео обычное."""
+    if Path(path).suffix.lower() != ".webm":
+        return None
+    from app.anim_frames import alpha_decoder_of
+
+    return alpha_decoder_of(path)
+
+
+def build_video_frames_args(src: Path, out_dir: Path, plan: dict, width: int, decoder: str | None = None) -> list[str]:
+    """ffmpeg: отрезок файла → JPEG-кадры ``out_dir/00000.jpg…`` (немые, нужной ширины); ``decoder`` —
+    видео с прозрачностью (``alpha_decoder``): кадры WebP с альфой."""
+    args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"]
+    if decoder:
+        args += ["-c:v", decoder]
+    args += ["-ss", f"{float(plan['start']):.3f}"]
     if plan.get("span"):
         args += ["-t", f"{float(plan['span']):.3f}"]
     args += ["-i", str(src), "-an", "-sn", "-dn"]
@@ -162,8 +178,12 @@ def build_video_frames_args(src: Path, out_dir: Path, plan: dict, width: int) ->
         scale = (f"scale='min({int(width)},trunc(sqrt({VIDEO_MAX_FRAME_PIXELS}*iw/ih)/2)*2)':-2"
                  ":flags=lanczos")
     args += ["-vf", f"fps={plan['rate']:g},{scale}" if plan.get("rate") else scale]
-    args += ["-frames:v", str(int(plan["count"])), "-pix_fmt", "yuvj420p", "-q:v", "2",
-             "-start_number", "0", str(out_dir / VIDEO_FRAME_PATTERN)]
+    args += ["-frames:v", str(int(plan["count"]))]
+    if decoder:
+        args += ["-c:v", "libwebp", "-pix_fmt", "yuva420p", "-quality", "92", "-compression_level", "2",
+                 "-start_number", "0", str(out_dir / VIDEO_ALPHA_PATTERN)]
+    else:
+        args += ["-pix_fmt", "yuvj420p", "-q:v", "2", "-start_number", "0", str(out_dir / VIDEO_FRAME_PATTERN)]
     return args
 
 
@@ -199,6 +219,7 @@ def prepare_video_frames(
     manifest: dict[str, dict] = {}
     notes: list[str] = []
     probed: dict[str, tuple[float, tuple[int, int] | None]] = {}
+    decoders: dict[str, str | None] = {}
     for layer in layers:
         if layer.get("type") != "video" or layer.get("hidden"):
             continue
@@ -207,7 +228,10 @@ def prepare_video_frames(
             continue
         if src not in probed:
             probed[src] = probe(Path(src))
+            decoders[src] = alpha_decoder(Path(src))
         duration, natural = probed[src]
+        decoder = decoders[src]
+        pattern = VIDEO_ALPHA_PATTERN if decoder else VIDEO_FRAME_PATTERN
         plan = video_frame_plan(layer, fps, duration, clip_duration, at)
         if plan is None:
             continue
@@ -215,25 +239,25 @@ def prepare_video_frames(
         out_dir.mkdir(parents=True, exist_ok=True)
         width = video_frame_width(layer, out_width, natural, fmt, plan["count"])
         try:
-            run(build_video_frames_args(Path(src), out_dir, plan, width), VIDEO_FRAMES_TIMEOUT)
+            run(build_video_frames_args(Path(src), out_dir, plan, width, decoder), VIDEO_FRAMES_TIMEOUT)
         except Exception as exc:  # noqa: BLE001 - один слой не должен ронять рендер
             notes.append(f"слой {layer['id']}: видео не нарезалось ({str(exc)[:160]})")
             continue
-        count = len(list(out_dir.glob("*.jpg")))
+        count = len(list(out_dir.glob(f"*{Path(pattern).suffix}")))
         if not count and duration > 0:
             # Перемотка к самому концу файла бывает пустой — берём кадр чуть раньше (стоп-кадр).
             plan = {"start": round(max(0.0, duration - 0.3), 3), "rate": None, "span": None, "count": 1}
             try:
-                run(build_video_frames_args(Path(src), out_dir, plan, width), VIDEO_FRAMES_TIMEOUT)
+                run(build_video_frames_args(Path(src), out_dir, plan, width, decoder), VIDEO_FRAMES_TIMEOUT)
             except Exception:  # noqa: BLE001
                 pass
-            count = len(list(out_dir.glob("*.jpg")))
+            count = len(list(out_dir.glob(f"*{Path(pattern).suffix}")))
         if not count:
             notes.append(f"слой {layer['id']}: в видео нет кадров с {plan['start']:g} с")
             continue
         manifest[str(layer["id"])] = {
             "dir": str(out_dir),
-            "pattern": VIDEO_FRAME_PATTERN,
+            "pattern": pattern,
             "start": plan["start"],
             # Один кадр (кадр для агента): индекс всегда 0.
             "rate": plan["rate"] or 1.0,

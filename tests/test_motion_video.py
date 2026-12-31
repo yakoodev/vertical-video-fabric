@@ -337,3 +337,20 @@ def test_upload_video_and_kind_check(tmp_path, monkeypatch):
     for bad in ({"source_id": source["id"], "start": 3, "end": 3.1}, {"source_id": 999999}):
         with pytest.raises(ToolError):
             h_add_video_from_source(ctx, bad)
+
+
+def test_transparent_webm_keeps_alpha_in_render(tmp_path):
+    """webm с альфой (вырезанный фон, ведущая) режется в WebP с альфой: JPEG клал фигуру на чёрный прямоугольник."""
+    from PIL import Image
+
+    src = tmp_path / "hero.webm"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                    "color=red:s=200x100:r=30:d=1,format=rgba,geq=r=255:g=0:b=0:a='if(lt(X,100),255,0)'",
+                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0", "-metadata:s:v:0", "alpha_mode=1",
+                    str(src)], check=True)
+    layer = {"id": "hero", "type": "video", "start": 0, "end": 1, "props": {"asset_id": 1, "w": 200}}
+    path, notes = prepare_video_frames([layer], {"1": str(src)}, tmp_path, fps=30, out_width=1080)
+    seq = json.loads(path.read_text("utf-8"))["hero"]
+    assert not notes and seq["pattern"].endswith(".webp") and seq["count"] >= 29
+    img = Image.open(Path(seq["dir"]) / (seq["pattern"] % 10)).convert("RGBA")
+    assert img.getpixel((30, 50))[3] > 250 and img.getpixel((170, 50))[3] < 5
