@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import http.client
 import json
+import os
 import socket
 import sys
 import threading
@@ -255,3 +256,23 @@ def test_laptop_command_has_no_token():
 
     text = LR.worker_cmd()
     assert "--no-token" in text and "--backends blender" in text and "token-file" not in text and "8088" not in text.replace("18088", "")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="команда для cmd")
+def test_unpack_overwrites_existing_folder(tmp_path):
+    """Повторный sync обновляет код: «if … mkdir & tar» без скобок у готовой папки tar не запускал."""
+    import io
+    import subprocess
+    import tarfile
+
+    import laptop_render as LR
+
+    for text in (b"one", b"two"):
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w") as tar:
+            item = tarfile.TarInfo("a.txt")
+            item.size = len(text)
+            tar.addfile(item, io.BytesIO(text))
+        subprocess.run(f'cmd /s /c "{LR.unpack_cmd(str(tmp_path / "code"))}"', input=buf.getvalue(), check=True,
+                       env={**os.environ, "PATH": r"C:\Windows\System32"})
+        assert (tmp_path / "code" / "a.txt").read_bytes() == text

@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -93,10 +94,14 @@ def _why(p: subprocess.CompletedProcess) -> str:
 # --------------------------------------------------------------------------- sync
 
 
+def unpack_cmd(folder: str) -> str:
+    """Скобки обязательны: без них «& tar» относится к if и у готовой папки не выполняется — код бы не обновлялся."""
+    return f'(if not exist "{folder}" mkdir "{folder}") & tar -xf - -C "{folder}"'
+
+
 def send(files: list[tuple[Path, str]], folder: str) -> None:
     """Файлы → папка ноута одним потоком tar (tar есть в Windows)."""
-    p = subprocess.Popen([*SSH, HOST, f'if not exist "{FAR}\\{folder}" mkdir "{FAR}\\{folder}" & '
-                                      f'tar -xf - -C "{FAR}\\{folder}"'],
+    p = subprocess.Popen([*SSH, HOST, unpack_cmd(f"{FAR}\\{folder}")],
                          stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
     assert p.stdin is not None and p.stderr is not None
     try:
@@ -110,6 +115,13 @@ def send(files: list[tuple[Path, str]], folder: str) -> None:
     if p.wait() != 0:
         raise RuntimeError(f"не скопировалось в {FAR}\\{folder}: "
                            + _why(subprocess.CompletedProcess([], p.returncode, b"", err)))
+
+
+def code_stamp(files: list[tuple[Path, str]]) -> str:
+    h = hashlib.sha256()
+    for path, name in files:
+        h.update(name.encode() + b"\0" + path.read_bytes())
+    return h.hexdigest()[:12]
 
 
 def tree(root: Path) -> list[tuple[Path, str]]:
@@ -129,7 +141,14 @@ def sync() -> int:
     HERE.mkdir(parents=True, exist_ok=True)
     cmd.write_bytes(worker_cmd().encode("ascii"))
     send([(cmd, "worker.cmd")], ".")
-    print(f"код: {len(code)} файлов")
+    stamp = code_stamp(code)
+    note = HERE / "code.txt"
+    note.write_text(stamp, "ascii")
+    send([(note, "code.txt")], "code")
+    if stamp.encode() not in far(f'type "{FAR}\\code\\code.txt"').stdout or not far_has("worker.cmd"):
+        print(f"код на ноуте не обновился ({FAR}\\code)", file=sys.stderr)
+        return 1
+    print(f"код: {len(code)} файлов, версия {stamp}")
     if "presenter" in kinds():
         pack = PR.find_pack()
         send([(pack / n, n) for n in ("hero_v.blend", *(f"ptex/{t}.png" for t in PR.TEXTURES))], "pack")
@@ -147,15 +166,19 @@ def sync() -> int:
         done = far(f'ren "{FAR}\\{tmp}" "{Path(folder.replace(chr(92), "/")).name}"')
         if done.returncode != 0:
             lacks.append(f"{folder}: {_why(done)}")
-    if not far_has(r"bin\ffmpeg.exe"):
-        ffmpeg = shutil.which("ffmpeg")
-        if ffmpeg:
-            print("bin: копирую ffmpeg …", flush=True)
-            send([(Path(ffmpeg).resolve(), "ffmpeg.exe")], "bin")
+    for name in ("ffmpeg", "ffprobe"):  # ffprobe — проверке готовой 3D-серии
+        if far_has(f"bin\\{name}.exe"):
+            continue
+        here = shutil.which(name)
+        if here:
+            print(f"bin: копирую {name} …", flush=True)
+            send([(Path(here).resolve(), f"{name}.exe")], "bin")
         else:
-            lacks.append(r"bin\ffmpeg.exe (с libvpx-vp9 и libx264)")
+            lacks.append(f"bin\\{name}.exe (сборка с libvpx-vp9 и libx264)")
     if far(f'cd /d "{FAR}" & {FAR_PYTHON} -c "import sys; sys.exit(sys.version_info < (3, 9))"').returncode != 0:
         lacks.append(f"Python 3.9+: «{FAR_PYTHON}» на ноуте не запустился (LAPTOP_PYTHON)")
+    if state():
+        print("воркер сейчас работает со старым кодом — перезапусти: stop, start")
     print("\n".join(["чего не хватает:", *lacks]) if lacks else "на ноуте всё есть — можно start")
     return 1 if lacks else 0
 

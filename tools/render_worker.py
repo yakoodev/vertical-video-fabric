@@ -22,6 +22,7 @@ import argparse
 import json
 import os
 import platform
+import shutil
 import socket
 import sys
 import threading
@@ -255,6 +256,8 @@ def missing(kind: str, args: argparse.Namespace) -> str:
 
     if not SB.find_blender():
         return "нет Blender: задай BLENDER_BIN (portable 4.5 LTS с blender.org)"
+    if kind == "series3d" and not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        return "нет ffmpeg и ffprobe в PATH (--path ПАПКА)"
     if kind == "series3d" and not (SB.packs_root() / "kaykit-adventurers" / "Rogue_Hooded.glb").is_file():
         return f"в {SB.packs_root()} нет моделей героя: python tools/fetch_packs.py или MOTION_PACKS_DIR"
     return ""
