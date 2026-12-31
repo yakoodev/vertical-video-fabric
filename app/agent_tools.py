@@ -738,6 +738,8 @@ def registry() -> dict[str, Tool]:
         from app.paper_tools import tools as paper_tools
         # Медиа-инструменты на локальных моделях (плавное слоу RIFE, фон без зелёнки, стереть надпись) — app/media_tools.py.
         from app.media_tools import tools as media_tools
+        # 3D-ведущая говорит голосом клипа: видео с альфой через очередь рендера — app/presenter_tools.py.
+        from app.presenter_tools import tools as presenter_tools
         # VST3-плагины: эффекты на файл/слой, ноты → звук (app/audio_plugins_api.py).
         from app.audio_plugins_api import tools as audio_plugin_tools
         # Пакет правок клипа одним вызовом и одной отменой (app/command_batch.py).
@@ -750,6 +752,7 @@ def registry() -> dict[str, Tool]:
                                                   *amv_tools(), *clip_qc_tools(), *reference_compare_tools(),
                                                   *archive_photo_tools(),
                                                   *style_brief_tools(), *paper_tools(), *media_tools(),
+                                                  *presenter_tools(),
                                                   *audio_plugin_tools(), *command_batch_tools()]}
     return _REGISTRY
 

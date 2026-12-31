@@ -584,6 +584,12 @@ from app.music_video_job import kick as _music_video_kick  # noqa: E402
 
 _render3d_on_done(_music_video_kick)  # mp4 клипа на песню с компьютера — проверки и клип сразу
 
+# Ведущая: 3D-героиня говорит голосом клипа — задание в очередь рендера, готовое видео — в файлы (app/presenter.py).
+from app.presenter import build_presenter_router, collect as _presenter_collect  # noqa: E402
+
+app.include_router(build_presenter_router(AuthDep, lambda: store))
+_render3d_on_done(lambda: _presenter_collect(store))
+
 # Клип на песню: задание, статус, файлы проверки, архив для рендера на компьютере (app/music_video_api.py).
 from app.music_video_api import build_music_video_router  # noqa: E402
 

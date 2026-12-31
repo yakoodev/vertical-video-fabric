@@ -9,7 +9,10 @@
   попыток — ``failed``. Рендер возобновляемый: кадры в кэше воркера, повтор дорисует.
 * ``key`` — что именно рендерим (сценарий + озвучка + качество): то же задание повторно не ставится, готовое —
   берётся из кэша.
-* Воркер «в сети», если заходил за заданием или слал пульс за ``ONLINE_SEC``.
+* Воркер «в сети», если заходил за заданием или слал пульс за ``ONLINE_SEC``. Роды заданий у воркеров разные (ноут
+  берёт ведущую, а «клип на песню» — нет): что воркер умеет, он говорит при ``claim``, и «ждёт компьютер» пишется,
+  если в сети нет того, кто возьмёт именно это.
+* Результат — mp4; у ведущей (``presenter``, app/presenter.py) — webm с прозрачностью (``RESULT_SUFFIX``).
 """
 import json
 import shutil
@@ -22,6 +25,8 @@ ACTIVE = ("queued", "running")
 STALE_SEC = 180.0
 ONLINE_SEC = 90.0
 MAX_ATTEMPTS = 3
+RESULT_SUFFIX = {"presenter": ".webm"}  # род задания → чем отдаёт результат; нет — .mp4
+OLD_KINDS = ("series3d", "music_video")  # воркер до 31.12.2026 про свои роды не сообщал
 
 SCHEMA_SQL = [
     """
@@ -136,8 +141,9 @@ def workers(store: Any) -> list[dict]:
     return out
 
 
-def worker_online(store: Any) -> bool:
-    return any(w["online"] for w in workers(store))
+def worker_online(store: Any, kind: str | None = None) -> bool:
+    """В сети ли воркер; ``kind`` — такой, который берёт задания этого рода."""
+    return any(w["online"] and (kind is None or kind in (w["info"].get("kinds") or OLD_KINDS)) for w in workers(store))
 
 
 def requeue_stale(store: Any) -> int:
@@ -155,14 +161,22 @@ def requeue_stale(store: Any) -> int:
     return len(rows)
 
 
-def claim(store: Any, worker: str, info: dict | None = None, kinds: tuple[str, ...] = ("series3d",)) -> dict | None:
-    """Воркер берёт старейшее задание из очереди (сравнить-и-записать: двое одно не возьмут)."""
-    touch_worker(store, worker, info)
+def claim(store: Any, worker: str, info: dict | None = None, kinds: tuple[str, ...] = ("series3d",),
+          backends: tuple[str, ...] = ()) -> dict | None:
+    """Воркер берёт старейшее задание из очереди (сравнить-и-записать: двое одно не возьмут). ``kinds`` — какие роды
+    берёт, ``backends`` — чем умеет рисовать 3D-серию (пусто — всем; без node на машине — только ``blender``)."""
+    if not kinds:
+        raise QueueError("kinds — хотя бы один род заданий")
+    touch_worker(store, worker, {**(info or {}), "kinds": list(kinds)} if info else info)
     requeue_stale(store)
     marks = ", ".join("?" for _ in kinds)
+    only = ""
+    if backends:
+        only = ("AND COALESCE(NULLIF(json_extract(payload_json, '$.render_backend'), ''), 'blender') "
+                f"IN ({', '.join('?' for _ in backends)}) ")
     for _ in range(5):
         row = store.db.query_one(f"SELECT id FROM render3d_jobs WHERE status = 'queued' AND kind IN ({marks}) "
-                                 "ORDER BY id LIMIT 1", kinds)
+                                 f"{only}ORDER BY id LIMIT 1", (*kinds, *backends))
         if not row:
             return None
         now = _now()
@@ -209,9 +223,9 @@ def results_dir() -> Path:
 
 
 def complete(store: Any, job_id: int, worker: str, src: Path | str | Any, result: dict | None = None) -> dict:
-    """Готово: mp4 (путь или файловый объект) → ``<data>/render3d/job-<id>.mp4``."""
-    _own(store, job_id, worker)
-    dest = results_dir() / f"job-{int(job_id)}.mp4"
+    """Готово: видео (путь или файловый объект) → ``<data>/render3d/job-<id>.mp4`` (у ведущей — ``.webm``)."""
+    job = _own(store, job_id, worker)
+    dest = results_dir() / f"job-{int(job_id)}{RESULT_SUFFIX.get(job['kind'], '.mp4')}"
     tmp = dest.with_suffix(".part")
     if isinstance(src, (str, Path)):
         shutil.copyfile(src, tmp)
@@ -283,13 +297,17 @@ def _after_done() -> None:
 
 def wait_label(store: Any, job: dict) -> tuple[str, str]:
     """(статус для UI, заметка) пока эпизод ждёт рендер."""
-    online = worker_online(store)
+    online = worker_online(store, job.get("kind") or "series3d")
     if job["status"] == "running":
         pct = int(round(job["progress"] * 100))
         return f"рендер на компьютере… {pct}%", job.get("note") or ""
     if job["status"] == "queued":
         if online:
             return "рендер: в очереди компьютера", ""
+        if job.get("kind") == "presenter":
+            return ("рендер: ждёт компьютер с моделью ведущей",
+                    "В сети нет компьютера, который рисует ведущую. Ноут: python tools/laptop_render.py start; этот "
+                    "компьютер: python tools/render_worker.py --kinds presenter (docs/presenter.md)")
         return ("рендер: ждёт компьютер с Blender",
                 "Компьютер с Blender не в сети — 3D-серия ждёт рендера. Запусти на нём: "
                 "python tools/render_worker.py --server <адрес сервиса> (токен — как у MCP)")
@@ -301,7 +319,7 @@ def wait_label(store: Any, job: dict) -> tuple[str, str]:
 # --------------------------------------------------------------------------- #
 
 def build_render3d_router(auth_dep: Any, get_store: Callable[[], Any]):
-    """``/api/render3d/*``: claim, heartbeat, complete (multipart mp4), fail, cancel, список, статус воркеров."""
+    """``/api/render3d/*``: claim, heartbeat, complete (multipart, видео), fail, cancel, список, статус воркеров."""
     from fastapi import APIRouter, Body, File, Form, HTTPException, UploadFile
 
     router = APIRouter(tags=["Render3D"])
@@ -319,15 +337,16 @@ def build_render3d_router(auth_dep: Any, get_store: Callable[[], Any]):
     @router.post("/api/render3d/claim", summary="Воркер: взять задание 3D-рендера")
     def api_claim(_auth: auth_dep, payload: dict = Body(default={})) -> dict:
         worker = str(payload.get("worker") or "worker")
-        kinds = tuple(payload.get("kinds") or ("series3d",))
-        return {"job": call(claim, worker, payload.get("info") or {}, kinds)}
+        kinds = tuple(str(k) for k in payload.get("kinds") or ("series3d",))
+        backends = tuple(str(b) for b in payload.get("backends") or ())
+        return {"job": call(claim, worker, payload.get("info") or {}, kinds, backends)}
 
     @router.post("/api/render3d/jobs/{job_id}/heartbeat", summary="Воркер: пульс и процент")
     def api_heartbeat(job_id: int, _auth: auth_dep, payload: dict = Body(default={})) -> dict:
         return call(heartbeat, job_id, str(payload.get("worker") or "worker"), payload.get("progress"),
                     str(payload.get("note") or ""))
 
-    @router.post("/api/render3d/jobs/{job_id}/complete", summary="Воркер: готовый mp4")
+    @router.post("/api/render3d/jobs/{job_id}/complete", summary="Воркер: готовое видео")
     def api_complete(job_id: int, _auth: auth_dep, file: UploadFile = File(...), worker: str = Form("worker"),
                      result: str = Form("{}")) -> dict:
         try:

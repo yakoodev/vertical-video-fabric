@@ -115,6 +115,18 @@ def _probe(path: Path) -> dict:
     return data
 
 
+def alpha_decoder_of(path: str | Path) -> str | None:
+    """Видео с прозрачностью (webm с меткой ``alpha_mode``) → декодер, который её отдаёт; иначе None. Не бросает."""
+    try:
+        stream = next(iter(_ffprobe_json(["-show_streams", str(path)]).get("streams") or []), {})
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    tags = stream.get("tags") if isinstance(stream.get("tags"), dict) else {}
+    if str(tags.get("alpha_mode") or tags.get("ALPHA_MODE") or "") != "1":
+        return None
+    return _ALPHA_DECODERS.get(str(stream.get("codec_name") or ""))
+
+
 def _num(value) -> float:
     try:
         return float(value or 0)
