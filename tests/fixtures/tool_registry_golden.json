@@ -2211,6 +2211,32 @@
 "label": true
 },
 {
+"name": "presenter_create",
+"title": "Ведущая под голос",
+"description": "8fb1945398ed9e7d",
+"parameters": "bc68927ea2e6877d",
+"mutating": false,
+"scope": "global",
+"module": "presenter",
+"handler": "h_create",
+"label": true,
+"cost": [
+"cpu",
+"ram"
+]
+},
+{
+"name": "presenter_status",
+"title": "Ведущая: статус",
+"description": "9a25c7198fe7a22e",
+"parameters": "fa8ea1d80c2255bd",
+"mutating": false,
+"scope": "global",
+"module": "presenter",
+"handler": "h_status",
+"label": false
+},
+{
 "name": "audio_plugins",
 "title": "Плагины звука",
 "description": "27874db67403ccac",
@@ -3533,7 +3559,7 @@
 {
 "name": "import_local_window",
 "title": "Беру окно записи",
-"description": "d12cd3a390561523",
+"description": "3ba79253ad6635dd",
 "parameters": "cbe5b1d9a999eb0a",
 "mutating": true,
 "scope": "global",
