@@ -46,6 +46,11 @@ python tools/music_video/make.py --out D:/vvf-offload/songX --stage prep,build,e
 demucs: `--demucs` или `MV_DEMUCS` (аргументы через `|`, например `D:/…/demucs_venv/Scripts/python.exe|-m|demucs`).
 Перед рендером шаг ждёт ≥ 6 ГБ свободной памяти (`--min-ram`).
 
+Stem Fission (Meta, MIT) вместо demucs: `tools/stem_fission_cli.py` принимает ту же команду —
+`--demucs "D:/vvf-offload/tools/stem_fission/env/Scripts/python.exe|tools/stem_fission_cli.py"`. На песне song2 (99 с):
+35 ложных атак demucs в проигрышах → 0, ~30 с на RTX 4070 Ti, нужно ~8 ГБ свободной видеопамяти (меньше — выход 3,
+тогда demucs). В контейнере сервиса по-прежнему demucs.
+
 Результат в OUT: `<имя>.mp4` (H.264 + AAC, faststart; при > 48 МБ ещё `_tg.mp4` двухпроходным x264), `sheet.jpg` (24 кадра),
 `sync_check.mp4` (клип + бегущая спектрограмма вокала с метками), `analysis.json`, `plan.json`; рабочее — в `OUT/work`.
 
